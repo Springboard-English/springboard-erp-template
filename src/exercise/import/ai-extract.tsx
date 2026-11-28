@@ -81,7 +81,6 @@ import {
   useCreateTest,
   useExerciseTags,
   useTestTags,
-  useTests,
 } from "./queries";
 import {
   createCollection,
@@ -299,7 +298,6 @@ export function AiExtract() {
     null,
   );
 
-  const { data: tests } = useTests();
   const { data: tagSuggestions } = useExerciseTags();
   // A new test takes the import's tags too (see `save`), so while one is being
   // created the field also offers the tags the test library filters by.
@@ -1607,7 +1605,6 @@ export function AiExtract() {
               open={saveOpen}
               onOpenChange={setSaveOpen}
               mode={mode}
-              tests={tests ?? []}
               testKey={testKey}
               onTestKeyChange={setTestKey}
               newTestName={newTestName}
