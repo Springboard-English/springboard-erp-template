@@ -1,4 +1,7 @@
+import { useMemo } from "react";
+
 import { TagInput } from "../../exports";
+import { TestPicker } from "./test-picker";
 import { TOUR_ANCHORS, tourAnchorProps } from "./tour-anchor";
 import {
   Dialog,
@@ -10,20 +13,12 @@ import {
 } from "../../exports";
 import { Input } from "../../exports";
 import { Label } from "../../exports";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../exports";
 import { Button } from "../../exports";
 import {
   TestScopeFields,
   scopeToCreateBody,
   type TestScope,
 } from "./test-scope-fields";
-import type { Test } from "./api";
 import { useStableI18n } from "./i18n";
 import type { ImportMode } from "./config";
 
@@ -90,7 +85,6 @@ export function SaveImportDialog({
   open,
   onOpenChange,
   mode,
-  tests,
   testKey,
   onTestKeyChange,
   newTestName,
@@ -109,7 +103,6 @@ export function SaveImportDialog({
   onOpenChange: (open: boolean) => void;
   /** Which import this is filing — it decides the whole shape of the form. */
   mode: ImportMode;
-  tests: Test[];
   testKey: string;
   onTestKeyChange: (key: string) => void;
   newTestName: string;
@@ -139,6 +132,10 @@ export function SaveImportDialog({
   asPage?: boolean;
 }) {
   const { t } = useStableI18n();
+  const newTestOption = useMemo(
+    () => ({ value: IMPORT_NEW_TEST, label: t("exercise.import.saveImport.newTest", "A new test…") }),
+    [t],
+  );
   const toLibrary = mode === "exercises";
   const creatingTest = !toLibrary && testKey === IMPORT_NEW_TEST;
   const ready = importSaveReady({ mode, testKey, newTestName, newTestScope, tags });
@@ -183,21 +180,14 @@ export function SaveImportDialog({
           {toLibrary ? null : (
             <div className="grid gap-2">
               <Label htmlFor="save-import-target">{t("exercise.import.saveImport.addTo", "Add to")}</Label>
-              <Select value={testKey} onValueChange={onTestKeyChange}>
-                <SelectTrigger id="save-import-target" className="w-full">
-                  <SelectValue placeholder={t("exercise.import.saveImport.chooseTest", "Choose a test…")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={IMPORT_NEW_TEST}>
-                    {t("exercise.import.saveImport.newTest", "A new test…")}
-                  </SelectItem>
-                  {tests.map((test) => (
-                    <SelectItem key={test.appsheet_key} value={test.appsheet_key}>
-                      {test.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <TestPicker
+                id="save-import-target"
+                className="w-full"
+                value={testKey}
+                noneOption={newTestOption}
+                placeholder={t("exercise.import.saveImport.chooseTest", "Choose a test…")}
+                onChange={onTestKeyChange}
+              />
             </div>
           )}
 

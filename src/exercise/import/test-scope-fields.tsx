@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 
 import { Label, SearchableSelect } from "../../exports";
@@ -9,7 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../exports";
-import { useClasses, useGroups } from "./queries";
+import { useClassPeek, useGroups } from "./queries";
+import { ClassPicker } from "./class-picker";
 import type { TestScopeBody } from "./api";
 import { useStableI18n } from "./i18n";
 import { cn } from "../../lib/utils";
@@ -75,7 +76,7 @@ export function TestScopeFields({
   className?: string;
 }) {
   const { t } = useStableI18n();
-  const classes = useClasses();
+  const classes = useClassPeek();
   const groups = useGroups();
 
   // Only offer the group path to someone who demonstrably has it. An empty list
@@ -85,16 +86,6 @@ export function TestScopeFields({
   const canUseClasses = (classes.data?.length ?? 0) > 0;
   const settled = !classes.isLoading && !groups.isLoading;
 
-  const options = useMemo(
-    () =>
-      (classes.data ?? []).map((klass) => ({
-        key: klass.appsheet_key,
-        label: klass.class_name,
-        hint: klass.group_name,
-      })),
-    [classes.data],
-  );
-
   // Preselect whatever the caller can actually use: the class path first, since
   // that is the common case, and a lone option needs no decision at all.
   useEffect(() => {
@@ -102,13 +93,13 @@ export function TestScopeFields({
     if (canUseClasses) {
       onChange({
         area: "class",
-        classKey: options.length === 1 ? options[0].key : "",
+        classKey: classes.data?.length === 1 ? classes.data[0].appsheet_key : "",
       });
     } else if (canUseGroups) {
       const only = groups.data?.length === 1 ? groups.data[0].appsheet_key : "";
       onChange({ area: "group", groupKey: only });
     }
-  }, [scope, settled, canUseClasses, canUseGroups, options, groups.data, onChange]);
+  }, [scope, settled, canUseClasses, canUseGroups, classes.data, groups.data, onChange]);
 
   if (!settled) {
     return (
@@ -177,17 +168,12 @@ export function TestScopeFields({
       ) : (
         <div className="grid gap-2">
           <Label htmlFor={`${idPrefix}-class`}>{t("exercise.import.testScope.class", "Class")}</Label>
-          <SearchableSelect
+          <ClassPicker
             id={`${idPrefix}-class`}
             className="w-full"
             value={scope?.area === "class" ? scope.classKey : ""}
             placeholder={t("exercise.import.testScope.chooseClass", "Choose a class")}
-            options={options.map((option) => ({
-              value: option.key,
-              label: option.label,
-              description: option.hint ?? undefined,
-            }))}
-            onValueChange={(classKey) => onChange({ area: "class", classKey })}
+            onChange={(classKey) => onChange({ area: "class", classKey })}
           />
         </div>
       )}

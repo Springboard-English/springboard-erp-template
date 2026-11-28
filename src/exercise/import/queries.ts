@@ -62,7 +62,8 @@ import {
   getParticipantAttempt,
   getParticipantResult,
   getTest,
-  listClasses,
+  getClass,
+  peekClasses,
   listExercises,
   listExerciseTags,
   listGroups,
@@ -212,6 +213,8 @@ export const testingKeys = {
     ["participant-result", sessionKey, participantKey] as const,
   groups: () => ["groups"] as const,
   classes: () => ["classes"] as const,
+  classPeek: () => ["classes", "peek"] as const,
+  class: (classKey: string) => ["classes", "one", classKey] as const,
   classSessions: (classKey: string) => ["class-sessions", classKey] as const,
   classCoursework: (classKey: string) => ["class-coursework", classKey] as const,
   participants: (userKey?: string) =>
@@ -271,18 +274,6 @@ export function usePatchCurrentUserInfo(
       qc.setQueryData(testingKeys.currentUser(), user);
       options?.onSuccess?.(user, ...rest);
     },
-  });
-}
-
-/** Every test, for the pickers. The library table pages with `useTestPages`. */
-export function useTests(
-  params: ListTestsParams = {},
-  { enabled = true }: { enabled?: boolean } = {},
-) {
-  return useQuery({
-    queryKey: testingKeys.tests(params),
-    queryFn: () => listTests(params),
-    enabled,
   });
 }
 
@@ -409,11 +400,26 @@ export function useGroups() {
   });
 }
 
-/** Classes the caller teaches — the teacher path for filing a test. */
-export function useClasses() {
+/**
+ * Up to two of the caller's classes: whether they teach none, one or several.
+ * The picker searches the rest a page at a time (`ClassPicker`).
+ */
+export function useClassPeek() {
   return useQuery({
-    queryKey: testingKeys.classes(),
-    queryFn: () => listClasses(),
+    queryKey: testingKeys.classPeek(),
+    queryFn: () => peekClasses(),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** One class by key: a picked class's name, whichever page it came from. */
+export function useClass(classKey: string | null | undefined) {
+  return useQuery({
+    queryKey: testingKeys.class(classKey ?? ""),
+    queryFn: () => getClass(classKey as string),
+    enabled: Boolean(classKey),
+    // A 404 is the normal answer for a class the caller cannot see.
+    retry: false,
     staleTime: 5 * 60_000,
   });
 }

@@ -81,6 +81,7 @@ import {
   fetchWithRefresh,
   getArrayPayload,
   getSingleObjectPayload,
+  pageSize,
   parseCursorPage,
   type CursorPaginatedResult,
   type FetchCursorPage,
@@ -996,7 +997,15 @@ function testListParams(params: ListTestsParams): ListParams {
   };
 }
 
-/** Every test, for the pickers. The test library pages with `listTestsPage`. */
+/**
+ * The caller's tests for a search, one cursor page at a time, for a picker's
+ * `toLoadOptions`. Paged, never drained: each row is an OpenFGA check.
+ */
+export function searchTests(query: string): FetchCursorPage<Test> {
+  return (size, cursor) => listTestsPage({ q: query }, { pageSize: size, cursor });
+}
+
+/** Every test matching the filters. The test library pages with `listTestsPage`. */
 export function listTests(params: ListTestsParams = {}): Promise<Test[]> {
   return listAllPages<Test>(getEndpoint("tests"), "List tests", testListParams(params));
 }
@@ -1082,12 +1091,30 @@ export function listGroups(): Promise<GroupStub[]> {
 }
 
 /**
- * Classes the caller teaches. Needs `classes_get`, which every employee holds,
- * and is authorized per row by OpenFGA — so this returns exactly the caller's
- * own classes without any filtering here.
+ * The caller's classes for a search, one cursor page at a time, for a picker's
+ * `toLoadOptions`. Needs `classes_get`, which every employee holds, and is
+ * authorized per row by OpenFGA, so it answers only the caller's own classes.
+ * Paged, never drained: each row costs an OpenFGA check. The API searches `q`
+ * over the class and its group's names.
  */
-export function listClasses(): Promise<ClassStub[]> {
-  return listAllPages<ClassStub>(getEndpoint("classes"), "List classes");
+export function searchClasses(query: string): FetchCursorPage<ClassStub> {
+  return (size, cursor) =>
+    listPage<ClassStub>(
+      getEndpoint("classes"),
+      "List classes",
+      { q: query.trim() || undefined },
+      { pageSize: size, cursor },
+    );
+}
+
+/** Up to two of the caller's classes: enough to tell none, one and a choice apart. */
+export async function peekClasses(): Promise<ClassStub[]> {
+  const first = await searchClasses("")(pageSize(2), null);
+  return first.items;
+}
+
+export function getClass(classKey: string): Promise<ClassStub> {
+  return getOne(`${getEndpoint("classes")}/${encodeURIComponent(classKey)}`, "Get class");
 }
 
 // --- Exercise library -------------------------------------------------------
