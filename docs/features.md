@@ -3,6 +3,18 @@
 How the template's features behave and why they were built that way. The
 working rules are in `AGENTS.md`; releasing is in `docs/releasing.md`.
 
+## A refresh ends the session only when Hydra refuses it
+
+`refreshSession` drops the session (`endSession`) only on a `400` or `401` from
+Hydra's token endpoint: the refresh token is expired, revoked or already used.
+No answer at all, a timeout, a `5xx` or a `429` says nothing about the token,
+which lives for days, so every token is kept and the refresh retried after 5 s,
+15 s, 60 s, then every 5 minutes, and at once when the network comes back or the
+tab is shown again. `fetchWithRefresh` fails that one request and fires no
+`AUTH_SESSION_EXPIRED_EVENT` while the session is kept. Before this, a laptop
+waking offline signed its user out, without the id_token a sign-out needs to
+return them to the app.
+
 ## Re-skinning a primitive (`configureUIPreset`, since 2.0.0)
 
 **Do not fork a primitive to restyle it.** Every fork in this suite drifted, and
