@@ -16,6 +16,7 @@ import { useI18n } from "@/context/I18nContext";
 import AnnotationEditor from "./AnnotationEditor";
 import CaptureBar from "./CaptureBar";
 import RefreshNudge from "./RefreshNudge";
+import type { FeedbackTicketQueue } from "../../api_calls/feedbackTickets";
 import ReportDialog, { MAX_REPORT_EVIDENCE, type ReportProblemCategory } from "./ReportDialog";
 
 /** Turns on "Report a problem" for an app. The app decides who may report through `enabled`. */
@@ -26,6 +27,14 @@ export interface ReportProblemConfig {
   defaultCategory?: ReportProblemCategory;
   /** False hides every entry point (for example, for anyone but employees). Defaults to true. */
   enabled?: boolean;
+  /** The triage team its reports go to ("practice" for app.springboard.vn). Omitted, the API's `platform`. */
+  queue?: FeedbackTicketQueue;
+  /**
+   * False keeps the flow but draws none of the shell's entry points: no header
+   * icon, no phone-menu row, no refresh nudge. The app opens it itself with
+   * `useReportProblem().open` (app.springboard.vn's floating icon). Defaults to true.
+   */
+  entryPoints?: boolean;
 }
 
 /** What `useReportProblem` hands an entry point. */
@@ -33,6 +42,8 @@ export interface ReportProblemContextValue {
   app: string;
   /** Opens the report form. */
   open: () => void;
+  /** Whether the shell draws its own entry points (`ReportProblemConfig.entryPoints`). */
+  entryPoints: boolean;
 }
 
 /**
@@ -68,6 +79,8 @@ export function ReportProblemProvider({
   app,
   defaultCategory,
   enabled = true,
+  queue,
+  entryPoints = true,
   children,
 }: ReportProblemProviderProps) {
   const location = useLocation();
@@ -83,8 +96,8 @@ export function ReportProblemProvider({
   }, []);
 
   const value = useMemo<ReportProblemContextValue | null>(
-    () => (enabled ? { app, open } : null),
-    [app, enabled, open],
+    () => (enabled ? { app, open, entryPoints } : null),
+    [app, enabled, entryPoints, open],
   );
 
   return (
@@ -92,7 +105,7 @@ export function ReportProblemProvider({
       {children}
       {enabled ? (
         <>
-          <RefreshNudge onReport={open} allowed={phase === "idle"} />
+          {entryPoints ? <RefreshNudge onReport={open} allowed={phase === "idle"} /> : null}
 
           {phase === "capturing" ? (
             <CaptureBar
@@ -126,6 +139,7 @@ export function ReportProblemProvider({
             onClose={closeAll}
             contextLabel={reportContextLabel(app, location.pathname)}
             defaultCategory={defaultCategory ?? defaultReportCategory(app)}
+            queue={queue}
             evidence={evidence}
             onEvidenceChange={setEvidence}
             onRequestCapture={() => setPhase("capturing")}
@@ -155,7 +169,7 @@ export function ReportProblemButton({
 }: ReportProblemButtonProps) {
   const { t } = useI18n();
   const report = useReportProblem();
-  if (!report) return null;
+  if (!report?.entryPoints) return null;
   const label = t("report.open");
   return (
     <Button
@@ -190,7 +204,7 @@ export function ReportProblemMenuButton({
 }: ReportProblemMenuButtonProps) {
   const { t } = useI18n();
   const report = useReportProblem();
-  if (!report) return null;
+  if (!report?.entryPoints) return null;
   return (
     <Button
       type="button"

@@ -3,6 +3,18 @@
 How the template's features behave and why they were built that way. The
 working rules are in `AGENTS.md`; releasing is in `docs/releasing.md`.
 
+## A refresh ends the session only when Hydra refuses it
+
+`refreshSession` drops the session (`endSession`) only on a `400` or `401` from
+Hydra's token endpoint: the refresh token is expired, revoked or already used.
+No answer at all, a timeout, a `5xx` or a `429` says nothing about the token,
+which lives for days, so every token is kept and the refresh retried after 5 s,
+15 s, 60 s, then every 5 minutes, and at once when the network comes back or the
+tab is shown again. `fetchWithRefresh` fails that one request and fires no
+`AUTH_SESSION_EXPIRED_EVENT` while the session is kept. Before this, a laptop
+waking offline signed its user out, without the id_token a sign-out needs to
+return them to the app.
+
 ## Re-skinning a primitive (`configureUIPreset`, since 2.0.0)
 
 **Do not fork a primitive to restyle it.** Every fork in this suite drifted, and
@@ -131,6 +143,21 @@ rules that keep it that way; a per-app copy of any of them is the bug.
 - **One Refresh, in the layout.** On desktop, `DashboardLayout` draws a Refresh
   icon in its header that runs the same refresh as the pull (`usePageRefresh`).
   Pages don't draw their own; `RefreshButton` is deprecated.
+
+## The pending-changes pill (`PendingChangesBar`)
+
+A compact pill at the bottom right: "N changes", Review (when `pendingItems`
+are given), Discard and Save. It is only as wide as its contents, so the page
+beside it stays clickable, and Review opens a card above it.
+
+- **Nothing is padded while it is hidden.** While it shows,
+  `useScrollClearance` gives each scroll container around the focused field a
+  `scroll-padding-bottom` equal to how much the pill covers it (the page itself
+  on a phone, a `fill` table's body on desktop). The browser then scrolls a
+  focused field, and the caret of a growing textarea, to sit above the pill.
+  Inline values are restored when it hides.
+- **On a phone Review and Discard are icons** with screen-reader labels; Save,
+  or the first action, keeps its label. Keep `saveLabel` short ("Save").
 
 ## Pending actions on the bar (`PendingChangesBar`, since 4.30.0)
 
@@ -302,8 +329,9 @@ instead of `DetailTabbedSection`. Each `DetailSectionItem` has a `value`,
   (`SimpleDataTable`, `DetailFieldsTable`, `DetailCard`). That card grows to
   the bottom and scrolls inside; cards above it keep their height. The sidebar
   doesn't stretch.
-- **The pending-changes bar gets room.** While it shows, the pinned rows and
-  the content pane pad their foot so the bar never covers them.
+- **The pending-changes pill floats; fields scroll clear of it.** Pages are
+  not padded for it. While it shows, the scrollers around the focused field get
+  `scroll-padding-bottom` (see the pill section).
 - **A section's controls sit in the header** (since 6.9.0). Wrap the open
   section's view select, Create, Filters and similar in
   `DetailHeaderActions`. On desktop they render in `DetailHeader` ahead of
@@ -357,6 +385,10 @@ above each group of body rows. It groups the rows on the current page, so with
 server paging a group can carry on to the next page; `compare` orders the
 groups, otherwise they come in the order they first appear. `groupTableRows`
 is the same split for a caller's own use.
+
+`rowDetail` (since 8.12.0) draws a second row under a row, one cell across
+every column, for a note too long for one column, such as a question's
+explanation on a student's result. Return null and no row is drawn.
 
 `FilterPills` is a one-line row of pills that sets one filter value. Use it for
 a short list of choices under a page's own tabs (a class's homework topics),
@@ -790,6 +822,12 @@ it. There is no floating launcher.
 - **The context** appended to the description is `"<app> · <path>"`, read from
   react-router. The Area starts on `defaultCategory`, else `lms` for the LMS
   and `process` elsewhere. A feature request is a report type, not an Area.
+- **The queue** (`queue`, optional) names the triage team the ticket goes to:
+  app.springboard.vn passes `"practice"`; left out, the API files on
+  `platform`. Each queue's access group alone sees and is pushed its tickets.
+- **`entryPoints: false`** keeps the flow but draws none of the shell's entry
+  points (header icon, phone-menu row, refresh nudge); the app opens it with
+  `useReportProblem().open`. app.springboard.vn does this for its floating icon.
 - **A shell that is not `DashboardLayout`** mounts `ReportProblemProvider`
   (same config) under its router and places `ReportProblemButton` (header) and
   `ReportProblemMenuButton` (menu); `useReportProblem()?.open()` opens it from
@@ -863,6 +901,10 @@ inside `LiveStudentProvider`, with `LiveEventsProvider`,
 `ExerciseTourAnchorsProvider` and a `sonner` `<Toaster>` above them; `sonner`
 is an optional peer for this reason.
 
+- `AttemptResultView` (since 8.13.0) splits the score by skill, by question
+  type and by section task, one at a time behind pills, from the result's
+  `by_skill`, `by_type` and `by_layout`. A view whose rows are missing is not
+  offered. The task view shows only when some section has a task.
 - `configureLiveRunner({ playBase, homeHref, productName })` at boot: where
   the join screen and runner live (`<playBase>/<code>` and `/run`), where Home
   goes, and the product a sitting names in its tab title and AI notice.

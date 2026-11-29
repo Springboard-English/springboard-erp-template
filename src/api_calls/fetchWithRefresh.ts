@@ -188,6 +188,10 @@ export async function fetchWithRefresh(
   const hadToken = getAccessToken() !== null;
   const refreshed = await refreshAccessToken();
   if (!refreshed) {
+    // A refresh Hydra never answered keeps the session (`refreshSession`
+    // retries it): this request fails, but nobody is signed out over a
+    // dropped connection.
+    if (hasOidcSession()) return response;
     clearAccessToken();
     // Only tear down a session that existed. A first visit has no token, so its
     // 401 is simply "not signed in" — and treating that as an expiry would
