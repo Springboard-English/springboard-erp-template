@@ -753,7 +753,7 @@ function TranscriptToggle({ transcript }: { transcript: BarTranscript }) {
   );
 }
 
-/** The expanded transcript, above the bar's controls. */
+/** The expanded transcript: a popup over the page, just above the bar. */
 function TranscriptPanel({
   deck,
   recording,
@@ -765,7 +765,7 @@ function TranscriptPanel({
 }) {
   if (!transcript?.open) return null;
   return (
-    <div className="border-b border-player-foreground/15">
+    <div className="absolute inset-x-0 bottom-full z-10 mb-2 overflow-hidden rounded-xl bg-player text-player-foreground shadow-xl">
       <TranscriptLines deck={deck} recording={recording} content={transcript.content} />
     </div>
   );
@@ -815,13 +815,10 @@ function IdleBar({
         ? t("exercise.recordingBar.notPlayed", "Not played yet · {length} · plays once", { length })
         : t("exercise.recordingBar.teacherPlays", "Your teacher plays this · {length}", { length });
   return (
-    <div
-      role="region"
-      aria-label={t("exercise.recordingBar.recording", "Recording")}
-      className={cn(BAR, className)}
-      {...anchor}
-    >
+    // The transcript floats above the bar, over the page, so the bottom bar keeps its height.
+    <div className={cn("relative", className)}>
       <TranscriptPanel deck={deck} recording={recording} transcript={transcript} />
+    <div role="region" aria-label={t("exercise.recordingBar.recording", "Recording")} className={BAR} {...anchor}>
       <div className="flex items-center gap-3 px-3 py-1.5">
         <RecordingStep deck={deck} shown={recording} direction="prev" />
         {free ? (
@@ -859,6 +856,7 @@ function IdleBar({
         <div className="h-full bg-primary" style={{ width: over ? `${stoppedFraction * 100}%` : "0%" }} />
       </div>
     </div>
+    </div>
   );
 }
 
@@ -894,13 +892,10 @@ function ActiveBar({
     : `${statusLine(playback, view, t)} · ${formatClock(shown)} / ${formatClock(length)}`;
 
   return (
-    <div
-      role="region"
-      aria-label={t("exercise.recordingBar.recording", "Recording")}
-      className={cn(BAR, className)}
-      {...anchor}
-    >
+    // The transcript floats above the bar, over the page, so the bottom bar keeps its height.
+    <div className={cn("relative", className)}>
       <TranscriptPanel deck={deck} recording={active} transcript={transcript} />
+    <div role="region" aria-label={t("exercise.recordingBar.recording", "Recording")} className={BAR} {...anchor}>
       <div className="flex items-center gap-3 px-3 py-1.5">
         <RecordingStep deck={deck} shown={active} direction="prev" />
         {free ? (
@@ -969,6 +964,7 @@ function ActiveBar({
       >
         <div className="h-full bg-primary" style={{ width: `${fraction * 100}%` }} />
       </div>
+    </div>
     </div>
   );
 }
