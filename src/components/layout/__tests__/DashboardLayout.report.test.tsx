@@ -54,7 +54,8 @@ describe("DashboardLayout reportProblem", () => {
     await user.click(button);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Reported from erp-hrm · /people")).toBeInTheDocument();
-    expect(within(dialog).getByRole("combobox", { name: "Area" })).toHaveTextContent("Process");
+    await user.click(within(dialog).getByRole("combobox", { name: "Area" }));
+    expect(await screen.findByRole("option", { name: "Process" })).toBeInTheDocument();
   });
 
   it("draws a full-width entry in the phone menu even when the app overrides mobileMenu", async () => {
@@ -72,7 +73,8 @@ describe("DashboardLayout reportProblem", () => {
     await user.click(entry);
     const form = await screen.findByRole("dialog");
     expect(within(form).getByText("Reported from lms · /people")).toBeInTheDocument();
-    expect(within(form).getByRole("combobox", { name: "Area" })).toHaveTextContent("LMS");
+    await user.click(within(form).getByRole("combobox", { name: "Area" }));
+    expect(await screen.findByRole("option", { name: "LMS" })).toBeInTheDocument();
   });
 
   it("draws no entry point when the app does not enable it", async () => {
