@@ -196,6 +196,16 @@ and the rest. Re-skin them with `configureUIPreset`, never with a fork
 ([features](features.md#re-skinning-a-primitive-configureuipreset-since-200)).
 Heights come from the scale.
 
+## Exercise: review mode and recordings (`…/exercise`)
+
+| Export | Needs around it |
+| --- | --- |
+| `AttemptReviewPaper` | A full-screen route of its own (it draws `StudentShell`), the session's student-safe nodes, the gated `ParticipantResult`, and `listSessionRecordings` only once `answer_key_released`: before that the API refuses replay and sends no transcripts. |
+| `QuestionMarks` | The per-question cards `AttemptReviewPaper` puts under each page; the same rows as `AttemptResultView`'s table. |
+| `RecordingDeck` `transcripts` | A memoised map of `transcriptContent(recording)` by recording id. With free playback, `RecordingBar` then shows a Transcript button that expands the held recording's lines above the bar. A live sitting passes none. |
+| `TranscriptLines` | Drawn by `RecordingBar`; on its own only inside a deck, on the player's dark well. |
+| `activeCueIndex`, `cueClock`, `transcriptContent` | Pure helpers for timed transcripts (`TranscriptCue`). |
+
 ## Keeping this current
 
 When a change adds an export, or changes a pairing or a phone and desktop

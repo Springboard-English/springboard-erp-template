@@ -28,6 +28,9 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
@@ -489,10 +492,13 @@ export function DetailMetaItem({
 export interface DetailMenuAction {
     label: ReactNode;
     icon?: ReactNode;
-    onSelect: () => void;
+    /** What choosing it does. Left out on a submenu (`items`), whose items act. */
+    onSelect?: () => void;
     disabled?: boolean;
     /** Destructive actions sit last, under a divider, in red. */
     destructive?: boolean;
+    /** A submenu: this item opens these, beside the menu. One level only. */
+    items?: DetailMenuAction[];
 }
 
 /** The items of every lifted section's "⋯", in mount order; each calls the section's latest handler. */
@@ -506,7 +512,7 @@ function useSectionMenuItems(): DetailMenuAction[] {
         actions.map((action, index) => ({
             ...action,
             // The section may have re-rendered since this menu did; run its newest handler.
-            onSelect: () => (sectionMenus.get(id)?.[index] ?? action).onSelect(),
+            onSelect: () => (sectionMenus.get(id)?.[index] ?? action).onSelect?.(),
         })),
     );
 }
@@ -539,17 +545,39 @@ function ActionsMenuView({
                 {sections.map((section, sectionIndex) => (
                     <Fragment key={sectionIndex}>
                         {sectionIndex > 0 ? <DropdownMenuSeparator /> : null}
-                        {section.map((action, index) => (
-                            <DropdownMenuItem
-                                key={index}
-                                variant={action.destructive ? "destructive" : "default"}
-                                disabled={action.disabled}
-                                onSelect={action.onSelect}
-                            >
-                                {action.icon}
-                                {action.label}
-                            </DropdownMenuItem>
-                        ))}
+                        {section.map((action, index) =>
+                            action.items ? (
+                                <DropdownMenuSub key={index}>
+                                    <DropdownMenuSubTrigger disabled={action.disabled}>
+                                        {action.icon}
+                                        {action.label}
+                                    </DropdownMenuSubTrigger>
+                                    <DropdownMenuSubContent className="min-w-44">
+                                        {action.items.map((item, itemIndex) => (
+                                            <DropdownMenuItem
+                                                key={itemIndex}
+                                                variant={item.destructive ? "destructive" : "default"}
+                                                disabled={item.disabled}
+                                                onSelect={item.onSelect}
+                                            >
+                                                {item.icon}
+                                                {item.label}
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuSubContent>
+                                </DropdownMenuSub>
+                            ) : (
+                                <DropdownMenuItem
+                                    key={index}
+                                    variant={action.destructive ? "destructive" : "default"}
+                                    disabled={action.disabled}
+                                    onSelect={action.onSelect}
+                                >
+                                    {action.icon}
+                                    {action.label}
+                                </DropdownMenuItem>
+                            ),
+                        )}
                     </Fragment>
                 ))}
             </DropdownMenuContent>

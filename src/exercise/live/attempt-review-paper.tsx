@@ -3,7 +3,6 @@ import { BookOpenCheck } from "lucide-react";
 
 import { ExercisePage } from "../components/exercise-page";
 import { RecordingBar, RecordingDeck } from "../components/recording-deck";
-import { PageTranscripts } from "../components/transcript-panel";
 import { buildPages, pageLayout } from "../lib/exercise-pages";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { MediaPlaybackProvider, teacherPlayback } from "../lib/media-playback";
@@ -24,8 +23,9 @@ const NO_CHANGE = () => undefined;
  * by page, with their own answers in place and nothing editable. Under each
  * page, a card per question with the verdict, the released key and the
  * explanation (`QuestionMarks`). The recordings replay at will once the run
- * has released its key, each with its transcript, whose lines light up and
- * seek. The host decides when to offer it: after the result is out.
+ * has released its key, and the player bar expands to the playing one's
+ * transcript, whose lines light up and seek. The host decides when to offer
+ * it: after the result is out.
  */
 export function AttemptReviewPaper({
   sessionKey,
@@ -91,7 +91,7 @@ export function AttemptReviewPaper({
 
   return (
     <MediaPlaybackProvider value={playback}>
-      <RecordingDeck recordings={deck} currentNodeIds={nodeIds}>
+      <RecordingDeck recordings={deck} currentNodeIds={nodeIds} transcripts={transcripts}>
         <StudentShell
           strip={<RecordingBar className="mb-2" />}
           current={page.nodeIndices[page.nodeIndices.length - 1] + 1}
@@ -115,7 +115,6 @@ export function AttemptReviewPaper({
             {banner ?? t("exercise.review.banner", "Review — your answers as you handed them in, marked below each page")}
           </div>
           <ExercisePage page={page} nodes={nodes} answers={answers} onChange={NO_CHANGE} />
-          <PageTranscripts nodeIds={nodeIds} transcripts={transcripts} className="mt-6" />
           <div className="mt-6">
             <QuestionMarks
               nodes={pageNodes}

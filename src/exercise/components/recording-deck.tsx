@@ -10,7 +10,7 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from "react";
-import { CirclePause, CirclePlay, Headphones, Loader2, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronUp, CirclePause, CirclePlay, Headphones, Loader2, RotateCcw, ScrollText } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
 import { useI18n } from "../../context/I18nContext";
@@ -33,9 +33,12 @@ import {
   type WindowTimes,
 } from "../lib/media-window";
 import { deckRecording, innermostRecording, type DeckRecording } from "../lib/recording-deck";
+import type { TranscriptContent } from "../lib/transcript";
+import { TranscriptLines } from "./transcript-panel";
 import { useExerciseTourAnchor } from "../lib/tour-anchors";
 
 const NO_NODES: readonly string[] = [];
+const NO_TRANSCRIPTS: ReadonlyMap<string, TranscriptContent> = new Map();
 
 // The paper's one recording player. It sits above the page (the runner and the
 // teacher preview wrap their shell in it), so a recording keeps playing while
@@ -87,6 +90,8 @@ export interface RecordingDeckValue {
   /** A question's Play, by recording id: opens a share room's window, or plays/pauses for a teacher. */
   play: (id: string) => void;
   actions: DeckActions;
+  /** Each recording's transcript by id, where the host has them; the bar expands to show one. */
+  transcripts: ReadonlyMap<string, TranscriptContent>;
 }
 
 const DeckContext = createContext<RecordingDeckValue | null>(null);
@@ -99,12 +104,15 @@ export function useRecordingDeck(): RecordingDeckValue | null {
 export function RecordingDeck({
   recordings,
   currentNodeIds = NO_NODES,
+  transcripts = NO_TRANSCRIPTS,
   children,
 }: {
   /** Every recording on the paper; memoise it, it is compared by reference. */
   recordings: DeckRecording[];
   /** The questions on screen, for what the bar offers while nothing plays. */
   currentNodeIds?: readonly string[];
+  /** Transcripts by recording id (a review); the bar expands to show the one it holds. Memoise it. */
+  transcripts?: ReadonlyMap<string, TranscriptContent>;
   children: ReactNode;
 }) {
   const playback = useMediaPlayback();
@@ -155,8 +163,8 @@ export function RecordingDeck({
 
   const shownView = view && active && view.id === active.id ? view : null;
   const value = useMemo<RecordingDeckValue>(
-    () => ({ playback, recordings, active, current, view: shownView, play, actions }),
-    [playback, recordings, active, current, shownView, play, actions],
+    () => ({ playback, recordings, active, current, view: shownView, play, actions, transcripts }),
+    [playback, recordings, active, current, shownView, play, actions, transcripts],
   );
 
   return (
@@ -580,15 +588,70 @@ const LIGHT_BUTTON =
 // the innermost recording over the page on screen; otherwise nothing.
 // `bg-player`, not `ink-900`: the ink ramp flips in dark mode, and this well is
 // dark in both.
+//
+// Where the host gave the deck transcripts and playback is free (a review), the
+// bar expands upward to show the transcript of the recording it holds.
 export function RecordingBar({ className, numbered = true }: { className?: string; numbered?: boolean }) {
   const deck = useRecordingDeck();
+  // The bar outlives page turns, so an opened transcript stays open across them.
+  const [open, setOpen] = useState(false);
   if (!deck) return null;
   const { active, current, view } = deck;
-  if (active && (recordingInProgress(view) || current?.id === active.id)) {
-    return <ActiveBar deck={deck} active={active} className={className} numbered={numbered} />;
-  }
-  if (current) return <IdleBar deck={deck} recording={current} className={className} numbered={numbered} />;
-  return null;
+  const playing = active && (recordingInProgress(view) || current?.id === active.id) ? active : null;
+  const shown = playing ?? current;
+  if (!shown) return null;
+  const content = deck.playback.controlled ? undefined : deck.transcripts.get(shown.id);
+  const transcript: BarTranscript | null =
+    content && content.kind !== "none" ? { content, open, toggle: () => setOpen((value) => !value) } : null;
+  return playing ? (
+    <ActiveBar deck={deck} active={playing} className={className} numbered={numbered} transcript={transcript} />
+  ) : (
+    <IdleBar deck={deck} recording={shown} className={className} numbered={numbered} transcript={transcript} />
+  );
+}
+
+/** The transcript a bar can expand to, and whether it is expanded. */
+interface BarTranscript {
+  content: TranscriptContent;
+  open: boolean;
+  toggle: () => void;
+}
+
+/** The bar's Transcript button: opens and closes the panel above the controls. */
+function TranscriptToggle({ transcript }: { transcript: BarTranscript }) {
+  const { t } = useI18n();
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      aria-expanded={transcript.open}
+      onClick={transcript.toggle}
+      className="h-8 shrink-0 px-2 text-xs text-player-foreground hover:bg-player-foreground/10 hover:text-player-foreground"
+    >
+      <ScrollText className="size-4" />
+      <span className="max-sm:sr-only">{t("exercise.transcript.title", "Transcript")}</span>
+      {transcript.open ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
+    </Button>
+  );
+}
+
+/** The expanded transcript, above the bar's controls. */
+function TranscriptPanel({
+  deck,
+  recording,
+  transcript,
+}: {
+  deck: RecordingDeckValue;
+  recording: DeckRecording;
+  transcript: BarTranscript | null;
+}) {
+  if (!transcript?.open) return null;
+  return (
+    <div className="border-b border-player-foreground/15">
+      <TranscriptLines deck={deck} recording={recording} content={transcript.content} />
+    </div>
+  );
 }
 
 // A recording the page plays with, before (or after) its turn. A teacher can
@@ -598,11 +661,13 @@ function IdleBar({
   recording,
   className,
   numbered,
+  transcript = null,
 }: {
   deck: RecordingDeckValue;
   recording: DeckRecording;
   className?: string;
   numbered: boolean;
+  transcript?: BarTranscript | null;
 }) {
   const { t } = useI18n();
   const anchor = useExerciseTourAnchor("recording");
@@ -631,6 +696,7 @@ function IdleBar({
       className={cn(BAR, className)}
       {...anchor}
     >
+      <TranscriptPanel deck={deck} recording={recording} transcript={transcript} />
       <div className="flex items-center gap-3 px-3 py-1.5">
         {free ? (
           <Button
@@ -654,6 +720,7 @@ function IdleBar({
           </p>
           <p className="truncate text-xs font-semibold tabular-nums text-player-foreground/70">{message}</p>
         </div>
+        {transcript ? <TranscriptToggle transcript={transcript} /> : null}
       </div>
       <div className="h-1.5 bg-player-foreground/15">
         <div className="h-full bg-primary" style={{ width: over ? `${stoppedFraction * 100}%` : "0%" }} />
@@ -667,11 +734,13 @@ function ActiveBar({
   active,
   className,
   numbered,
+  transcript = null,
 }: {
   deck: RecordingDeckValue;
   active: DeckRecording;
   className?: string;
   numbered: boolean;
+  transcript?: BarTranscript | null;
 }) {
   const { t } = useI18n();
   const anchor = useExerciseTourAnchor("recording");
@@ -698,6 +767,7 @@ function ActiveBar({
       className={cn(BAR, className)}
       {...anchor}
     >
+      <TranscriptPanel deck={deck} recording={active} transcript={transcript} />
       <div className="flex items-center gap-3 px-3 py-1.5">
         {free ? (
           <Button
@@ -741,6 +811,7 @@ function ActiveBar({
             {t("exercise.recordingBar.tapToListen", "Tap to Listen")}
           </Button>
         ) : null}
+        {transcript ? <TranscriptToggle transcript={transcript} /> : null}
       </div>
       <div
         className={cn("h-1.5 bg-player-foreground/15", free && "cursor-pointer")}
