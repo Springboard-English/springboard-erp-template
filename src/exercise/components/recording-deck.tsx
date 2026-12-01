@@ -10,9 +10,25 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from "react";
-import { ChevronDown, ChevronUp, CirclePause, CirclePlay, Headphones, Loader2, RotateCcw, ScrollText } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronsUpDown,
+  ChevronUp,
+  CirclePause,
+  CirclePlay,
+  Headphones,
+  Loader2,
+  RotateCcw,
+  ScrollText,
+} from "lucide-react";
 
 import { Button } from "../../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../components/ui/dropdown-menu";
 import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import type { Translate } from "../i18n";
@@ -32,7 +48,7 @@ import {
   type WindowState,
   type WindowTimes,
 } from "../lib/media-window";
-import { deckRecording, innermostRecording, type DeckRecording } from "../lib/recording-deck";
+import { coveringRecordings, deckRecording, innermostRecording, type DeckRecording } from "../lib/recording-deck";
 import type { TranscriptContent } from "../lib/transcript";
 import { TranscriptLines } from "./transcript-panel";
 import { useExerciseTourAnchor } from "../lib/tour-anchors";
@@ -84,8 +100,12 @@ export interface RecordingDeckValue {
   recordings: DeckRecording[];
   /** What the player holds — playing, or last played. */
   active: DeckRecording | null;
-  /** The innermost recording over the page on screen, shown while nothing plays. */
+  /** The recording the bar offers while nothing plays: the one picked, else the innermost over the page. */
   current: DeckRecording | null;
+  /** Every recording over the page on screen, outermost first; the bar lets one be picked. */
+  covering: DeckRecording[];
+  /** Offer this recording in the bar (it covers the page); it does not start it. */
+  pick: (id: string) => void;
   /** The active recording's player, once it has reported. */
   view: DeckView | null;
   /** A question's Play, by recording id: opens a share room's window, or plays/pauses for a teacher. */
@@ -123,9 +143,16 @@ export function RecordingDeck({
 }) {
   const playback = useMediaPlayback();
   const pageKey = currentNodeIds.join("|");
-  const current = useMemo(
-    () => innermostRecording(recordings, pageKey ? pageKey.split("|") : []),
+  const covering = useMemo(
+    () => coveringRecordings(recordings, pageKey ? pageKey.split("|") : []),
     [recordings, pageKey],
+  );
+  // A pick from the bar's list; it holds only while it still covers the page on screen.
+  const [picked, setPicked] = useState<string | null>(null);
+  const current = useMemo(
+    () =>
+      covering.find((r) => r.id === picked) ?? innermostRecording(recordings, pageKey ? pageKey.split("|") : []),
+    [covering, picked, recordings, pageKey],
   );
   const [requested, setRequested] = useState<string | null>(null);
   // The recording a press asked to start, so its player starts once mounted.
@@ -169,8 +196,20 @@ export function RecordingDeck({
 
   const shownView = view && active && view.id === active.id ? view : null;
   const value = useMemo<RecordingDeckValue>(
-    () => ({ playback, recordings, active, current, view: shownView, play, actions, transcripts, questionNumbers }),
-    [playback, recordings, active, current, shownView, play, actions, transcripts, questionNumbers],
+    () => ({
+      playback,
+      recordings,
+      active,
+      current,
+      covering,
+      pick: setPicked,
+      view: shownView,
+      play,
+      actions,
+      transcripts,
+      questionNumbers,
+    }),
+    [playback, recordings, active, current, covering, shownView, play, actions, transcripts, questionNumbers],
   );
 
   return (
@@ -623,6 +662,52 @@ interface BarTranscript {
   toggle: () => void;
 }
 
+/**
+ * The bar's list of the recordings over this page, when there is more than
+ * one: picking one offers it in the bar (at will, it also starts it). A class
+ * run has none: the teacher decides what plays.
+ */
+function RecordingPicker({ deck, shown }: { deck: RecordingDeckValue; shown: DeckRecording }) {
+  const { t } = useI18n();
+  const { playback } = deck;
+  if (deck.covering.length < 2 || (playback.controlled && !playback.selfPaced)) return null;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label={t("exercise.recordingBar.choose", "Recordings on this page ({n})", { n: deck.covering.length })}
+          className="h-8 shrink-0 px-2 text-xs text-player-foreground hover:bg-player-foreground/10 hover:text-player-foreground"
+        >
+          <ChevronsUpDown className="size-4" />
+          <span className="tabular-nums">{deck.covering.length}</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="end" className="min-w-64">
+        {deck.covering.map((recording) => (
+          <DropdownMenuItem
+            key={recording.id}
+            onSelect={() => {
+              deck.pick(recording.id);
+              if (!playback.controlled && recording.id !== deck.active?.id) deck.play(recording.id);
+            }}
+            className={cn(recording.id === shown.id && "font-bold")}
+          >
+            <Headphones className="size-4" />
+            <span className="min-w-0 flex-1 truncate">
+              {recording.label ? `${recording.label} · ` : ""}
+              {recording.title}
+            </span>
+            <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatClock(recording.durationS)}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 /** The bar's Transcript button: opens and closes the panel above the controls. */
 function TranscriptToggle({ transcript }: { transcript: BarTranscript }) {
   const { t } = useI18n();
@@ -685,6 +770,14 @@ function IdleBar({
   const stopped = over && !playback.selfPaced ? stoppedOffsetSeconds(win, recording.durationS) : null;
   const stoppedFraction =
     stopped !== null && recording.durationS > 0 ? Math.min(1, stopped / recording.durationS) : 1;
+  // A share room's Play spends the student's one play, so it says so; held back
+  // while another recording runs, which pressing would cut off.
+  const playOnce = !free && playback.selfPaced && !over;
+  const busy =
+    !!deck.view &&
+    deck.active?.id !== recording.id &&
+    !recordingOver(deck.view) &&
+    (deck.view.phase === "playing" || deck.view.phase === "loading");
   const message = free
     ? t("exercise.recordingBar.readyLength", "Ready to play · 0:00 / {length}", { length })
     : over
@@ -726,6 +819,13 @@ function IdleBar({
           </p>
           <p className="truncate text-xs font-semibold tabular-nums text-player-foreground/70">{message}</p>
         </div>
+        {playOnce ? (
+          <Button type="button" size="sm" className={LIGHT_BUTTON} onClick={() => play(recording.id)} disabled={busy}>
+            <CirclePlay className="size-4" />
+            {t("exercise.recordingBar.playOnce", "Play (once)")}
+          </Button>
+        ) : null}
+        <RecordingPicker deck={deck} shown={recording} />
         {transcript ? <TranscriptToggle transcript={transcript} /> : null}
       </div>
       <div className="h-1.5 bg-player-foreground/15">
@@ -817,6 +917,7 @@ function ActiveBar({
             {t("exercise.recordingBar.tapToListen", "Tap to Listen")}
           </Button>
         ) : null}
+        <RecordingPicker deck={deck} shown={active} />
         {transcript ? <TranscriptToggle transcript={transcript} /> : null}
       </div>
       <div

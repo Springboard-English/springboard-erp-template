@@ -64,7 +64,6 @@ export * from "./components/matching-buttons";
 export * from "./components/mcq-choice-group";
 export * from "./components/multi-select-section";
 export * from "./components/option-image";
-export * from "./components/page-recordings";
 export * from "./components/transcript-panel";
 export * from "./components/paragraph-drop";
 export * from "./components/passage-text";

@@ -32,7 +32,6 @@ import {
   type MultiSelectNode,
 } from "./multi-select-section";
 import { ExerciseRenderer } from "./exercise-renderer";
-import { PageRecordings } from "./page-recordings";
 import { HighlightScope } from "./highlighter";
 import { EditableText, PoolEditProvider, useExerciseEditor } from "./exercise-edit";
 import { Button } from "../../components/ui/button";
@@ -189,18 +188,11 @@ interface ExercisePageProps {
 }
 
 /**
- * One page: the recordings over it (nothing where no deck is hosted, or none
- * covers the page), then its body. `shrink-0` so the status line keeps its
- * height above a side-by-side page's two scrollers.
+ * One page. Its recordings are the player bar's to show (`RecordingBar`), which
+ * lists those over the page, plays them and marks a page as one with audio.
  */
 export function ExercisePage(props: ExercisePageProps) {
-  const nodeIds = props.page.nodeIndices.map((i) => props.nodes[i]?.id).filter(Boolean);
-  return (
-    <>
-      <PageRecordings nodeIds={nodeIds} className="mb-4 shrink-0" />
-      <PageBody {...props} />
-    </>
-  );
+  return <PageBody {...props} />;
 }
 
 /**
