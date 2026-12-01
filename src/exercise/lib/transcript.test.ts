@@ -34,10 +34,10 @@ describe("cueClock", () => {
 });
 
 describe("transcriptContent", () => {
-  it("prefers timed lines, then text, then nothing", () => {
-    expect(transcriptContent({ transcript: "x", transcript_cues: cues }).kind).toBe("timed");
-    expect(transcriptContent({ transcript: " Hello ", transcript_cues: [] })).toEqual({ kind: "plain", text: "Hello" });
-    expect(transcriptContent({ transcript: "  " }).kind).toBe("none");
+  it("prefers timed lines, then their text, then nothing", () => {
+    expect(transcriptContent({ transcript_cues: cues }).kind).toBe("timed");
+    expect(transcriptContent({ transcript_cues: [{ text: " Hello " }] })).toEqual({ kind: "plain", text: "Hello" });
+    expect(transcriptContent({ transcript_cues: [] }).kind).toBe("none");
     expect(transcriptContent({}).kind).toBe("none");
   });
 });

@@ -43,16 +43,12 @@ export function isTimed(cue: TranscriptCue): cue is TimedCue {
 
 /**
  * Which form of a recording's transcript to draw: its lines timed when every
- * one is, else their text (a teacher's lines not yet timed), else the plain
- * transcript an older API sends.
+ * one is, else their text (a teacher's lines not yet timed), else nothing.
  */
-export function transcriptContent(recording: {
-  transcript?: string | null;
-  transcript_cues?: TranscriptCue[] | null;
-}): TranscriptContent {
+export function transcriptContent(recording: { transcript_cues?: TranscriptCue[] | null }): TranscriptContent {
   const cues = recording.transcript_cues ?? [];
   if (cues.length > 0 && cues.every(isTimed)) return { kind: "timed", cues: cues as TimedCue[] };
-  const text = cues.length > 0 ? cues.map((cue) => cue.text).join("\n") : recording.transcript?.trim();
+  const text = cues.map((cue) => cue.text).join("\n").trim();
   return text ? { kind: "plain", text } : { kind: "none" };
 }
 

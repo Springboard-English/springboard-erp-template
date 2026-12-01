@@ -91,8 +91,7 @@ export interface ListeningRecording {
   owner_key: string;
   title: string;
   media: MediaRef;
-  transcript: string | null;
-  /** The transcript line by line with timings; absent on an older API. */
+  /** The transcript line by line, timed or not; null when it has none. */
   transcript_cues?: TranscriptCue[] | null;
   order: number;
 }
@@ -110,6 +109,5 @@ export interface SessionRecording {
   owner_kind: RecordingOwnerKind;
   covers: string[];
   /** Null until the run releases its answer key: a transcript reads the answers out. */
-  transcript?: string | null;
   transcript_cues?: TranscriptCue[] | null;
 }

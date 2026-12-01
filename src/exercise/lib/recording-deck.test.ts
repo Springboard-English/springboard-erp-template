@@ -122,7 +122,6 @@ describe("deckRecordings", () => {
         owner_key: "t",
         title: "T",
         media,
-        transcript: null,
         order: 0,
         covers: ["q1"],
       }),
