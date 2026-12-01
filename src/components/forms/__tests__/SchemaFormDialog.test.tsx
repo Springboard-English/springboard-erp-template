@@ -93,3 +93,89 @@ describe("SchemaFormDialog", () => {
         });
     });
 });
+
+const PICKER_SCHEMA: FormSchema = {
+    sections: [{ id: "main" }],
+    fields: [
+        {
+            name: "level",
+            label: "Level",
+            type: "choice",
+            display: "select",
+            placeholder: "Any level",
+            options: [{ value: "city" }, { value: "national", label: "National" }],
+        },
+    ],
+};
+
+/** A one-field dialog whose dropdown is the searchable picker. */
+function PickerHarness({ onSubmit }: { onSubmit: (values: unknown) => void }) {
+    const form = useSchemaForm(PICKER_SCHEMA, { initial: { level: "city" } });
+    return <SchemaFormDialog open title="Edit" submitLabel="Save" form={form} onClose={() => undefined} onSubmit={onSubmit} />;
+}
+
+describe("SchemaFields choice as a dropdown", () => {
+    it("uses the searchable picker, with the placeholder as the entry that clears it", async () => {
+        const user = userEvent.setup();
+        const onSubmit = vi.fn();
+        render(
+            <I18nProvider>
+                <PickerHarness onSubmit={onSubmit} />
+            </I18nProvider>,
+        );
+
+        expect(document.querySelector("select")).toBeNull();
+        const field = screen.getByRole("combobox");
+        expect(field).toHaveValue("city");
+        await user.click(field);
+        await user.click(screen.getByRole("option", { name: "National" }));
+        expect(field).toHaveValue("National");
+
+        await user.click(field);
+        await user.click(screen.getByRole("option", { name: "Any level" }));
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        expect(onSubmit).toHaveBeenCalledWith({ level: "" });
+    });
+});
+
+const MULTI_SCHEMA: FormSchema = {
+    sections: [{ id: "main" }],
+    fields: [
+        {
+            name: "prizes",
+            label: "Prizes",
+            type: "choice",
+            multiple: true,
+            placeholder: "Any prize",
+            options: [{ value: "gold", label: "Gold" }, { value: "silver", label: "Silver" }, { value: "bronze", label: "Bronze" }],
+        },
+    ],
+};
+
+/** A one-field dialog whose choice takes several options. */
+function MultiHarness({ onSubmit }: { onSubmit: (values: unknown) => void }) {
+    const form = useSchemaForm(MULTI_SCHEMA, { initial: { prizes: ["silver"] } });
+    return <SchemaFormDialog open title="Edit" submitLabel="Save" form={form} onClose={() => undefined} onSubmit={onSubmit} />;
+}
+
+describe("SchemaFields multiple choice", () => {
+    it("toggles options in a multi-select and sends them in option order", async () => {
+        const user = userEvent.setup();
+        const onSubmit = vi.fn();
+        render(
+            <I18nProvider>
+                <MultiHarness onSubmit={onSubmit} />
+            </I18nProvider>,
+        );
+
+        const field = screen.getByRole("combobox", { name: "Prizes" });
+        expect(field).toHaveValue("Silver");
+        await user.click(field);
+        await user.click(screen.getByRole("option", { name: "Gold" }));
+        expect(screen.getByRole("option", { name: "Silver" })).toHaveAttribute("aria-selected", "true");
+        expect(field).toHaveValue("2 selected");
+        await user.keyboard("{Escape}");
+        await user.click(screen.getByRole("button", { name: "Save" }));
+        expect(onSubmit).toHaveBeenCalledWith({ prizes: ["gold", "silver"] });
+    });
+});

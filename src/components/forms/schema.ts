@@ -76,6 +76,8 @@ export interface FormField {
     text?: string;
     /** choice: the allowed values. */
     options?: FormFieldOption[];
+    /** choice: pick any number; the value is the picked options' values, in option order. */
+    multiple?: boolean;
     /** choice: segmented buttons (default up to 4 options) or a select. */
     display?: "buttons" | "select";
     /** lookup: the name of a source the app passes to `useSchemaForm`. */
@@ -165,6 +167,7 @@ function parseField(raw: unknown, inList: boolean): FormField | null {
     if (asNumber(raw.maxLength) !== undefined) field.maxLength = raw.maxLength as number;
     if (asString(raw.text)) field.text = raw.text as string;
     if (raw.display === "buttons" || raw.display === "select") field.display = raw.display;
+    if (raw.multiple === true) field.multiple = true;
     if (asString(raw.source)) field.source = raw.source as string;
     if (raw.send === false) field.send = false;
     if (asString(raw.expr)) field.expr = raw.expr as string;

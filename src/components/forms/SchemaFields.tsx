@@ -2,6 +2,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
+import { MultiSelect } from "../ui/multi-select";
 import { SearchableSelect } from "../ui/searchable-select";
 import { TagInput } from "../ui/tag-input";
 import { Textarea } from "../ui/textarea";
@@ -113,22 +114,31 @@ function FieldControl({ field, value, onChange, form, invalid, compact = false, 
             );
         case "choice": {
             const options = field.options ?? [];
+            if (field.multiple) {
+                return (
+                    <MultiSelect
+                        ariaLabel={label}
+                        value={Array.isArray(value) ? (value as string[]) : []}
+                        options={options.map((option) => ({ value: option.value, label: option.label ?? option.value }))}
+                        placeholder={field.placeholder}
+                        onValueChange={(next) => onChange(next)}
+                    />
+                );
+            }
             const selected = typeof value === "string" ? value : "";
             if ((field.display ?? (options.length <= 4 ? "buttons" : "select")) === "select" || compact) {
+                // The kit's searchable picker, as PatchRecordDialog uses, not a native select.
+                // The placeholder doubles as the blank entry that clears an optional field.
+                const placeholder = field.placeholder ?? t("schemaForm.choose", "Choose...");
+                const choices = options.map((option) => ({ value: option.value, label: option.label ?? option.value }));
                 return (
-                    <select
-                        {...common}
+                    <SearchableSelect
+                        ariaLabel={label}
                         value={selected}
-                        onChange={(event) => onChange(event.target.value)}
-                        className="h-11 w-full rounded-md border border-input bg-transparent px-3 text-base md:text-sm md:pointer-fine:h-9"
-                    >
-                        <option value="">{t("schemaForm.choose", "Choose...")}</option>
-                        {options.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label ?? option.value}
-                            </option>
-                        ))}
-                    </select>
+                        options={field.required ? choices : [{ value: "", label: placeholder }, ...choices]}
+                        placeholder={placeholder}
+                        onValueChange={(next) => onChange(next)}
+                    />
                 );
             }
             return (
@@ -153,6 +163,7 @@ function FieldControl({ field, value, onChange, form, invalid, compact = false, 
             const source = field.source ? form.lookups[field.source] : undefined;
             return (
                 <SearchableSelect
+                    ariaLabel={label}
                     value={typeof value === "string" ? value : ""}
                     onValueChange={() => undefined}
                     onOptionSelect={(option) => form.pick(field, option)}

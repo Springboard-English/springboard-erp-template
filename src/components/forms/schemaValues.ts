@@ -18,6 +18,8 @@ export function emptyFieldValue(field: FormField): FormValue {
             return false;
         case "tags":
             return [];
+        case "choice":
+            return field.multiple ? [] : "";
         case "list":
             return Array.from({ length: Math.max(field.minRows ?? 0, field.required ? 1 : 0) }, () =>
                 emptyListRow(field),
@@ -151,6 +153,9 @@ function isFilled(field: FormField, value: FormValue | undefined): boolean {
             return typeof value === "number" && Number.isFinite(value);
         case "tags":
             return Array.isArray(value) && value.length > 0;
+        case "choice":
+            if (field.multiple) return Array.isArray(value) && value.length > 0;
+            return typeof value === "string" && value.trim() !== "";
         default:
             return typeof value === "string" ? value.trim() !== "" : value !== null && value !== undefined;
     }
@@ -200,9 +205,11 @@ function monthValue(value: FormValue | undefined): FormMonth {
 function outputValue(field: FormField, value: FormValue | undefined, mode: FormOutputMode): FormValue {
     const print = mode === "print";
     switch (field.type) {
+        case "choice":
+            if (field.multiple) return Array.isArray(value) ? (value as string[]) : [];
+            return typeof value === "string" ? value.trim() : "";
         case "text":
         case "longText":
-        case "choice":
         case "lookup":
         case "date":
         case "datetime":
