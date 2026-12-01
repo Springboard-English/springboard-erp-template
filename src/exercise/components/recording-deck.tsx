@@ -50,7 +50,7 @@ import { useExerciseTourAnchor } from "../lib/tour-anchors";
 
 const NO_NODES: readonly string[] = [];
 const NO_TRANSCRIPTS: ReadonlyMap<string, TranscriptContent> = new Map();
-const NO_NUMBERS: ReadonlyMap<string, number> = new Map();
+const NO_MOMENTS: ReadonlyMap<string, readonly { startS: number; n: number }[]> = new Map();
 
 // The paper's one recording player. It sits above the page (the runner and the
 // teacher preview wrap their shell in it), so a recording keeps playing while
@@ -110,8 +110,8 @@ export interface RecordingDeckValue {
   actions: DeckActions;
   /** Each recording's transcript by id, where the host has them; the bar expands to show one. */
   transcripts: ReadonlyMap<string, TranscriptContent>;
-  /** Each question's number on the paper by key, for the transcript's "Q3" tags. */
-  questionNumbers: ReadonlyMap<string, number>;
+  /** Per recording id, when questions' answers are heard and their numbers, for the transcript's "Q3" tags. */
+  answerMoments: ReadonlyMap<string, readonly { startS: number; n: number }[]>;
 }
 
 const DeckContext = createContext<RecordingDeckValue | null>(null);
@@ -125,7 +125,7 @@ export function RecordingDeck({
   recordings,
   currentNodeIds = NO_NODES,
   transcripts = NO_TRANSCRIPTS,
-  questionNumbers = NO_NUMBERS,
+  answerMoments = NO_MOMENTS,
   onShow,
   children,
 }: {
@@ -135,8 +135,8 @@ export function RecordingDeck({
   currentNodeIds?: readonly string[];
   /** Transcripts by recording id (a review); the bar expands to show the one it holds. Memoise it. */
   transcripts?: ReadonlyMap<string, TranscriptContent>;
-  /** Question numbers by key, for the transcript's tags on lines that answer one. Memoise it. */
-  questionNumbers?: ReadonlyMap<string, number>;
+  /** Per recording, when questions' answers are heard (`answerMoments`), for the transcript's tags. Memoise it. */
+  answerMoments?: ReadonlyMap<string, readonly { startS: number; n: number }[]>;
   /** Turn to the page where a recording plays, when the bar's ‹ › step to it. */
   onShow?: (recording: DeckRecording) => void;
   children: ReactNode;
@@ -207,10 +207,10 @@ export function RecordingDeck({
       play,
       actions,
       transcripts,
-      questionNumbers,
+      answerMoments,
       onShow,
     }),
-    [playback, recordings, active, current, covering, shownView, play, actions, transcripts, questionNumbers, onShow],
+    [playback, recordings, active, current, covering, shownView, play, actions, transcripts, answerMoments, onShow],
   );
 
   return (

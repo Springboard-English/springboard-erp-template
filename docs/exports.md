@@ -204,7 +204,8 @@ Heights come from the scale.
 | `QuestionMarks` | The per-question cards `AttemptReviewPaper` puts under each page; the same rows as `AttemptResultView`'s table. |
 | `RecordingDeck` `transcripts` | A memoised map of `transcriptContent(recording)` by recording id. With free playback, `RecordingBar` then shows a Transcript button that expands the held recording's lines above the bar. A live sitting passes none. |
 | `TranscriptLines` | Drawn by `RecordingBar`; on its own only inside a deck, on the player's dark well. |
-| `activeCueIndex`, `cueClock`, `transcriptContent` | Pure helpers for timed transcripts (`TranscriptCue`). |
+| `RecordingDeck` `answerMoments` | A memoised `answerMoments(answerEvidence(...), numbers)`: the transcript tags the line spoken at each moment with its question's number. |
+| `activeCueIndex`, `cueClock`, `transcriptContent`, `answerEvidence`, `answerMoments` | Pure helpers for transcripts (`TranscriptCue`, times optional: lines without times print as text) and for a question's `evidence` (released on its result item). |
 
 ## Keeping this current
 

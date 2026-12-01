@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { cn } from "../../lib/utils";
 import type { DeckRecording } from "../lib/recording-deck";
 import { activeCueIndex, cueClock, type TranscriptContent } from "../lib/transcript";
-import type { TranscriptCue } from "../types";
+import type { TimedCue } from "../lib/transcript";
 
 import type { RecordingDeckValue } from "./recording-deck";
 
@@ -62,7 +62,7 @@ export function TranscriptLines({
   const lit = view && view.phase !== "idle" ? activeCueIndex(cues, view.shown) : -1;
 
   const play = usePlayFrom(deck);
-  const playFrom = (cue: TranscriptCue) => play(recording.id, cue.start_s);
+  const playFrom = (cue: TimedCue) => play(recording.id, cue.start_s);
 
   // The lit line kept in view inside this scroller, never by scrolling the page.
   const listRef = useRef<HTMLOListElement>(null);
@@ -103,18 +103,17 @@ export function TranscriptLines({
             <span className="min-w-0 flex-1">
               {cue.speaker ? <span className="font-bold">{cue.speaker}: </span> : null}
               {cue.text}
-              {/* The questions this line answers, numbered as on the paper. */}
-              {(cue.answers ?? []).map((answer) => {
-                const n = deck.questionNumbers.get(answer.exercise_key);
-                return n === undefined ? null : (
+              {/* The questions whose answers are heard in this line, numbered as on the paper. */}
+              {(deck.answerMoments.get(recording.id) ?? [])
+                .filter((moment) => cue.start_s <= moment.startS && moment.startS < cue.end_s)
+                .map((moment) => (
                   <span
-                    key={answer.exercise_key}
+                    key={moment.n}
                     className="ml-2 inline-flex rounded-full bg-player-foreground/15 px-1.5 text-[11px] font-bold tabular-nums text-player-foreground"
                   >
-                    Q{n}
+                    Q{moment.n}
                   </span>
-                );
-              })}
+                ))}
             </span>
           </button>
         </li>

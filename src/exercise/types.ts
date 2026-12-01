@@ -66,21 +66,20 @@ export interface MediaRef {
   duration_s: number;
 }
 
-/** A question a transcript line answers, and the teacher's note on why. */
-export interface CueAnswer {
-  exercise_key: string;
-  note?: string | null;
-}
-
-/** One line of a recording's transcript, timed in seconds from the clip's start. */
+/** One line of a recording's transcript; timed (seconds from the clip's start) or, as a teacher typed it, not yet. */
 export interface TranscriptCue {
-  start_s: number;
-  end_s: number;
+  start_s?: number | null;
+  end_s?: number | null;
   text: string;
   /** Who says it, when the paper names its speakers. */
   speaker?: string | null;
-  /** The questions this line answers; absent on an older API. */
-  answers?: CueAnswer[];
+}
+
+/** Where in a recording a question's answer is heard: part of its explanation. */
+export interface AnswerEvidenceRef {
+  recording_key: string;
+  start_s: number;
+  end_s?: number | null;
 }
 
 /** A listening recording as `/v2/recordings` returns it. */

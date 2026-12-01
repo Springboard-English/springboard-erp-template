@@ -7,7 +7,7 @@ import { buildPages, pageLayout } from "../lib/exercise-pages";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { MediaPlaybackProvider, teacherPlayback } from "../lib/media-playback";
 import { deckRecordings, sessionRecordingSource } from "../lib/recording-deck";
-import { answerEvidence, transcriptContent, type TranscriptContent } from "../lib/transcript";
+import { answerEvidence, answerMoments, transcriptContent, type TranscriptContent } from "../lib/transcript";
 import { PaginationBar } from "../runner/pagination-bar";
 import type { SessionRecording } from "../types";
 import { requestRecordingUrl, type CollectionStub, type ParticipantResult } from "./api";
@@ -76,15 +76,19 @@ export function AttemptReviewPaper({
     () => new Map<string, TranscriptContent>(recordings.map((r) => [r.recording_key, transcriptContent(r)])),
     [recordings],
   );
-  // Where each question's answer is said, and each question's number for the transcript's tags.
+  // Where each question's answer is heard, and per recording the moments with their question numbers for the tags.
   const evidence = useMemo(
     () =>
       answerEvidence(
+        result.items ?? [],
         recordings.map((r) => ({ id: r.recording_key, title: r.title, cues: r.transcript_cues ?? [] })),
       ),
-    [recordings],
+    [result, recordings],
   );
-  const questionNumbers = useMemo(() => new Map(nodes.map((node, i) => [node.id, i + 1])), [nodes]);
+  const moments = useMemo(
+    () => answerMoments(evidence, new Map(nodes.map((node, i) => [node.id, i + 1]))),
+    [evidence, nodes],
+  );
   // At will, like a teacher: a released run's recording-url opens no window.
   const playback = useMemo(
     () => teacherPlayback((recordingKey) => requestRecordingUrl(sessionKey, participantKey, recordingKey)),
@@ -104,7 +108,7 @@ export function AttemptReviewPaper({
         recordings={deck}
         currentNodeIds={nodeIds}
         transcripts={transcripts}
-        questionNumbers={questionNumbers}
+        answerMoments={moments}
         onShow={(recording) => {
           // The page holding the recording's first question.
           const first = nodes.findIndex((node) => node.id === recording.nodeIds[0]);

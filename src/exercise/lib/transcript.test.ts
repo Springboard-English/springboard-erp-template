@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCueIndex, answerEvidence, cueClock, transcriptContent } from "./transcript";
+import { activeCueIndex, answerEvidence, answerMoments, cueClock, transcriptContent } from "./transcript";
 
 const cues = [
   { start_s: 0.5, end_s: 2, text: "Good morning." },
@@ -43,15 +43,40 @@ describe("transcriptContent", () => {
 });
 
 describe("answerEvidence", () => {
-  it("lists, per question, the lines that answer it with their notes", () => {
-    const a = { start_s: 0, end_s: 2, text: "Half the oxygen.", answers: [{ exercise_key: "q2", note: " B " }] };
-    const b = { start_s: 2, end_s: 4, text: "Also here.", answers: [{ exercise_key: "q2" }, { exercise_key: "q3" }] };
-    const map = answerEvidence([{ id: "r1", title: "Part 1", cues: [a, b, { start_s: 4, end_s: 5, text: "x" }] }]);
-    expect(map.get("q2")?.map((e) => [e.cue.text, e.note])).toEqual([
-      ["Half the oxygen.", "B"],
-      ["Also here.", null],
-    ]);
-    expect(map.get("q3")?.length).toBe(1);
+  it("places each question's evidence on its recording with the line said then", () => {
+    const cues = [
+      { start_s: 0, end_s: 2, text: "Half the oxygen." },
+      { start_s: 2, end_s: 4, text: "Also here." },
+    ];
+    const map = answerEvidence(
+      [
+        { exercise_key: "q2", evidence: [{ recording_key: "r1", start_s: 2.5 }, { recording_key: "gone", start_s: 1 }] },
+        { exercise_key: "q3", evidence: [{ recording_key: "r1", start_s: 9 }] },
+        { exercise_key: "q1", evidence: null },
+      ],
+      [{ id: "r1", title: "Part 1", cues }],
+    );
+    expect(map.get("q2")).toEqual([{ recordingId: "r1", recordingTitle: "Part 1", startS: 2.5, quote: "Also here." }]);
+    expect(map.get("q3")?.[0].quote).toBeNull();
     expect(map.has("q1")).toBe(false);
+  });
+});
+
+describe("answerMoments", () => {
+  it("groups the moments by recording with the questions' numbers", () => {
+    const evidence = new Map([
+      ["q2", [{ recordingId: "r1", recordingTitle: "", startS: 3, quote: null }]],
+      ["q9", [{ recordingId: "r1", recordingTitle: "", startS: 5, quote: null }]],
+    ]);
+    expect(answerMoments(evidence, new Map([["q2", 2]])).get("r1")).toEqual([{ startS: 3, n: 2 }]);
+  });
+});
+
+describe("transcriptContent with untimed lines", () => {
+  it("prints lines without times as text", () => {
+    expect(transcriptContent({ transcript_cues: [{ text: "One" }, { text: "Two" }] })).toEqual({
+      kind: "plain",
+      text: "One\nTwo",
+    });
   });
 });

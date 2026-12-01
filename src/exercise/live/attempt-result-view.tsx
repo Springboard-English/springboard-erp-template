@@ -345,9 +345,9 @@ function RowNotes({ row }: { row: ResultRow }) {
 }
 
 /**
- * Inside the question's explanation: the transcript lines a teacher marked
- * as answering it, each its time and quote (pressed, it plays from there)
- * followed by the teacher's note, in the explanation's own type.
+ * Inside the question's explanation: where in a recording its answer is
+ * heard, each the time and the line said then (or the recording's title when
+ * the transcript has no timed line there); pressed, it plays from there.
  */
 function WhereItsSaid({ evidence }: { evidence: AnswerEvidence[] }) {
   const { t } = useStableI18n();
@@ -360,15 +360,16 @@ function WhereItsSaid({ evidence }: { evidence: AnswerEvidence[] }) {
           <button
             type="button"
             disabled={!deck}
-            onClick={() => playFrom(item.recordingId, item.cue.start_s)}
-            aria-label={t("exercise.review.playFrom", "Play from {time}", { time: cueClock(item.cue.start_s) })}
+            onClick={() => playFrom(item.recordingId, item.startS)}
+            aria-label={t("exercise.review.playFrom", "Play from {time}", { time: cueClock(item.startS) })}
             className="flex w-full items-baseline gap-2 text-left hover:underline"
           >
             <CirclePlay className="size-4 shrink-0 self-center" />
-            <span className="font-mono text-xs tabular-nums">{cueClock(item.cue.start_s)}</span>
-            <span className="min-w-0 flex-1 font-medium italic">“{item.cue.text}”</span>
+            <span className="font-mono text-xs tabular-nums">{cueClock(item.startS)}</span>
+            <span className="min-w-0 flex-1 font-medium italic">
+              {item.quote ? `“${item.quote}”` : item.recordingTitle}
+            </span>
           </button>
-          {item.note ? <p className="mt-1 pl-6">{item.note}</p> : null}
         </div>
       ))}
     </>
