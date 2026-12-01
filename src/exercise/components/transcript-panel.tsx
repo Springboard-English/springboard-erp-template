@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 import { cn } from "../../lib/utils";
 import type { DeckRecording } from "../lib/recording-deck";
@@ -6,6 +6,36 @@ import { activeCueIndex, cueClock, type TranscriptContent } from "../lib/transcr
 import type { TranscriptCue } from "../types";
 
 import type { RecordingDeckValue } from "./recording-deck";
+
+/**
+ * Play a deck's recording from a point: seek it if it is already loaded,
+ * else start it and seek once it is playing. For a press on a transcript line
+ * or on where an answer is said.
+ */
+export function usePlayFrom(deck: RecordingDeckValue | null): (recordingId: string, start: number) => void {
+  const pending = useRef<{ id: string; start: number } | null>(null);
+  const view = deck?.view ?? null;
+  const activeId = deck?.active?.id ?? null;
+  useEffect(() => {
+    const target = pending.current;
+    if (!target || !deck || !view || activeId !== target.id || view.phase !== "playing" || view.length <= 0) return;
+    deck.actions.scrub(target.start / view.length);
+    pending.current = null;
+  }, [deck, view, activeId]);
+  return useCallback(
+    (recordingId: string, start: number) => {
+      if (!deck) return;
+      if (activeId !== recordingId || !view || view.phase === "idle" || view.phase === "error") {
+        pending.current = { id: recordingId, start };
+        deck.play(recordingId);
+        return;
+      }
+      if (view.length > 0) deck.actions.scrub(start / view.length);
+      if (view.phase === "paused") deck.actions.toggle();
+    },
+    [deck, view, activeId],
+  );
+}
 
 /**
  * One recording's transcript, drawn inside the player bar when it is
@@ -31,24 +61,8 @@ export function TranscriptLines({
   // Lit only once this recording has been started: before that, nothing is "being said".
   const lit = view && view.phase !== "idle" ? activeCueIndex(cues, view.shown) : -1;
 
-  // A line pressed before its recording was loaded: seek once it plays.
-  const pendingRef = useRef<number | null>(null);
-  const length = view?.length || recording.durationS;
-  useEffect(() => {
-    if (pendingRef.current === null || !view || view.phase !== "playing" || length <= 0) return;
-    deck.actions.scrub(pendingRef.current / length);
-    pendingRef.current = null;
-  }, [deck.actions, view, length]);
-
-  const playFrom = (cue: TranscriptCue) => {
-    if (!isActive || !view || view.phase === "idle" || view.phase === "error") {
-      pendingRef.current = cue.start_s;
-      deck.play(recording.id);
-      return;
-    }
-    if (length > 0) deck.actions.scrub(cue.start_s / length);
-    if (view.phase === "paused") deck.actions.toggle();
-  };
+  const play = usePlayFrom(deck);
+  const playFrom = (cue: TranscriptCue) => play(recording.id, cue.start_s);
 
   // The lit line kept in view inside this scroller, never by scrolling the page.
   const listRef = useRef<HTMLOListElement>(null);
@@ -89,6 +103,18 @@ export function TranscriptLines({
             <span className="min-w-0 flex-1">
               {cue.speaker ? <span className="font-bold">{cue.speaker}: </span> : null}
               {cue.text}
+              {/* The questions this line answers, numbered as on the paper. */}
+              {(cue.answers ?? []).map((answer) => {
+                const n = deck.questionNumbers.get(answer.exercise_key);
+                return n === undefined ? null : (
+                  <span
+                    key={answer.exercise_key}
+                    className="ml-2 inline-flex rounded-full bg-player-foreground/15 px-1.5 text-[11px] font-bold tabular-nums text-player-foreground"
+                  >
+                    Q{n}
+                  </span>
+                );
+              })}
             </span>
           </button>
         </li>

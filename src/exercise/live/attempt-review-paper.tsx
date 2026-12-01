@@ -7,7 +7,7 @@ import { buildPages, pageLayout } from "../lib/exercise-pages";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { MediaPlaybackProvider, teacherPlayback } from "../lib/media-playback";
 import { deckRecordings, sessionRecordingSource } from "../lib/recording-deck";
-import { transcriptContent, type TranscriptContent } from "../lib/transcript";
+import { answerEvidence, transcriptContent, type TranscriptContent } from "../lib/transcript";
 import { PaginationBar } from "../runner/pagination-bar";
 import type { SessionRecording } from "../types";
 import { requestRecordingUrl, type CollectionStub, type ParticipantResult } from "./api";
@@ -76,6 +76,15 @@ export function AttemptReviewPaper({
     () => new Map<string, TranscriptContent>(recordings.map((r) => [r.recording_key, transcriptContent(r)])),
     [recordings],
   );
+  // Where each question's answer is said, and each question's number for the transcript's tags.
+  const evidence = useMemo(
+    () =>
+      answerEvidence(
+        recordings.map((r) => ({ id: r.recording_key, title: r.title, cues: r.transcript_cues ?? [] })),
+      ),
+    [recordings],
+  );
+  const questionNumbers = useMemo(() => new Map(nodes.map((node, i) => [node.id, i + 1])), [nodes]);
   // At will, like a teacher: a released run's recording-url opens no window.
   const playback = useMemo(
     () => teacherPlayback((recordingKey) => requestRecordingUrl(sessionKey, participantKey, recordingKey)),
@@ -91,7 +100,7 @@ export function AttemptReviewPaper({
 
   return (
     <MediaPlaybackProvider value={playback}>
-      <RecordingDeck recordings={deck} currentNodeIds={nodeIds} transcripts={transcripts}>
+      <RecordingDeck recordings={deck} currentNodeIds={nodeIds} transcripts={transcripts} questionNumbers={questionNumbers}>
         <StudentShell
           strip={<RecordingBar className="mb-2" />}
           current={page.nodeIndices[page.nodeIndices.length - 1] + 1}
@@ -121,6 +130,7 @@ export function AttemptReviewPaper({
               numbers={page.nodeIndices.map((i) => i + 1)}
               result={result}
               collectionByNode={collectionByNode}
+              evidence={evidence}
             />
           </div>
         </StudentShell>

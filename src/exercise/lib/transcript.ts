@@ -44,3 +44,36 @@ export function transcriptContent(recording: {
   const text = recording.transcript?.trim();
   return text ? { kind: "plain", text } : { kind: "none" };
 }
+
+/** Where one question's answer is said: the recording, the line, and the teacher's note. */
+export interface AnswerEvidence {
+  recordingId: string;
+  recordingTitle: string;
+  cue: TranscriptCue;
+  note: string | null;
+}
+
+/**
+ * Every line, across the recordings, that names a question as one it
+ * answers, by question key, in the order the recordings and their lines run.
+ */
+export function answerEvidence(
+  recordings: readonly { id: string; title: string; cues: readonly TranscriptCue[] }[],
+): Map<string, AnswerEvidence[]> {
+  const out = new Map<string, AnswerEvidence[]>();
+  for (const recording of recordings) {
+    for (const cue of recording.cues) {
+      for (const answer of cue.answers ?? []) {
+        const list = out.get(answer.exercise_key) ?? [];
+        list.push({
+          recordingId: recording.id,
+          recordingTitle: recording.title,
+          cue,
+          note: answer.note?.trim() || null,
+        });
+        out.set(answer.exercise_key, list);
+      }
+    }
+  }
+  return out;
+}

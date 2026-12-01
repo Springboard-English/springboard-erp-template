@@ -212,6 +212,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.pageRecording.played": "Đã phát",
   "exercise.transcript.title": "Lời thoại",
   "exercise.review.done": "Xong",
+  "exercise.review.whereSaid": "Đáp án nằm ở đâu",
   "exercise.review.banner": "Xem lại — bài làm của bạn như khi nộp, có chấm điểm bên dưới mỗi trang",
   "exercise.pageRecording.playingBelow": "Đang phát ở thanh bên dưới",
   "exercise.pageRecording.playsBelow": "Phát ở thanh bên dưới · {length}",

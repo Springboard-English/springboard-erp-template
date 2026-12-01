@@ -39,6 +39,7 @@ import { useExerciseTourAnchor } from "../lib/tour-anchors";
 
 const NO_NODES: readonly string[] = [];
 const NO_TRANSCRIPTS: ReadonlyMap<string, TranscriptContent> = new Map();
+const NO_NUMBERS: ReadonlyMap<string, number> = new Map();
 
 // The paper's one recording player. It sits above the page (the runner and the
 // teacher preview wrap their shell in it), so a recording keeps playing while
@@ -92,6 +93,8 @@ export interface RecordingDeckValue {
   actions: DeckActions;
   /** Each recording's transcript by id, where the host has them; the bar expands to show one. */
   transcripts: ReadonlyMap<string, TranscriptContent>;
+  /** Each question's number on the paper by key, for the transcript's "Q3" tags. */
+  questionNumbers: ReadonlyMap<string, number>;
 }
 
 const DeckContext = createContext<RecordingDeckValue | null>(null);
@@ -105,6 +108,7 @@ export function RecordingDeck({
   recordings,
   currentNodeIds = NO_NODES,
   transcripts = NO_TRANSCRIPTS,
+  questionNumbers = NO_NUMBERS,
   children,
 }: {
   /** Every recording on the paper; memoise it, it is compared by reference. */
@@ -113,6 +117,8 @@ export function RecordingDeck({
   currentNodeIds?: readonly string[];
   /** Transcripts by recording id (a review); the bar expands to show the one it holds. Memoise it. */
   transcripts?: ReadonlyMap<string, TranscriptContent>;
+  /** Question numbers by key, for the transcript's tags on lines that answer one. Memoise it. */
+  questionNumbers?: ReadonlyMap<string, number>;
   children: ReactNode;
 }) {
   const playback = useMediaPlayback();
@@ -163,8 +169,8 @@ export function RecordingDeck({
 
   const shownView = view && active && view.id === active.id ? view : null;
   const value = useMemo<RecordingDeckValue>(
-    () => ({ playback, recordings, active, current, view: shownView, play, actions, transcripts }),
-    [playback, recordings, active, current, shownView, play, actions, transcripts],
+    () => ({ playback, recordings, active, current, view: shownView, play, actions, transcripts, questionNumbers }),
+    [playback, recordings, active, current, shownView, play, actions, transcripts, questionNumbers],
   );
 
   return (

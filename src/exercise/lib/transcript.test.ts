@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeCueIndex, cueClock, transcriptContent } from "./transcript";
+import { activeCueIndex, answerEvidence, cueClock, transcriptContent } from "./transcript";
 
 const cues = [
   { start_s: 0.5, end_s: 2, text: "Good morning." },
@@ -39,5 +39,19 @@ describe("transcriptContent", () => {
     expect(transcriptContent({ transcript: " Hello ", transcript_cues: [] })).toEqual({ kind: "plain", text: "Hello" });
     expect(transcriptContent({ transcript: "  " }).kind).toBe("none");
     expect(transcriptContent({}).kind).toBe("none");
+  });
+});
+
+describe("answerEvidence", () => {
+  it("lists, per question, the lines that answer it with their notes", () => {
+    const a = { start_s: 0, end_s: 2, text: "Half the oxygen.", answers: [{ exercise_key: "q2", note: " B " }] };
+    const b = { start_s: 2, end_s: 4, text: "Also here.", answers: [{ exercise_key: "q2" }, { exercise_key: "q3" }] };
+    const map = answerEvidence([{ id: "r1", title: "Part 1", cues: [a, b, { start_s: 4, end_s: 5, text: "x" }] }]);
+    expect(map.get("q2")?.map((e) => [e.cue.text, e.note])).toEqual([
+      ["Half the oxygen.", "B"],
+      ["Also here.", null],
+    ]);
+    expect(map.get("q3")?.length).toBe(1);
+    expect(map.has("q1")).toBe(false);
   });
 });
