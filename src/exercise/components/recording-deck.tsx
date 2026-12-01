@@ -10,7 +10,18 @@ import {
   type MutableRefObject,
   type ReactNode,
 } from "react";
-import { CirclePause, CirclePlay, Headphones, Loader2, RotateCcw } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  CirclePause,
+  CirclePlay,
+  Headphones,
+  Loader2,
+  RotateCcw,
+  ScrollText,
+} from "lucide-react";
 
 import { Button } from "../../components/ui/button";
 import { useI18n } from "../../context/I18nContext";
@@ -32,10 +43,14 @@ import {
   type WindowState,
   type WindowTimes,
 } from "../lib/media-window";
-import { deckRecording, innermostRecording, type DeckRecording } from "../lib/recording-deck";
+import { coveringRecordings, deckRecording, innermostRecording, type DeckRecording } from "../lib/recording-deck";
+import type { TranscriptContent } from "../lib/transcript";
+import { TranscriptLines } from "./transcript-panel";
 import { useExerciseTourAnchor } from "../lib/tour-anchors";
 
 const NO_NODES: readonly string[] = [];
+const NO_TRANSCRIPTS: ReadonlyMap<string, TranscriptContent> = new Map();
+const NO_MOMENTS: ReadonlyMap<string, readonly { startS: number; n: number }[]> = new Map();
 
 // The paper's one recording player. It sits above the page (the runner and the
 // teacher preview wrap their shell in it), so a recording keeps playing while
@@ -80,13 +95,23 @@ export interface RecordingDeckValue {
   recordings: DeckRecording[];
   /** What the player holds — playing, or last played. */
   active: DeckRecording | null;
-  /** The innermost recording over the page on screen, shown while nothing plays. */
+  /** The recording the bar offers while nothing plays: the one picked, else the innermost over the page. */
   current: DeckRecording | null;
+  /** Every recording over the page on screen, outermost first; the bar lets one be picked. */
+  covering: DeckRecording[];
+  /** Offer this recording in the bar (it covers the page); it does not start it. */
+  pick: (id: string) => void;
+  /** The host's way to bring a recording's questions on screen, when the bar steps to it. */
+  onShow?: (recording: DeckRecording) => void;
   /** The active recording's player, once it has reported. */
   view: DeckView | null;
   /** A question's Play, by recording id: opens a share room's window, or plays/pauses for a teacher. */
   play: (id: string) => void;
   actions: DeckActions;
+  /** Each recording's transcript by id, where the host has them; the bar expands to show one. */
+  transcripts: ReadonlyMap<string, TranscriptContent>;
+  /** Per recording id, when questions' answers are heard and their numbers, for the transcript's "Q3" tags. */
+  answerMoments: ReadonlyMap<string, readonly { startS: number; n: number }[]>;
 }
 
 const DeckContext = createContext<RecordingDeckValue | null>(null);
@@ -99,19 +124,35 @@ export function useRecordingDeck(): RecordingDeckValue | null {
 export function RecordingDeck({
   recordings,
   currentNodeIds = NO_NODES,
+  transcripts = NO_TRANSCRIPTS,
+  answerMoments = NO_MOMENTS,
+  onShow,
   children,
 }: {
   /** Every recording on the paper; memoise it, it is compared by reference. */
   recordings: DeckRecording[];
   /** The questions on screen, for what the bar offers while nothing plays. */
   currentNodeIds?: readonly string[];
+  /** Transcripts by recording id (a review); the bar expands to show the one it holds. Memoise it. */
+  transcripts?: ReadonlyMap<string, TranscriptContent>;
+  /** Per recording, when questions' answers are heard (`answerMoments`), for the transcript's tags. Memoise it. */
+  answerMoments?: ReadonlyMap<string, readonly { startS: number; n: number }[]>;
+  /** Turn to the page where a recording plays, when the bar's ‹ › step to it. */
+  onShow?: (recording: DeckRecording) => void;
   children: ReactNode;
 }) {
   const playback = useMediaPlayback();
   const pageKey = currentNodeIds.join("|");
-  const current = useMemo(
-    () => innermostRecording(recordings, pageKey ? pageKey.split("|") : []),
+  const covering = useMemo(
+    () => coveringRecordings(recordings, pageKey ? pageKey.split("|") : []),
     [recordings, pageKey],
+  );
+  // A pick from the bar's list; it holds only while it still covers the page on screen.
+  const [picked, setPicked] = useState<string | null>(null);
+  const current = useMemo(
+    () =>
+      covering.find((r) => r.id === picked) ?? innermostRecording(recordings, pageKey ? pageKey.split("|") : []),
+    [covering, picked, recordings, pageKey],
   );
   const [requested, setRequested] = useState<string | null>(null);
   // The recording a press asked to start, so its player starts once mounted.
@@ -155,8 +196,21 @@ export function RecordingDeck({
 
   const shownView = view && active && view.id === active.id ? view : null;
   const value = useMemo<RecordingDeckValue>(
-    () => ({ playback, recordings, active, current, view: shownView, play, actions }),
-    [playback, recordings, active, current, shownView, play, actions],
+    () => ({
+      playback,
+      recordings,
+      active,
+      current,
+      covering,
+      pick: setPicked,
+      view: shownView,
+      play,
+      actions,
+      transcripts,
+      answerMoments,
+      onShow,
+    }),
+    [playback, recordings, active, current, covering, shownView, play, actions, transcripts, answerMoments, onShow],
   );
 
   return (
@@ -580,15 +634,141 @@ const LIGHT_BUTTON =
 // the innermost recording over the page on screen; otherwise nothing.
 // `bg-player`, not `ink-900`: the ink ramp flips in dark mode, and this well is
 // dark in both.
+//
+// Where the host gave the deck transcripts and playback is free (a review), the
+// bar expands upward to show the transcript of the recording it holds.
 export function RecordingBar({ className, numbered = true }: { className?: string; numbered?: boolean }) {
   const deck = useRecordingDeck();
+  // The bar outlives page turns, so an opened transcript stays open across them.
+  const [open, setOpen] = useState(false);
   if (!deck) return null;
   const { active, current, view } = deck;
-  if (active && (recordingInProgress(view) || current?.id === active.id)) {
-    return <ActiveBar deck={deck} active={active} className={className} numbered={numbered} />;
-  }
-  if (current) return <IdleBar deck={deck} recording={current} className={className} numbered={numbered} />;
-  return null;
+  const playing = active && (recordingInProgress(view) || current?.id === active.id) ? active : null;
+  const shown = playing ?? current;
+  if (!shown) return null;
+  const content = deck.playback.controlled ? undefined : deck.transcripts.get(shown.id);
+  const transcript: BarTranscript | null =
+    content && content.kind !== "none" ? { content, open, toggle: () => setOpen((value) => !value) } : null;
+  return playing ? (
+    <ActiveBar deck={deck} active={playing} className={className} numbered={numbered} transcript={transcript} />
+  ) : (
+    <IdleBar deck={deck} recording={shown} className={className} numbered={numbered} transcript={transcript} />
+  );
+}
+
+/** The transcript a bar can expand to, and whether it is expanded. */
+interface BarTranscript {
+  content: TranscriptContent;
+  open: boolean;
+  toggle: () => void;
+}
+
+/**
+ * The recordings the bar steps through with ‹ and ›, in paper order: at will
+ * (a review, a teacher) every recording on the paper, on a share room only
+ * those over the page (stepping there spends nothing), and none on a class
+ * run, where the teacher decides what plays.
+ */
+function stepList(deck: RecordingDeckValue): DeckRecording[] {
+  const { playback } = deck;
+  if (!playback.controlled) return deck.recordings;
+  if (playback.selfPaced) return deck.recordings.filter((r) => deck.covering.some((c) => c.id === r.id));
+  return [];
+}
+
+/**
+ * ‹ or › on the bar: the recording before or after the one shown, named in
+ * its hint ("Next: Part 2 · Dialogue"). At will, stepping starts it and asks
+ * the host to show its page (`onShow`); on a share room it only offers it.
+ */
+function RecordingStep({
+  deck,
+  shown,
+  direction,
+}: {
+  deck: RecordingDeckValue;
+  shown: DeckRecording;
+  direction: "prev" | "next";
+}) {
+  const { t } = useI18n();
+  const list = stepList(deck);
+  if (list.length < 2) return null;
+  const at = list.findIndex((r) => r.id === shown.id);
+  const target = at < 0 ? null : list[direction === "prev" ? at - 1 : at + 1] ?? null;
+  const name = target ? `${target.label ? `${target.label} · ` : ""}${target.title}` : "";
+  const hint = target
+    ? direction === "prev"
+      ? t("exercise.recordingBar.previous", "Previous: {name}", { name })
+      : t("exercise.recordingBar.next", "Next: {name}", { name })
+    : direction === "prev"
+      ? t("exercise.recordingBar.first", "This is the first recording")
+      : t("exercise.recordingBar.last", "This is the last recording");
+  const step = () => {
+    if (!target) return;
+    deck.pick(target.id);
+    if (!deck.playback.controlled) {
+      deck.onShow?.(target);
+      if (target.id !== deck.active?.id) deck.play(target.id);
+    }
+  };
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      disabled={!target}
+      onClick={step}
+      aria-label={hint}
+      title={hint}
+      className="h-8 shrink-0 gap-1 px-1.5 text-xs text-player-foreground hover:bg-player-foreground/10 hover:text-player-foreground disabled:opacity-30"
+    >
+      {direction === "prev" ? <ChevronLeft className="size-4" /> : null}
+      {direction === "next" && target ? (
+        // Its place ("Part 2") names it, unless it shares the shown one's place; then its title.
+        <span className="hidden max-w-40 truncate md:inline">
+          {target.label && target.label !== shown.label ? target.label : target.title}
+        </span>
+      ) : null}
+      {direction === "next" ? <ChevronRight className="size-4" /> : null}
+    </Button>
+  );
+}
+
+/** The bar's Transcript button: opens and closes the panel above the controls. */
+function TranscriptToggle({ transcript }: { transcript: BarTranscript }) {
+  const { t } = useI18n();
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      aria-expanded={transcript.open}
+      onClick={transcript.toggle}
+      className="h-8 shrink-0 px-2 text-xs text-player-foreground hover:bg-player-foreground/10 hover:text-player-foreground"
+    >
+      <ScrollText className="size-4" />
+      <span className="max-sm:sr-only">{t("exercise.transcript.title", "Transcript")}</span>
+      {transcript.open ? <ChevronDown className="size-4" /> : <ChevronUp className="size-4" />}
+    </Button>
+  );
+}
+
+/** The expanded transcript: a popup over the page, just above the bar. */
+function TranscriptPanel({
+  deck,
+  recording,
+  transcript,
+}: {
+  deck: RecordingDeckValue;
+  recording: DeckRecording;
+  transcript: BarTranscript | null;
+}) {
+  if (!transcript?.open) return null;
+  return (
+    <div className="absolute inset-x-0 bottom-full z-10 mb-2 overflow-hidden rounded-xl bg-player text-player-foreground shadow-xl">
+      <TranscriptLines deck={deck} recording={recording} content={transcript.content} />
+    </div>
+  );
 }
 
 // A recording the page plays with, before (or after) its turn. A teacher can
@@ -598,11 +778,13 @@ function IdleBar({
   recording,
   className,
   numbered,
+  transcript = null,
 }: {
   deck: RecordingDeckValue;
   recording: DeckRecording;
   className?: string;
   numbered: boolean;
+  transcript?: BarTranscript | null;
 }) {
   const { t } = useI18n();
   const anchor = useExerciseTourAnchor("recording");
@@ -614,6 +796,14 @@ function IdleBar({
   const stopped = over && !playback.selfPaced ? stoppedOffsetSeconds(win, recording.durationS) : null;
   const stoppedFraction =
     stopped !== null && recording.durationS > 0 ? Math.min(1, stopped / recording.durationS) : 1;
+  // A share room's Play spends the student's one play, so it says so; held back
+  // while another recording runs, which pressing would cut off.
+  const playOnce = !free && playback.selfPaced && !over;
+  const busy =
+    !!deck.view &&
+    deck.active?.id !== recording.id &&
+    !recordingOver(deck.view) &&
+    (deck.view.phase === "playing" || deck.view.phase === "loading");
   const message = free
     ? t("exercise.recordingBar.readyLength", "Ready to play · 0:00 / {length}", { length })
     : over
@@ -625,13 +815,12 @@ function IdleBar({
         ? t("exercise.recordingBar.notPlayed", "Not played yet · {length} · plays once", { length })
         : t("exercise.recordingBar.teacherPlays", "Your teacher plays this · {length}", { length });
   return (
-    <div
-      role="region"
-      aria-label={t("exercise.recordingBar.recording", "Recording")}
-      className={cn(BAR, className)}
-      {...anchor}
-    >
+    // The transcript floats above the bar, over the page, so the bottom bar keeps its height.
+    <div className={cn("relative", className)}>
+      <TranscriptPanel deck={deck} recording={recording} transcript={transcript} />
+    <div role="region" aria-label={t("exercise.recordingBar.recording", "Recording")} className={BAR} {...anchor}>
       <div className="flex items-center gap-3 px-3 py-1.5">
+        <RecordingStep deck={deck} shown={recording} direction="prev" />
         {free ? (
           <Button
             type="button"
@@ -654,10 +843,19 @@ function IdleBar({
           </p>
           <p className="truncate text-xs font-semibold tabular-nums text-player-foreground/70">{message}</p>
         </div>
+        {playOnce ? (
+          <Button type="button" size="sm" className={LIGHT_BUTTON} onClick={() => play(recording.id)} disabled={busy}>
+            <CirclePlay className="size-4" />
+            {t("exercise.recordingBar.playOnce", "Play (once)")}
+          </Button>
+        ) : null}
+        <RecordingStep deck={deck} shown={recording} direction="next" />
+        {transcript ? <TranscriptToggle transcript={transcript} /> : null}
       </div>
       <div className="h-1.5 bg-player-foreground/15">
         <div className="h-full bg-primary" style={{ width: over ? `${stoppedFraction * 100}%` : "0%" }} />
       </div>
+    </div>
     </div>
   );
 }
@@ -667,11 +865,13 @@ function ActiveBar({
   active,
   className,
   numbered,
+  transcript = null,
 }: {
   deck: RecordingDeckValue;
   active: DeckRecording;
   className?: string;
   numbered: boolean;
+  transcript?: BarTranscript | null;
 }) {
   const { t } = useI18n();
   const anchor = useExerciseTourAnchor("recording");
@@ -692,13 +892,12 @@ function ActiveBar({
     : `${statusLine(playback, view, t)} · ${formatClock(shown)} / ${formatClock(length)}`;
 
   return (
-    <div
-      role="region"
-      aria-label={t("exercise.recordingBar.recording", "Recording")}
-      className={cn(BAR, className)}
-      {...anchor}
-    >
+    // The transcript floats above the bar, over the page, so the bottom bar keeps its height.
+    <div className={cn("relative", className)}>
+      <TranscriptPanel deck={deck} recording={active} transcript={transcript} />
+    <div role="region" aria-label={t("exercise.recordingBar.recording", "Recording")} className={BAR} {...anchor}>
       <div className="flex items-center gap-3 px-3 py-1.5">
+        <RecordingStep deck={deck} shown={active} direction="prev" />
         {free ? (
           <Button
             type="button"
@@ -741,6 +940,8 @@ function ActiveBar({
             {t("exercise.recordingBar.tapToListen", "Tap to Listen")}
           </Button>
         ) : null}
+        <RecordingStep deck={deck} shown={active} direction="next" />
+        {transcript ? <TranscriptToggle transcript={transcript} /> : null}
       </div>
       <div
         className={cn("h-1.5 bg-player-foreground/15", free && "cursor-pointer")}
@@ -763,6 +964,7 @@ function ActiveBar({
       >
         <div className="h-full bg-primary" style={{ width: `${fraction * 100}%` }} />
       </div>
+    </div>
     </div>
   );
 }

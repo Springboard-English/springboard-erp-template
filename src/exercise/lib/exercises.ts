@@ -97,6 +97,19 @@ const baseExerciseSchema = z.object({
     .default(1),
 });
 
+// Where in a recording a question's answer is heard: part of its explanation,
+// teacher-only and released with it. Declared so a node carries it through an
+// edit; zod would otherwise strip it and a save would erase it.
+const answerEvidenceSchema = z
+  .array(
+    z.object({
+      recording_key: z.string(),
+      start_s: z.number().min(0),
+      end_s: z.number().positive().nullable().optional(),
+    }),
+  )
+  .max(5);
+
 // Answer fields are optional throughout: the API splits the answer out of
 // `content` into `answer_key`, and the student-safe endpoint returns content
 // WITHOUT it. `authoredExerciseToNode` folds the key back in for teacher views,
@@ -113,6 +126,7 @@ const choiceExerciseSchema = baseExerciseSchema.extend({
     // it — it is only carried, because a PATCH replaces the whole key.
     select_count: z.number().int().positive().optional(),
     explanation: z.string().optional(),
+    evidence: answerEvidenceSchema.optional(),
   }),
 });
 
@@ -146,6 +160,7 @@ const gapExerciseSchema = baseExerciseSchema.extend({
     root: z.string().optional(),
     placeholder: z.string().default("Type your answer"),
     explanation: z.string().optional(),
+    evidence: answerEvidenceSchema.optional(),
   }),
 });
 
@@ -164,6 +179,7 @@ const shortAnswerExerciseSchema = baseExerciseSchema.extend({
     case_sensitive: z.boolean().optional(),
     placeholder: z.string().default("Type your answer"),
     explanation: z.string().optional(),
+    evidence: answerEvidenceSchema.optional(),
   }),
 });
 
@@ -189,6 +205,7 @@ const errorCorrectionSchema = baseExerciseSchema.extend({
     // earns half the points; graded server-side. See grading.py.
     partial_credit: z.boolean().optional(),
     explanation: z.string().optional(),
+    evidence: answerEvidenceSchema.optional(),
   }),
 });
 
@@ -221,6 +238,7 @@ const tfngExerciseSchema = baseExerciseSchema.extend({
     // Folded back from answer_key by authoredExerciseToNode; absent for students.
     answer: z.enum(["true", "false", "not-given"]).optional(),
     explanation: z.string().optional(),
+    evidence: answerEvidenceSchema.optional(),
   }),
 });
 

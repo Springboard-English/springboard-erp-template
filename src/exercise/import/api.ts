@@ -12,6 +12,7 @@
 // DTO for the authoring screens. Questions carry no draft/verified status: the
 // AI review IS the verification step, so anything in the library has been
 // checked.
+import type { TranscriptCue } from "../types";
 import { importOptions } from "./config";
 import type { Translate } from "./i18n";
 import {
@@ -2402,7 +2403,7 @@ export interface ListeningRecording {
   owner_key: string;
   title: string;
   media: MediaRef;
-  transcript: string | null;
+  transcript_cues?: TranscriptCue[] | null;
   order: number;
 }
 
@@ -2425,16 +2426,16 @@ export interface CreateRecordingBody {
   owner_key: string;
   title: string;
   media: MediaRef;
-  transcript?: string | null;
+  transcript_cues?: TranscriptCue[] | null;
   order?: number;
 }
 
-/** Only the fields present are written; a null transcript clears it. */
+/** Only the fields present are written; null or no transcript lines clears it. */
 export interface PatchRecordingBody {
   edited_at: string;
   title?: string;
   media?: MediaRef;
-  transcript?: string | null;
+  transcript_cues?: TranscriptCue[] | null;
   order?: number;
 }
 

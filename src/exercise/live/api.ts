@@ -31,7 +31,7 @@ import { ApiError } from "../../exports";
 import type { ExerciseNode,QuestionType,SkillTag } from "../lib/exercises";
 import { withImageUrls } from "../lib/option-images";
 import type { ExerciseAnswer } from "../lib/exercises";
-import type { CollectionInfo, CollectionKind, CollectionLayout, CollectionStub, RecordingOwnerKind, SavedHighlight, SessionRecording } from "../types";
+import type { AnswerEvidenceRef, CollectionInfo, CollectionKind, CollectionLayout, CollectionStub, RecordingOwnerKind, SavedHighlight, SessionRecording } from "../types";
 
 import { API_CONFIG as TEMPLATE_API_CONFIG } from "../../config/api";
 import {
@@ -526,6 +526,8 @@ export interface AnswerResultItem {
   explanation?: string | null; // null for human-graded (pending)
   points: number | null;
   /** The teacher's comment, released on the same gate as `explanation`. */
+  /** Where in a recording the answer is heard; released with `explanation`. */
+  evidence?: AnswerEvidenceRef[] | null;
   feedback?: string | null;
   /**
    * Answered, and nobody has graded it yet — computed server-side.
@@ -1118,6 +1120,8 @@ export interface RecordingUrl {
   ends_at: string;
   /** The server's clock when it signed, so the player can seek without a skew. */
   server_now: string;
+  /** A released run's replay: no window, play and seek at will. Absent on an older API. */
+  review?: boolean;
 }
 
 /** A window a participant can see: the room's (`room`) or their own. */

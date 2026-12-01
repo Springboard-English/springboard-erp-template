@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { CheckCircle2, XCircle } from "lucide-react";
+import { CheckCircle2, CirclePlay, XCircle } from "lucide-react";
 import {
   FilterPills,
   SimpleDataTable,
@@ -8,6 +8,9 @@ import {
 
 import { AnswerValue, rawAnswer } from "../components/answer-value";
 import { Explanation } from "../components/explanation";
+import { useRecordingDeck } from "../components/recording-deck";
+import { usePlayFrom } from "../components/transcript-panel";
+import { cueClock, type AnswerEvidence } from "../lib/transcript";
 import { ScoreSummary } from "../runner/score-summary";
 import { formatAnswer } from "../lib/attempt-answer";
 import { huntParagraph } from "../lib/error-hunt";
@@ -233,6 +236,93 @@ function correctAnswer(row: ResultRow) {
   return formatted.kind === "none" ? null : formatted;
 }
 
+/** A question's points as "got/out of", or what there is of that. */
+function pointsLine(item: AnswerResultItem | undefined): string {
+  // `max_points` is absent on an older API; without it there is nothing
+  // honest to print the points out of.
+  if (item?.max_points !== undefined && item?.max_points !== null) {
+    return `${formatMarks(item.points)}/${formatMarks(item.max_points)}`;
+  }
+  return item?.points !== undefined && item?.points !== null ? formatMarks(item.points) : "—";
+}
+
+/**
+ * The marks for some questions of a graded paper, one card each: verdict and
+ * points, their answer, the released key and the explanation. The review
+ * paper draws it under each page; the rows are the results table's, so the
+ * two screens name every answer in the same words.
+ */
+export function QuestionMarks({
+  nodes,
+  numbers,
+  result,
+  collectionByNode,
+  evidence,
+}: {
+  nodes: ExerciseNode[];
+  /** Each node's 1-based number on the paper. */
+  numbers: number[];
+  result: ParticipantResult;
+  collectionByNode?: Map<string, CollectionStub | null>;
+  /** Where each question's answer is said, by question key (`answerEvidence`). */
+  evidence?: ReadonlyMap<string, AnswerEvidence[]>;
+}) {
+  const { t } = useStableI18n();
+  const showKey = result.answer_key_released === true;
+  const itemByKey = new Map((result.items ?? []).map((item) => [item.exercise_key, item]));
+  return (
+    <div className="space-y-3">
+      {nodes.map((node, k) => {
+        const row: ResultRow = {
+          index: numbers[k] - 1,
+          node,
+          item: itemByKey.get(node.id),
+          huntText: huntParagraph(collectionByNode?.get(node.id)),
+        };
+        const given = givenAnswer(row);
+        const key = showKey ? correctAnswer(row) : null;
+        return (
+          <section key={node.id} className="rounded-2xl border bg-card p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="font-extrabold text-foreground">
+                {t("exercise.renderer.questionNo", "Question {n}", { n: numbers[k] })}
+              </span>
+              <span className="flex items-center gap-3">
+                <Verdict item={row.item} />
+                <span className="font-mono text-xs font-semibold tabular-nums text-muted-foreground">
+                  {pointsLine(row.item)}
+                </span>
+              </span>
+            </div>
+            <dl className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
+              <div className="min-w-0">
+                <dt className="mb-1 font-bold text-muted-foreground">
+                  {t("exercise.live.attemptResult.yourAnswer", "Your Answer")}
+                </dt>
+                <dd>{given ? <AnswerValue formatted={given} /> : <span className="font-semibold text-muted-foreground">—</span>}</dd>
+              </div>
+              {key ? (
+                <div className="min-w-0">
+                  <dt className="mb-1 font-bold text-muted-foreground">
+                    {t("exercise.live.attemptResult.correctAnswer", "Correct Answer")}
+                  </dt>
+                  <dd><AnswerValue formatted={key} /></dd>
+                </div>
+              ) : null}
+            </dl>
+            <Explanation text={row.item?.explanation ?? undefined} mode="result" className="mt-3">
+              {evidence?.get(node.id)?.length ? <WhereItsSaid evidence={evidence.get(node.id) ?? []} /> : null}
+            </Explanation>
+            {row.item?.feedback ? (
+              <p className="mt-3 rounded-xl bg-lav-bg p-3 text-sm font-semibold text-lav-700">{row.item.feedback}</p>
+            ) : null}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * The teacher's explanation and comment under a question, across the whole row:
  * in the Question column a paragraph of explanation runs a few words a line.
@@ -251,6 +341,38 @@ function RowNotes({ row }: { row: ResultRow }) {
         <p className="rounded-xl bg-lav-bg p-3 text-sm font-semibold text-lav-700">{feedback}</p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Inside the question's explanation: where in a recording its answer is
+ * heard, each the time and the line said then (or the recording's title when
+ * the transcript has no timed line there); pressed, it plays from there.
+ */
+function WhereItsSaid({ evidence }: { evidence: AnswerEvidence[] }) {
+  const { t } = useStableI18n();
+  const deck = useRecordingDeck();
+  const playFrom = usePlayFrom(deck);
+  return (
+    <>
+      {evidence.map((item, index) => (
+        <div key={index}>
+          <button
+            type="button"
+            disabled={!deck}
+            onClick={() => playFrom(item.recordingId, item.startS)}
+            aria-label={t("exercise.review.playFrom", "Play from {time}", { time: cueClock(item.startS) })}
+            className="flex w-full items-baseline gap-2 text-left hover:underline"
+          >
+            <CirclePlay className="size-4 shrink-0 self-center" />
+            <span className="font-mono text-xs tabular-nums">{cueClock(item.startS)}</span>
+            <span className="min-w-0 flex-1 font-medium italic">
+              {item.quote ? `“${item.quote}”` : item.recordingTitle}
+            </span>
+          </button>
+        </div>
+      ))}
+    </>
   );
 }
 
@@ -329,14 +451,7 @@ function ResultTable({ rows, showKey }: { rows: ResultRow[]; showKey: boolean })
       header: t("exercise.live.attemptResult.points", "Points"),
       className: "text-right w-24",
       cellClassName: "text-right align-top text-xs font-semibold tabular-nums text-muted-foreground",
-      // `max_points` is absent on an older API; without it there is nothing
-      // honest to print the points out of.
-      render: (row) =>
-        row.item?.max_points !== undefined && row.item?.max_points !== null
-          ? `${formatMarks(row.item.points)}/${formatMarks(row.item.max_points)}`
-          : row.item?.points !== undefined && row.item?.points !== null
-            ? formatMarks(row.item.points)
-            : "—",
+      render: (row) => pointsLine(row.item),
     },
   ];
 
