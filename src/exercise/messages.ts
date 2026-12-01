@@ -205,7 +205,10 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   // Recordings: the bar and each page's status line.
   "exercise.transcript.title": "Lời thoại",
   "exercise.review.done": "Xong",
-  "exercise.recordingBar.choose": "Các bài nghe của trang này ({n})",
+  "exercise.recordingBar.previous": "Trước: {name}",
+  "exercise.recordingBar.next": "Tiếp theo: {name}",
+  "exercise.recordingBar.first": "Đây là bài nghe đầu tiên",
+  "exercise.recordingBar.last": "Đây là bài nghe cuối cùng",
   "exercise.recordingBar.playOnce": "Phát (một lần)",
   "exercise.review.playFrom": "Phát từ {time}",
   "exercise.review.banner": "Xem lại — bài làm của bạn như khi nộp, có chấm điểm bên dưới mỗi trang",

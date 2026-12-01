@@ -12,7 +12,8 @@ import {
 } from "react";
 import {
   ChevronDown,
-  ChevronsUpDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   CirclePause,
   CirclePlay,
@@ -23,12 +24,6 @@ import {
 } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../components/ui/dropdown-menu";
 import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import type { Translate } from "../i18n";
@@ -106,6 +101,8 @@ export interface RecordingDeckValue {
   covering: DeckRecording[];
   /** Offer this recording in the bar (it covers the page); it does not start it. */
   pick: (id: string) => void;
+  /** The host's way to bring a recording's questions on screen, when the bar steps to it. */
+  onShow?: (recording: DeckRecording) => void;
   /** The active recording's player, once it has reported. */
   view: DeckView | null;
   /** A question's Play, by recording id: opens a share room's window, or plays/pauses for a teacher. */
@@ -129,6 +126,7 @@ export function RecordingDeck({
   currentNodeIds = NO_NODES,
   transcripts = NO_TRANSCRIPTS,
   questionNumbers = NO_NUMBERS,
+  onShow,
   children,
 }: {
   /** Every recording on the paper; memoise it, it is compared by reference. */
@@ -139,6 +137,8 @@ export function RecordingDeck({
   transcripts?: ReadonlyMap<string, TranscriptContent>;
   /** Question numbers by key, for the transcript's tags on lines that answer one. Memoise it. */
   questionNumbers?: ReadonlyMap<string, number>;
+  /** Turn to the page where a recording plays, when the bar's ‹ › step to it. */
+  onShow?: (recording: DeckRecording) => void;
   children: ReactNode;
 }) {
   const playback = useMediaPlayback();
@@ -208,8 +208,9 @@ export function RecordingDeck({
       actions,
       transcripts,
       questionNumbers,
+      onShow,
     }),
-    [playback, recordings, active, current, covering, shownView, play, actions, transcripts, questionNumbers],
+    [playback, recordings, active, current, covering, shownView, play, actions, transcripts, questionNumbers, onShow],
   );
 
   return (
@@ -663,48 +664,73 @@ interface BarTranscript {
 }
 
 /**
- * The bar's list of the recordings over this page, when there is more than
- * one: picking one offers it in the bar (at will, it also starts it). A class
- * run has none: the teacher decides what plays.
+ * The recordings the bar steps through with ‹ and ›, in paper order: at will
+ * (a review, a teacher) every recording on the paper, on a share room only
+ * those over the page (stepping there spends nothing), and none on a class
+ * run, where the teacher decides what plays.
  */
-function RecordingPicker({ deck, shown }: { deck: RecordingDeckValue; shown: DeckRecording }) {
-  const { t } = useI18n();
+function stepList(deck: RecordingDeckValue): DeckRecording[] {
   const { playback } = deck;
-  if (deck.covering.length < 2 || (playback.controlled && !playback.selfPaced)) return null;
+  if (!playback.controlled) return deck.recordings;
+  if (playback.selfPaced) return deck.recordings.filter((r) => deck.covering.some((c) => c.id === r.id));
+  return [];
+}
+
+/**
+ * ‹ or › on the bar: the recording before or after the one shown, named in
+ * its hint ("Next: Part 2 · Dialogue"). At will, stepping starts it and asks
+ * the host to show its page (`onShow`); on a share room it only offers it.
+ */
+function RecordingStep({
+  deck,
+  shown,
+  direction,
+}: {
+  deck: RecordingDeckValue;
+  shown: DeckRecording;
+  direction: "prev" | "next";
+}) {
+  const { t } = useI18n();
+  const list = stepList(deck);
+  if (list.length < 2) return null;
+  const at = list.findIndex((r) => r.id === shown.id);
+  const target = at < 0 ? null : list[direction === "prev" ? at - 1 : at + 1] ?? null;
+  const name = target ? `${target.label ? `${target.label} · ` : ""}${target.title}` : "";
+  const hint = target
+    ? direction === "prev"
+      ? t("exercise.recordingBar.previous", "Previous: {name}", { name })
+      : t("exercise.recordingBar.next", "Next: {name}", { name })
+    : direction === "prev"
+      ? t("exercise.recordingBar.first", "This is the first recording")
+      : t("exercise.recordingBar.last", "This is the last recording");
+  const step = () => {
+    if (!target) return;
+    deck.pick(target.id);
+    if (!deck.playback.controlled) {
+      deck.onShow?.(target);
+      if (target.id !== deck.active?.id) deck.play(target.id);
+    }
+  };
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-label={t("exercise.recordingBar.choose", "Recordings on this page ({n})", { n: deck.covering.length })}
-          className="h-8 shrink-0 px-2 text-xs text-player-foreground hover:bg-player-foreground/10 hover:text-player-foreground"
-        >
-          <ChevronsUpDown className="size-4" />
-          <span className="tabular-nums">{deck.covering.length}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="end" className="min-w-64">
-        {deck.covering.map((recording) => (
-          <DropdownMenuItem
-            key={recording.id}
-            onSelect={() => {
-              deck.pick(recording.id);
-              if (!playback.controlled && recording.id !== deck.active?.id) deck.play(recording.id);
-            }}
-            className={cn(recording.id === shown.id && "font-bold")}
-          >
-            <Headphones className="size-4" />
-            <span className="min-w-0 flex-1 truncate">
-              {recording.label ? `${recording.label} · ` : ""}
-              {recording.title}
-            </span>
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatClock(recording.durationS)}</span>
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      disabled={!target}
+      onClick={step}
+      aria-label={hint}
+      title={hint}
+      className="h-8 shrink-0 gap-1 px-1.5 text-xs text-player-foreground hover:bg-player-foreground/10 hover:text-player-foreground disabled:opacity-30"
+    >
+      {direction === "prev" ? <ChevronLeft className="size-4" /> : null}
+      {direction === "next" && target ? (
+        // Its place ("Part 2") names it, unless it shares the shown one's place; then its title.
+        <span className="hidden max-w-40 truncate md:inline">
+          {target.label && target.label !== shown.label ? target.label : target.title}
+        </span>
+      ) : null}
+      {direction === "next" ? <ChevronRight className="size-4" /> : null}
+    </Button>
   );
 }
 
@@ -797,6 +823,7 @@ function IdleBar({
     >
       <TranscriptPanel deck={deck} recording={recording} transcript={transcript} />
       <div className="flex items-center gap-3 px-3 py-1.5">
+        <RecordingStep deck={deck} shown={recording} direction="prev" />
         {free ? (
           <Button
             type="button"
@@ -825,7 +852,7 @@ function IdleBar({
             {t("exercise.recordingBar.playOnce", "Play (once)")}
           </Button>
         ) : null}
-        <RecordingPicker deck={deck} shown={recording} />
+        <RecordingStep deck={deck} shown={recording} direction="next" />
         {transcript ? <TranscriptToggle transcript={transcript} /> : null}
       </div>
       <div className="h-1.5 bg-player-foreground/15">
@@ -875,6 +902,7 @@ function ActiveBar({
     >
       <TranscriptPanel deck={deck} recording={active} transcript={transcript} />
       <div className="flex items-center gap-3 px-3 py-1.5">
+        <RecordingStep deck={deck} shown={active} direction="prev" />
         {free ? (
           <Button
             type="button"
@@ -917,7 +945,7 @@ function ActiveBar({
             {t("exercise.recordingBar.tapToListen", "Tap to Listen")}
           </Button>
         ) : null}
-        <RecordingPicker deck={deck} shown={active} />
+        <RecordingStep deck={deck} shown={active} direction="next" />
         {transcript ? <TranscriptToggle transcript={transcript} /> : null}
       </div>
       <div

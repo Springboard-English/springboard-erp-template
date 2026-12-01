@@ -100,7 +100,18 @@ export function AttemptReviewPaper({
 
   return (
     <MediaPlaybackProvider value={playback}>
-      <RecordingDeck recordings={deck} currentNodeIds={nodeIds} transcripts={transcripts} questionNumbers={questionNumbers}>
+      <RecordingDeck
+        recordings={deck}
+        currentNodeIds={nodeIds}
+        transcripts={transcripts}
+        questionNumbers={questionNumbers}
+        onShow={(recording) => {
+          // The page holding the recording's first question.
+          const first = nodes.findIndex((node) => node.id === recording.nodeIds[0]);
+          const target = pages.findIndex((p) => p.nodeIndices.includes(first));
+          if (target >= 0) setPageIndex(target);
+        }}
+      >
         <StudentShell
           strip={<RecordingBar className="mb-2" />}
           current={page.nodeIndices[page.nodeIndices.length - 1] + 1}
