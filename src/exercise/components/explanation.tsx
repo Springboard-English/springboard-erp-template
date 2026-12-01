@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Lightbulb } from "lucide-react";
 
 import { cn } from "../../lib/utils";
@@ -11,16 +12,21 @@ import { cn } from "../../lib/utils";
 // instead. This component only ever has something to draw once that has
 // happened; the `mode` guard is the second lock, so a future caller that passes
 // a teacher-side node into a student screen still can't leak it.
+//
+// `children` adds to the same box: in review, where in the recording the
+// answer is said, so a question's answer reasoning stays in one place.
 export function Explanation({
   text,
   mode,
   className,
+  children,
 }: {
   text: string | undefined;
   mode?: "practice" | "review" | "result";
   className?: string;
+  children?: ReactNode;
 }) {
-  if (!text || mode === "practice") return null;
+  if ((!text && !children) || mode === "practice") return null;
   return (
     <div
       className={cn(
@@ -29,7 +35,10 @@ export function Explanation({
       )}
     >
       <Lightbulb className="mt-0.5 size-4 shrink-0" />
-      <span className="min-w-0">{text}</span>
+      <div className="min-w-0 flex-1 space-y-2">
+        {text ? <p>{text}</p> : null}
+        {children}
+      </div>
     </div>
   );
 }

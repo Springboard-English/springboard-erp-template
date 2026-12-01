@@ -310,8 +310,9 @@ export function QuestionMarks({
                 </div>
               ) : null}
             </dl>
-            <Explanation text={row.item?.explanation ?? undefined} mode="result" className="mt-3" />
-            <WhereItsSaid evidence={evidence?.get(node.id) ?? []} />
+            <Explanation text={row.item?.explanation ?? undefined} mode="result" className="mt-3">
+              {evidence?.get(node.id)?.length ? <WhereItsSaid evidence={evidence.get(node.id) ?? []} /> : null}
+            </Explanation>
             {row.item?.feedback ? (
               <p className="mt-3 rounded-xl bg-lav-bg p-3 text-sm font-semibold text-lav-700">{row.item.feedback}</p>
             ) : null}
@@ -344,34 +345,33 @@ function RowNotes({ row }: { row: ResultRow }) {
 }
 
 /**
- * The transcript lines a teacher marked as answering this question: the
- * quote, its time (pressed, it plays from there) and the teacher's note.
- * Nothing when no line names the question.
+ * Inside the question's explanation: the transcript lines a teacher marked
+ * as answering it, each its time and quote (pressed, it plays from there)
+ * followed by the teacher's note, in the explanation's own type.
  */
 function WhereItsSaid({ evidence }: { evidence: AnswerEvidence[] }) {
   const { t } = useStableI18n();
   const deck = useRecordingDeck();
   const playFrom = usePlayFrom(deck);
-  if (evidence.length === 0) return null;
   return (
-    <div className="mt-3 space-y-2 rounded-xl bg-sky-bg p-3">
-      <p className="text-xs font-bold text-sky-700">{t("exercise.review.whereSaid", "Where it’s said")}</p>
+    <>
       {evidence.map((item, index) => (
-        <div key={index} className="text-sm">
+        <div key={index}>
           <button
             type="button"
             disabled={!deck}
             onClick={() => playFrom(item.recordingId, item.cue.start_s)}
-            className="flex w-full items-baseline gap-2 text-left text-foreground hover:text-sky-700"
+            aria-label={t("exercise.review.playFrom", "Play from {time}", { time: cueClock(item.cue.start_s) })}
+            className="flex w-full items-baseline gap-2 text-left hover:underline"
           >
-            <CirclePlay className="size-4 shrink-0 self-center text-sky-700" />
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">{cueClock(item.cue.start_s)}</span>
-            <span className="min-w-0 flex-1 italic">“{item.cue.text}”</span>
+            <CirclePlay className="size-4 shrink-0 self-center" />
+            <span className="font-mono text-xs tabular-nums">{cueClock(item.cue.start_s)}</span>
+            <span className="min-w-0 flex-1 font-medium italic">“{item.cue.text}”</span>
           </button>
-          {item.note ? <p className="mt-1 pl-6 text-xs font-semibold text-sky-700">{item.note}</p> : null}
+          {item.note ? <p className="mt-1 pl-6">{item.note}</p> : null}
         </div>
       ))}
-    </div>
+    </>
   );
 }
 
