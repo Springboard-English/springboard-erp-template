@@ -673,6 +673,11 @@ nothing required is missing.
 - **Thirteen field types:** text, longText, number, money, date, datetime,
   month, checkbox, choice, lookup, tags, list, formula. A `list` is a grid of
   rows on desktop and a card per row on a phone, with optional `totals`.
+- **A `choice` is buttons or a searchable picker**, never a native select:
+  up to four options default to segmented buttons, `display: "select"` (or
+  more options) uses `SearchableSelect`, and an optional one lists its
+  `placeholder` as the entry that clears it. `multiple: true` makes it a
+  `MultiSelect` whose value is the picked values in option order.
 - **Formulas and `showIf` are expressions** (`expression.ts`), parsed here and
   never `eval`ed, so a schema stored on a row stays data: arithmetic,
   comparisons, `if`, `sum(list.column)`, `round`, `min`, `max`, `words`

@@ -191,7 +191,8 @@ module config, not providers.
 
 `Button`, `Input`, `Textarea`, `Select`, `SearchableSelect`, `Dialog`, `Sheet`,
 `Popover`, `DropdownMenu`, `Tabs`, `Table`, `Card`, `Badge`, `Checkbox`,
-`RadioGroup`, `Switch`, `PhoneInput`, `TagInput`, `TagFilter`, `FilterPills`
+`RadioGroup`, `Switch`, `PhoneInput`, `TagInput`, `TagFilter`, `FilterPills`,
+`MultiSelect` (`SearchableSelect`'s multi-choice sibling over a fixed list)
 and the rest. Re-skin them with `configureUIPreset`, never with a fork
 ([features](features.md#re-skinning-a-primitive-configureuipreset-since-200)).
 Heights come from the scale.

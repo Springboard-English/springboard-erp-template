@@ -78,6 +78,8 @@ const SEARCH_DEBOUNCE_MS = 300;
 
 interface SearchableSelectProps {
   id?: string;
+  /** The field's accessible name, where no `<label>` points at its `id`. */
+  ariaLabel?: string;
   value: string | number;
   options?: SearchableSelectOption[];
   placeholder?: string;
@@ -119,6 +121,7 @@ interface SearchableSelectProps {
  */
 export function SearchableSelect({
   id,
+  ariaLabel,
   value,
   options = [],
   placeholder,
@@ -304,6 +307,7 @@ export function SearchableSelect({
   return (
     <ComboboxField
       id={id}
+      ariaLabel={ariaLabel}
       open={open}
       onOpenChange={setOpen}
       displayValue={selectedOption?.label ?? ''}

@@ -18,6 +18,8 @@ export interface ComboboxListState {
 
 interface ComboboxFieldProps {
   id?: string;
+  /** The field's accessible name, where no `<label>` points at its `id`. */
+  ariaLabel?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Text the field shows while nobody is typing: the chosen label or a summary. */
@@ -54,6 +56,7 @@ interface ComboboxFieldProps {
  */
 export function ComboboxField({
   id,
+  ariaLabel,
   open,
   onOpenChange,
   displayValue,
@@ -152,6 +155,7 @@ export function ComboboxField({
             ref={inputRef}
             id={id}
             role="combobox"
+            aria-label={ariaLabel}
             aria-expanded={open}
             aria-controls={listId}
             aria-autocomplete="list"
