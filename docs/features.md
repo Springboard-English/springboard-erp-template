@@ -764,6 +764,17 @@ registers, removes and tests the device (`api_calls/pushNotifications.ts`,
 - **In the phone menu it is a full-width "Notifications" row** whose list opens
   inline; on desktop it is the header icon with a dropdown. Put it in
   `mobileMenu` on its own, not in a row beside other controls.
+- **It updates live under a `LiveEventsProvider`.** The provider hears
+  `notification:<sub>` (the API sends `new` when a notice lands and `read`
+  when one is read in another tab or app) and refetches on it and on every
+  reconnect. Without the stream it fetches at sign-in and on `refetch` only.
+  A notice whose window opens later shows when it opens: a timer wakes at the
+  next `start_time` or `end_time`.
+- **A notice that arrives while the app is open shows as a toast**, top right
+  under the header (full width on a phone): its title, text and link, for 8
+  seconds unless hovered. Immediate notices open their dialog instead.
+  Closing a toast only hides it; the notice stays unread in the centre.
+  `<NotificationProvider toasts={false}>` turns them off.
 - **The phone menu draws the Language switch itself** (under Appearance, when
   the app has more than one locale), so `LocaleSelect` belongs in the desktop
   header only.
@@ -791,7 +802,8 @@ registers, removes and tests the device (`api_calls/pushNotifications.ts`,
 - **A screen calls `useLiveTopic("<kind>:<key>", [queryKey])`** (or a list of
   topics, as a table of open rows does) and gets its
   queries invalidated when the API says that row moved. Kinds today:
-  `submission`, `class`, `assessment`, `esign_document`, `live_session`. Pass `null` when
+  `submission`, `class`, `assessment`, `esign_document`, `live_session`, `user`,
+  `test_set_order`, `recording`, `notification`. Pass `null` when
   nothing on screen can still change, so the stream closes.
 - **It returns whether the stream is live.** Keep the screen's
   `refetchInterval`, slowed while live (`live ? 30_000 : 4_000`), so a missing

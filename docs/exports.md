@@ -75,7 +75,7 @@ The order erp-hrm uses, which every app follows:
       <AuthProvider>           // useAuth (throws without it)
         <LiveEventsProvider>   // optional; useLiveTopic/useLiveEvent no-op without it
           <GlobalStatusProvider>      // useGlobalStatus (throws); add <GlobalStatusQueryBridge/>
-            <NotificationProvider>    // useNotifications, NotificationBell (throws)
+            <NotificationProvider>    // useNotifications, NotificationBell (throws); live + toasts under LiveEventsProvider
               <MobileFABProvider>
                 <PendingChangesProvider>   // usePendingChanges (throws)
                   <DashboardLayout … />    // brings AppTheme, PullToRefresh, ReportProblem, ConfirmDialogHost
