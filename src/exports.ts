@@ -439,7 +439,7 @@ export * from "./components/ui/table";
 export * from "./components/ui/tabs";
 export * from "./components/ui/filter-pills";
 export { MultiSelect } from "./components/ui/multi-select";
-export type { MultiSelectProps } from "./components/ui/multi-select";
+export type { MultiSelectOption, MultiSelectProps } from "./components/ui/multi-select";
 // Tags on a resource: TagInput authors them, TagFilter narrows a list by them.
 // `normalizeTag`/`normalizeTags` are exported alongside because they have to
 // match the API's `normalize_tags` — callers building a query string need the

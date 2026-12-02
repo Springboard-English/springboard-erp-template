@@ -5,12 +5,23 @@ import { cn } from '@/lib/utils';
 import { useI18n } from '@/context/I18nContext';
 import { ComboboxField, comboboxItemClassName } from './combobox-field';
 import type { SearchableSelectOption } from './searchable-select';
+import { DetailChip, type DetailChipTone } from '../layout/DetailLayout';
+
+/** A choice, with the chip tone it shows in when the picker draws chips. */
+export interface MultiSelectOption extends SearchableSelectOption {
+  tone?: DetailChipTone;
+}
 
 export interface MultiSelectProps {
   value: readonly string[];
   onValueChange: (next: string[]) => void;
   /** The whole, fixed list of choices. */
-  options: readonly SearchableSelectOption[];
+  options: readonly MultiSelectOption[];
+  /**
+   * Show each pick as a removable chip under the field, in its option's tone,
+   * instead of a count in the field.
+   */
+  chips?: boolean;
   id?: string;
   /** The field's accessible name, where no `<label>` points at its `id`. */
   ariaLabel?: string;
@@ -32,6 +43,7 @@ export function MultiSelect({
   value,
   onValueChange,
   options,
+  chips = false,
   id,
   ariaLabel,
   placeholder,
@@ -57,7 +69,7 @@ export function MultiSelect({
   };
 
   const summary =
-    value.length === 0
+    value.length === 0 || chips
       ? ''
       : value.length === 1
         ? (options.find((option) => option.value === value[0])?.label ?? value[0])
@@ -83,7 +95,7 @@ export function MultiSelect({
       </button>
     ) : undefined;
 
-  return (
+  const field = (
     <ComboboxField
       id={id}
       ariaLabel={ariaLabel}
@@ -92,7 +104,11 @@ export function MultiSelect({
       displayValue={summary}
       query={query}
       onQueryChange={setQuery}
-      placeholder={placeholder ?? t('multiSelect.placeholder', 'Choose...')}
+      placeholder={
+        chips && value.length > 0
+          ? t('multiSelect.addMore', 'Add more...')
+          : (placeholder ?? t('multiSelect.placeholder', 'Choose...'))
+      }
       searchPlaceholder={t('common.search')}
       disabled={disabled}
       className={className}
@@ -140,5 +156,37 @@ export function MultiSelect({
         </div>
       )}
     </ComboboxField>
+  );
+  if (!chips) {
+    return field;
+  }
+  const byValue = new Map(options.map((option) => [option.value, option]));
+  return (
+    <div className="flex flex-col gap-1.5">
+      {field}
+      {value.length > 0 ? (
+        <div className="flex flex-wrap gap-1.5">
+          {value.map((item) => {
+            const option = byValue.get(item);
+            const label = option?.label ?? item;
+            return (
+              <DetailChip key={item} tone={option?.tone}>
+                {label}
+                {!disabled ? (
+                  <button
+                    type="button"
+                    onClick={() => onValueChange(value.filter((existing) => existing !== item))}
+                    className={cn(touchHitArea, 'relative ml-1 cursor-pointer align-middle opacity-70 transition hover:opacity-100')}
+                    aria-label={t('tagInput.remove', 'Remove {tag}', { tag: label })}
+                  >
+                    <X className="size-3" />
+                  </button>
+                ) : null}
+              </DetailChip>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
   );
 }

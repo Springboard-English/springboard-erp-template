@@ -677,7 +677,9 @@ nothing required is missing.
   up to four options default to segmented buttons, `display: "select"` (or
   more options) uses `SearchableSelect`, and an optional one lists its
   `placeholder` as the entry that clears it. `multiple: true` makes it a
-  `MultiSelect` whose value is the picked values in option order.
+  `MultiSelect` whose value is the picked values in option order; with
+  `display: "tags"` each pick shows as a removable chip under the picker, in
+  its option's `tone`, instead of "n selected".
 - **Formulas and `showIf` are expressions** (`expression.ts`), parsed here and
   never `eval`ed, so a schema stored on a row stays data: arithmetic,
   comparisons, `if`, `sum(list.column)`, `round`, `min`, `max`, `words`

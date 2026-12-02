@@ -119,7 +119,12 @@ function FieldControl({ field, value, onChange, form, invalid, compact = false, 
                     <MultiSelect
                         ariaLabel={label}
                         value={Array.isArray(value) ? (value as string[]) : []}
-                        options={options.map((option) => ({ value: option.value, label: option.label ?? option.value }))}
+                        options={options.map((option) => ({
+                            value: option.value,
+                            label: option.label ?? option.value,
+                            tone: option.tone,
+                        }))}
+                        chips={field.display === "tags"}
                         placeholder={field.placeholder}
                         onValueChange={(next) => onChange(next)}
                     />
