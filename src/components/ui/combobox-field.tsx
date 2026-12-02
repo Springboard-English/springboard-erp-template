@@ -42,6 +42,8 @@ interface ComboboxFieldProps {
   onPick: (index: number) => void;
   /** Rendered at the right edge of the field instead of the chevron, e.g. a clear button. */
   trailing?: ReactNode;
+  /** Drawn inside the field before the text, e.g. chips; the field then wraps and grows. */
+  leading?: ReactNode;
   children: (state: ComboboxListState) => ReactNode;
 }
 
@@ -71,6 +73,7 @@ export function ComboboxField({
   itemCount,
   onPick,
   trailing,
+  leading,
   children,
 }: ComboboxFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -148,9 +151,26 @@ export function ComboboxField({
       <PopoverPrimitive.Anchor asChild>
         <div
           ref={anchorRef}
-          className={cn('relative w-full min-w-0', className)}
-          onClick={(event) => event.stopPropagation()}
+          className={cn(
+            'relative w-full min-w-0',
+            leading != null &&
+              cn(
+                'flex min-h-11 flex-wrap items-center gap-1.5 rounded-md border border-input bg-background py-1 pr-9 pl-2 shadow-xs transition md:pointer-fine:min-h-9',
+                'focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring',
+                disabled ? 'cursor-not-allowed opacity-50' : 'cursor-text',
+              ),
+            className,
+          )}
+          onClick={(event) => {
+            event.stopPropagation();
+            // A click on the wrapped box, not on the text, still opens the list.
+            if (leading != null && event.target === event.currentTarget) {
+              inputRef.current?.focus();
+              openAndSelect();
+            }
+          }}
         >
+          {leading}
           <input
             ref={inputRef}
             id={id}
@@ -172,10 +192,18 @@ export function ComboboxField({
             onKeyDown={handleKeyDown}
             onBlur={() => setOpen(false)}
             className={cn(
-              fieldHeight,
-              'w-full min-w-0 cursor-pointer truncate rounded-md border border-input bg-background pr-9 pl-3 text-base shadow-xs outline-none transition md:text-sm',
-              'placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring',
-              'disabled:cursor-not-allowed disabled:opacity-50',
+              leading != null
+                ? cn(
+                    'h-7 flex-1 truncate bg-transparent px-1 text-base outline-none md:text-sm',
+                    // Closed, it leaves the flow so the chips never wrap onto an empty line (the box's click opens it); open, the search text gets its own room.
+                    open ? 'min-w-24' : 'pointer-events-none absolute w-px opacity-0',
+                  )
+                : cn(
+                    fieldHeight,
+                    'w-full min-w-0 cursor-pointer truncate rounded-md border border-input bg-background pr-9 pl-3 text-base shadow-xs outline-none transition md:text-sm',
+                    'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring',
+                  ),
+              'placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50',
               open && 'cursor-text',
             )}
           />

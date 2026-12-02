@@ -84,7 +84,7 @@ export interface FormField {
     multiple?: boolean;
     /**
      * choice: segmented buttons (default up to 4 options) or a select. A
-     * `multiple` choice with "tags" shows each pick as a chip under the select.
+     * `multiple` choice with "tags" shows each pick as a chip inside the select.
      */
     display?: "buttons" | "select" | "tags";
     /** lookup: the name of a source the app passes to `useSchemaForm`. */

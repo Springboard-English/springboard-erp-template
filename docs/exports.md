@@ -193,7 +193,7 @@ module config, not providers.
 `Popover`, `DropdownMenu`, `Tabs`, `Table`, `Card`, `Badge`, `Checkbox`,
 `RadioGroup`, `Switch`, `PhoneInput`, `TagInput`, `TagFilter`, `FilterPills`,
 `MultiSelect` (`SearchableSelect`'s multi-choice sibling over a fixed list;
-`chips` shows each pick as a removable `DetailChip` in its option's `tone`)
+`chips` shows each pick inside the field as a removable `DetailChip` in its option's `tone`)
 and the rest. Re-skin them with `configureUIPreset`, never with a fork
 ([features](features.md#re-skinning-a-primitive-configureuipreset-since-200)).
 Heights come from the scale.

@@ -678,7 +678,7 @@ nothing required is missing.
   more options) uses `SearchableSelect`, and an optional one lists its
   `placeholder` as the entry that clears it. `multiple: true` makes it a
   `MultiSelect` whose value is the picked values in option order; with
-  `display: "tags"` each pick shows as a removable chip under the picker, in
+  `display: "tags"` each pick shows as a removable chip inside the picker, in
   its option's `tone`, instead of "n selected".
 - **Formulas and `showIf` are expressions** (`expression.ts`), parsed here and
   never `eval`ed, so a schema stored on a row stays data: arithmetic,
