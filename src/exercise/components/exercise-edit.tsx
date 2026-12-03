@@ -1,4 +1,5 @@
 import {
+  Fragment,
   createContext,
   useContext,
   useEffect,
@@ -291,21 +292,36 @@ export function usePoolEdit(): PoolEdit | null {
  * student, and in edit mode the label typed in place with its picture and
  * remove controls beside it.
  */
-export function PoolOptionLabel({ id, label, letter }: { id: string; label: string; letter: string }) {
+export function PoolOptionLabel({
+  id,
+  label,
+  letter,
+  row = false,
+}: {
+  id: string;
+  label: string;
+  letter: string;
+  /** A full-width option row: the text takes the line and the controls sit at its right end. */
+  row?: boolean;
+}) {
   const { t } = useI18n();
   const pool = usePoolEdit();
   if (!pool) return <>{label}</>;
   const option = pool.options.find((candidate) => candidate.id === id);
   if (!option) return <>{label}</>;
   const replace = (next: EditableOption) => pool.write(pool.options.map((other) => (other.id === id ? next : other)));
+  const text = (
+    <EditableText
+      value={option.label}
+      label={t("exercise.renderer.optionAria", "Option {letter}", { letter })}
+      onChange={(next) => replace({ ...option, label: next })}
+    />
+  );
+  const Wrap = row ? "span" : Fragment;
   return (
-    <>
-      <EditableText
-        value={option.label}
-        label={t("exercise.renderer.optionAria", "Option {letter}", { letter })}
-        onChange={(next) => replace({ ...option, label: next })}
-      />
-      <span className="ml-1 inline-flex align-middle">
+    <Wrap {...(row ? { className: "flex w-full items-center gap-2" } : {})}>
+      {row ? <span className="min-w-0 flex-1">{text}</span> : text}
+      <span className={cn("inline-flex align-middle", row ? "ml-auto shrink-0" : "ml-1")}>
         <OptionImageControls option={option} letter={letter} onChange={replace} />
         <Button
           type="button"
@@ -322,7 +338,7 @@ export function PoolOptionLabel({ id, label, letter }: { id: string; label: stri
           <X className="size-4" />
         </Button>
       </span>
-    </>
+    </Wrap>
   );
 }
 
