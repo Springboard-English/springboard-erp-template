@@ -12,7 +12,7 @@ import { useI18n } from "../../context/I18nContext";
 export function PassageCardHeader({ title, children }: { title?: string | null; children?: ReactNode }) {
   const { t } = useI18n();
   return (
-    <div className="flex shrink-0 items-center justify-between gap-2 border-b bg-muted/30 px-4 py-2.5">
+    <div className="flex shrink-0 items-center justify-between gap-2 rounded-t-[inherit] border-b bg-muted/30 px-4 py-2.5">
       <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-foreground">
         <BookOpen className="size-4 shrink-0" />
         <span className="truncate">{title?.trim() || t("exercise.renderer.passage", "Passage")}</span>

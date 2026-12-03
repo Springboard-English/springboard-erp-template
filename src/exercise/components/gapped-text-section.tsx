@@ -8,7 +8,7 @@ import { useI18n } from "../../context/I18nContext";
 import { joinGapMarkerSplit, splitPassageOnGapMarkers } from "../lib/gap-token";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { optionLetters } from "../lib/option-letters";
-import { EditableText } from "./exercise-edit";
+import { EditableText, QuestionMarker } from "./exercise-edit";
 import { PassageCardHeader } from "./passage-card-header";
 
 // A gapped-text section: a passage with whole paragraphs removed, refilled from
@@ -111,9 +111,7 @@ export function GappedTextSection({
   // instruction has to match the control the student is actually looking at.
   const gapSlot = (index: number, placeholder: string) => (
     <span className="mx-1 inline-flex items-center gap-1.5 align-middle">
-      <span className="grid size-5 shrink-0 place-items-center rounded-full bg-rose-100 text-[10px] font-extrabold text-rose-700">
-        {numbers[index]}
-      </span>
+      <QuestionMarker node={nodes[index]} number={numbers[index]} />
       <SlotContent
         item={itemById.get(assignment[nodes[index].id] ?? "")}
         placeholder={placeholder}
@@ -143,7 +141,8 @@ export function GappedTextSection({
         return (
           // The same titled card as a side-by-side reading passage: this text is
           // the section's shared passage, only with its gaps in it.
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+          // Not `overflow-hidden`: a gap's settings menu hangs below its marker.
+          <div className="rounded-2xl border bg-card shadow-sm">
             <PassageCardHeader title={title}>{headerAction}</PassageCardHeader>
             <div className="p-5 text-base leading-8 text-foreground sm:p-6">
             {chunks ? (

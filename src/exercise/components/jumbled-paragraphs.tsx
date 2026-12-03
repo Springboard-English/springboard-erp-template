@@ -7,6 +7,7 @@ import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { optionLetters } from "../lib/option-letters";
+import { QuestionMarker } from "./exercise-edit";
 
 // Jumbled paragraphs: a text cut into pieces and shuffled, which the student
 // drags back into order.
@@ -83,9 +84,7 @@ export function JumbledParagraphs({
                 {slot(
                   node.id,
                   <div className="flex items-start gap-3 rounded-2xl border-2 border-border bg-card p-3">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-muted text-sm font-extrabold text-ink-700">
-                      {numbers[index]}
-                    </span>
+                    <QuestionMarker node={node} number={numbers[index]} />
                     {item || picking ? (
                       // Filled positions show the paragraph in full: the order
                       // only reads as right or wrong if you can read the text.

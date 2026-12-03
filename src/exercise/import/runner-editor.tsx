@@ -268,12 +268,16 @@ export function RunnerEditor({
     const ids = moves.reduce(placeInOrder, hostNodes.map((node) => node.id));
     return ids.flatMap((id) => byId.get(id) ?? []);
   }, [hostNodes, moves]);
-  const reorder = onReorder
-    ? (collectionKey: string | null, orderedNodeIds: string[]) => {
-        setMoves((current) => [...current, orderedNodeIds]);
-        onReorder(collectionKey, orderedNodeIds);
-      }
-    : undefined;
+  const reorder = useMemo(
+    () =>
+      onReorder
+        ? (collectionKey: string | null, orderedNodeIds: string[]) => {
+            setMoves((current) => [...current, orderedNodeIds]);
+            onReorder(collectionKey, orderedNodeIds);
+          }
+        : undefined,
+    [onReorder],
+  );
 
   // Each matching task keeps its own page here: the page's section settings
   // and "Add question" act on `page.stub`, which a paired page would leave
@@ -317,6 +321,7 @@ export function RunnerEditor({
       onBlanksMove,
       uploadOptionImage,
       topicPrompts,
+      onQuestionsReorder: reorder,
       questionMeta: (node) => {
         const options = questionOptions(node);
         return {
@@ -330,20 +335,15 @@ export function RunnerEditor({
       questionTools: (node) => (
         <>
           {questionOptions(node).actions}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("exercise.import.runnerEditor.settingsFor", "Question {n} settings", {
-              n: nodes.indexOf(node) + 1,
-            })}
-            onClick={() => setSettingsFor(node.id)}
-          >
+          {/* In the question's marker menu, beside Discard, so it says what it opens. */}
+          <Button variant="outline" size="sm" onClick={() => setSettingsFor(node.id)}>
             <Settings2 className="size-4" />
+            {t("exercise.import.runnerEditor.moreSettings", "More settings")}
           </Button>
         </>
       ),
     }),
-    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, nodes, t],
+    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, t],
   );
 
   if (!page) return null;

@@ -625,7 +625,9 @@ export function SlotContent({
   }
   return (
     <span className="inline-flex min-h-9 items-center gap-2 rounded-xl border-2 border-mint-500 bg-mint-bg px-2 py-1">
-      <span className="grid size-5 shrink-0 place-items-center rounded bg-mint-500 text-[10px] font-extrabold text-white">
+      {/* `leading-none`: in a gapped text this sits in a 32px line, whose
+          height would push the letter below the chip's middle. */}
+      <span className="grid size-5 shrink-0 place-items-center rounded bg-mint-500 text-[10px] leading-none font-extrabold text-white">
         {item.letter}
       </span>
       {onClear && !disabled ? (

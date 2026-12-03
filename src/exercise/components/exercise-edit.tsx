@@ -1,10 +1,19 @@
-import { createContext, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
-import { ChevronDown, ImagePlus, Loader2, Pencil, Plus, X } from "lucide-react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
+import { ChevronDown, GripVertical, ImagePlus, Loader2, Pencil, Plus, X } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
 import { Textarea } from "../../components/ui/textarea";
 import { useI18n } from "../../context/I18nContext";
-import { fieldHeight } from "../../lib/touchTarget";
+import { fieldHeight, touchHitArea } from "../../lib/touchTarget";
 import { useCloseOnOutsidePress } from "../lib/use-close-on-outside-press";
 import { cn } from "../../lib/utils";
 import {
@@ -50,6 +59,12 @@ export interface ExerciseEditor {
   questionTools?: (node: ExerciseNode) => ReactNode;
   /** What of a question's type and marks may change here; see `QuestionMeta`. */
   questionMeta?: (node: ExerciseNode) => QuestionMeta;
+  /**
+   * A section's questions dragged into a new order by their markers: the
+   * section's key and its question ids in the new order. Without it the
+   * markers offer no drag.
+   */
+  onQuestionsReorder?: (collectionKey: string | null, orderedNodeIds: string[]) => void;
   /**
    * Stores a picture for an option and answers its key and a URL to show it.
    * Without it, options offer no picture controls.
@@ -717,4 +732,180 @@ export function QuestionMetaSummary({ node }: { node: ExerciseNode }) {
       {open ? <QuestionMenu node={node} tools={false} align="end" onClose={() => setOpen(false)} /> : null}
     </span>
   );
+}
+
+/** What a question marker's button does to move its question; see `QuestionMarker`. */
+export type MarkerMove = Pick<ButtonHTMLAttributes<HTMLButtonElement>, "onDragStart" | "onDragEnd" | "onKeyDown" | "onClick">;
+
+// The one numbered chip every question shows, in a row, a card or a line of a
+// passage. `leading-none`: inside a passage the line height is 32px, and an
+// inherited one pushes the number below the chip's middle.
+const NUMBER_CHIP =
+  "inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-0.5 rounded-xl bg-muted px-1.5 align-middle text-xs leading-none font-extrabold text-ink-700";
+
+/** A question's number as students see it: the grey chip rows, cards, blanks and gaps all share. */
+export function QuestionNumber({ number, className }: { number: number; className?: string }) {
+  return <span className={cn(NUMBER_CHIP, className)}>{number}</span>;
+}
+
+/** A card's question number, for the `Frame` that draws its marker. */
+const QuestionNumberContext = createContext<number | undefined>(undefined);
+
+/** Give the question card below its number, which its marker shows. */
+export function QuestionNumberProvider({ number, children }: { number: number; children: ReactNode }) {
+  return <QuestionNumberContext.Provider value={number}>{children}</QuestionNumberContext.Provider>;
+}
+
+/** The number given by `QuestionNumberProvider`, if any. */
+export function useQuestionNumber(): number | undefined {
+  return useContext(QuestionNumberContext);
+}
+
+/**
+ * A question's number, and in edit mode the one button that holds all its
+ * settings: a press opens its type, skill and marks with the host's tools
+ * (discard, more settings) and any `extra`. A movable question shows a grip
+ * and drags (`move`, or the section's `MarkerReorderProvider`); any other
+ * shows a pencil. `active` marks the question the page is waiting on.
+ */
+export function QuestionMarker({
+  node,
+  number,
+  move,
+  active = false,
+  extra,
+  className,
+}: {
+  node: ExerciseNode;
+  number?: number;
+  move?: MarkerMove;
+  active?: boolean;
+  extra?: ReactNode | ((close: () => void) => ReactNode);
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const editor = useExerciseEditor();
+  const reorder = useContext(MarkerReorderContext);
+  const [open, setOpen] = useState(false);
+  if (!editor) return number === undefined ? null : <QuestionNumber number={number} className={className} />;
+  const drag = move ?? reorder?.move(node.id);
+  const Icon = drag ? GripVertical : Pencil;
+  const close = () => setOpen(false);
+  const n = number ?? "";
+  return (
+    <span className={cn("relative inline-flex shrink-0 align-middle", className)}>
+      <button
+        type="button"
+        draggable={Boolean(drag?.onDragStart)}
+        onDragStart={drag?.onDragStart}
+        onDragEnd={drag?.onDragEnd}
+        onKeyDown={drag?.onKeyDown}
+        // The menu closes itself on a press outside it; this press must not
+        // close it only for the click to open it again.
+        onPointerDown={(event) => (open ? event.stopPropagation() : undefined)}
+        onClick={(event) => {
+          drag?.onClick?.(event);
+          setOpen((current) => !current);
+        }}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={
+          drag
+            ? t("exercise.edit.markerMove", "Question {n}: drag to move, press for its settings", { n })
+            : t("exercise.edit.questionSettings", "Question {n} settings", { n })
+        }
+        className={cn(
+          NUMBER_CHIP,
+          touchHitArea,
+          "relative transition-colors",
+          drag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+          active ? "bg-ink-700 text-white" : "hover:bg-ink-300/60",
+          open && "ring-2 ring-ink-300 ring-offset-1 ring-offset-background",
+        )}
+      >
+        <Icon className="size-3 shrink-0 opacity-60" aria-hidden />
+        {number}
+      </button>
+      {open ? (
+        <QuestionMenu node={node} onClose={close} extra={typeof extra === "function" ? extra(close) : extra} />
+      ) : null}
+    </span>
+  );
+}
+
+/** A section's drag-to-reorder for its question markers; see `useMarkerReorder`. */
+export interface MarkerReorder {
+  /** The drag props for a question's marker, or undefined when it can't move. */
+  move: (nodeId: string) => MarkerMove | undefined;
+  /** The props that make a question's row or card a place to drop on. */
+  target: (nodeId: string) => HTMLAttributes<HTMLElement>;
+  /** The question a marker is being dragged over. */
+  over: string | null;
+}
+
+const MarkerReorderContext = createContext<MarkerReorder | null>(null);
+
+/** Let the question markers below drag their questions into a new order. */
+export function MarkerReorderProvider({ reorder, children }: { reorder: MarkerReorder | null; children: ReactNode }) {
+  return <MarkerReorderContext.Provider value={reorder}>{children}</MarkerReorderContext.Provider>;
+}
+
+/** The section's reorder, for a row or card to take drops; null where nothing moves. */
+export function useMarkerReorderTarget(): MarkerReorder | null {
+  return useContext(MarkerReorderContext);
+}
+
+/**
+ * Drag-to-reorder for one section's questions, by their markers: drop a
+ * marker on another question to take its place, or press Up/Down on it. The
+ * new order goes to the editor's `onQuestionsReorder`. Null outside edit mode,
+ * without that callback, or with one question.
+ */
+export function useMarkerReorder(ids: string[], collectionKey: string | null): MarkerReorder | null {
+  const editor = useExerciseEditor();
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const onReorder = editor?.onQuestionsReorder;
+  if (!onReorder || ids.length < 2) return null;
+  const place = (id: string, to: number) => {
+    const from = ids.indexOf(id);
+    if (from < 0 || to < 0 || to >= ids.length || from === to) return;
+    const next = ids.filter((other) => other !== id);
+    next.splice(to, 0, id);
+    onReorder(collectionKey, next);
+  };
+  const end = () => {
+    setDragging(null);
+    setOver(null);
+  };
+  return {
+    over,
+    move: (nodeId) => ({
+      onDragStart: (event) => {
+        event.dataTransfer.setData("text/plain", nodeId);
+        event.dataTransfer.effectAllowed = "move";
+        setDragging(nodeId);
+      },
+      onDragEnd: end,
+      onKeyDown: (event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        place(nodeId, ids.indexOf(nodeId) + (event.key === "ArrowUp" ? -1 : 1));
+      },
+    }),
+    target: (nodeId) => ({
+      onDragOver: (event) => {
+        if (!dragging) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        if (over !== nodeId) setOver(nodeId);
+      },
+      onDrop: (event) => {
+        if (!dragging) return;
+        event.preventDefault();
+        place(dragging, ids.indexOf(nodeId));
+        end();
+      },
+    }),
+  };
 }
