@@ -533,15 +533,9 @@ export function ClozeSection({
 
   if (editing) {
     // Read-only by default: blanks drag between words, and a blank's number
-    // opens its settings. "Edit passage" makes the text between the blanks
-    // typed into in place; "Done" goes back.
+    // opens its settings. "Edit passage" shows the raw text with its `{gap}`
+    // tokens, typed into in place; "Done" goes back.
     const canonical = piecesText(pieces);
-    const runs = canonical.split("{gap}");
-    const changeRun = (run: number, value: string) => {
-      if (!editor || !editKey) return;
-      const next = runs.map((current, i) => (i === run ? value : current)).join("{gap}");
-      editor.onPassageChange(editKey, splitPassage(next) ?? [next]);
-    };
     const missing = (key: number) => (
       // A token with no question to fill it (more blanks than questions).
       <span key={key} className="rounded-sm border-2 border-dashed border-error px-2 text-xs font-bold text-error">{"{gap}"}</span>
@@ -552,7 +546,7 @@ export function ClozeSection({
         {textEditing || armed !== null ? (
           <p className="text-[11px] font-extrabold text-muted-foreground">
             {textEditing
-              ? t("exercise.edit.typePassage", "Type in the passage to change it. Enter starts a new paragraph.")
+              ? t("exercise.edit.typePassage", "Type in the passage to change it; each {gap} is a question's place. Enter starts a new paragraph.")
               : armed !== null && armed >= tokenCount
                 ? nodes[armed] && isChoice(nodes[armed])
                   ? t("exercise.edit.placeBefore", "Click the word that question {n}'s blank should go before.", { n: numbers[armed] ?? armed + 1 })
@@ -599,20 +593,25 @@ export function ClozeSection({
           </PassageCardHeader>
         <div className={cn(wrapper, "whitespace-pre-wrap")}>
           {textEditing
-            ? runs.map((run, i) => (
-                <span key={i}>
-                  <EditableText
-                    value={run}
-                    multiline
-                    label={t("exercise.edit.passageText", "Passage text")}
-                    onChange={(value) => changeRun(i, value)}
-                  />
-                  {i < runs.length - 1 ? (nodes[i] ? <span>{blank(i)}</span> : missing(i)) : null}
-                </span>
-              ))
+            ? (
+                // The raw passage, each question's place a `{gap}` token: typed
+                // around, moved or deleted like any other text.
+                <EditableText
+                  value={canonical}
+                  multiline
+                  label={t("exercise.edit.passageText", "Passage text")}
+                  onChange={(value) => editor && editKey && editor.onPassageChange(editKey, splitPassage(value) ?? [value])}
+                />
+              )
             : pieces.map((piece, at) => {
                 if (piece.kind === "space") return <span key={at}>{piece.text}</span>;
-                if (piece.kind === "gap") return nodes[piece.index] ? <span key={at}>{blank(piece.index, at)}</span> : missing(at);
+                if (piece.kind === "gap") {
+                  const node = nodes[piece.index];
+                  if (!node) return missing(at);
+                  // A discarded or removed question's gap goes with it.
+                  if (editor?.questionMeta?.(node).discarded) return null;
+                  return <span key={at}>{blank(piece.index, at)}</span>;
+                }
                 return (
                   <span
                     key={at}
