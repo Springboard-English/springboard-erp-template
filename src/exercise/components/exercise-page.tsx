@@ -447,6 +447,7 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
             <SectionLead stub={page.stub} />
             <MultiSelectSection
               nodes={pageNodes as MultiSelectNode[]}
+              numbers={numbers}
               answers={answers}
               onChange={onChange}
             />

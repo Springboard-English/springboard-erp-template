@@ -1,7 +1,7 @@
 import { Check, CircleAlert } from "lucide-react";
 
 import { useI18n } from "../../context/I18nContext";
-import { EditableText, PoolAddOption, PoolOptionLabel, useExerciseEditor, usePoolEdit } from "./exercise-edit";
+import { EditableText, PoolAddOption, PoolOptionLabel, QuestionMarker, useExerciseEditor, usePoolEdit } from "./exercise-edit";
 import { cn } from "../../lib/utils";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { hasOptionImages } from "../lib/option-images";
@@ -38,11 +38,14 @@ export type MultiSelectNode = Extract<ExerciseNode, { type: "mcq" }>;
 
 export function MultiSelectSection({
   nodes,
+  numbers = [],
   answers,
   onChange,
   mode = "practice",
 }: {
   nodes: MultiSelectNode[];
+  /** The questions' numbers on the paper, for their markers in edit mode. */
+  numbers?: number[];
   answers: Record<string, ExerciseAnswer>;
   onChange: (nodeId: string, value: ExerciseAnswer) => void;
   mode?: "practice" | "result";
@@ -108,8 +111,17 @@ export function MultiSelectSection({
         />
       </p>
       {mode !== "result" ? (
-        <p className="mt-1.5 text-xs font-bold text-muted-foreground">
-          {t("exercise.renderer.chooseSelected", "Choose {n} · {selected} selected", { n: nodes.length, selected: chosen.size })}
+        <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-bold text-muted-foreground">
+          {/* In edit mode each question the group counts as has its marker:
+              its type and marks are set there, one question at a time. */}
+          {editor
+            ? nodes.map((node, index) => (
+                <QuestionMarker key={node.id} node={node} number={numbers[index] ?? index + 1} />
+              ))
+            : null}
+          <span>
+            {t("exercise.renderer.chooseSelected", "Choose {n} · {selected} selected", { n: nodes.length, selected: chosen.size })}
+          </span>
         </p>
       ) : null}
       <div className={cn("mt-5 grid w-full grid-cols-1 auto-rows-fr gap-2.5", pictured && PICTURED_ROW)}>
