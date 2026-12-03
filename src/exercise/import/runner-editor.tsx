@@ -510,8 +510,10 @@ export function RunnerEditor({
           <ExerciseEditProvider editor={editor}>
             <ExercisePage page={page} nodes={nodes} answers={{}} onChange={() => undefined} />
             {onAddQuestion ? (
-              // A new question joins the page's section, or its part.
-              <div className="mt-4">
+              // A new question joins the page's section, or its part. Side by
+              // side it sits under the questions column only (half the grid
+              // past its `lg:gap-8`).
+              <div className={cn("mt-4", hasPassage && "lg:ml-[calc(50%+1rem)]")}>
                 <AddRow
                   className="rounded-2xl px-5 py-4 text-[15px]"
                   chipClassName="size-7 rounded-[9px]"
