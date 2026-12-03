@@ -9,7 +9,7 @@ import { formatMarks } from "../lib/grading";
 import { questionTypeLabel } from "../lib/section-type";
 import { CategoryPill } from "./category-pill";
 import { Explanation, explanationOf } from "./explanation";
-import { NoAnswerHint, QuestionMarker, QuestionNumber, useExerciseEditor, useQuestionNumber } from "./exercise-edit";
+import { NoAnswerHint, QuestionMarker, QuestionMetaSummary, QuestionNumber, useExerciseEditor, useQuestionNumber } from "./exercise-edit";
 import { answerFromKey } from "../lib/answer-key-bridge";
 import { cn } from "../../lib/utils";
 
@@ -34,13 +34,25 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
   const cardClass = cn(
     "gap-0 border bg-card pt-0 shadow-sm",
     // In edit mode the type, skill and marks menu hangs out of the card.
-    editor ? "scroll-mt-4" : "overflow-hidden",
+    editor ? "group/question relative scroll-mt-4" : "overflow-hidden",
     // Quiet: rose is the page's one action (Next), not the card being edited.
     selected && "ring-2 ring-ink-300 ring-offset-2 ring-offset-background",
     // A discarded question stays where it was, faded, until the import saves without it.
     discarded && "opacity-50",
   );
   const number = useQuestionNumber();
+  // On hover (or while it is the one being edited) the card shows what its
+  // marker holds: type, skill and marks, opening the same fields.
+  const hoverMeta = editor ? (
+    <div
+      className={cn(
+        "absolute top-3 right-3 z-10 transition-opacity",
+        selected ? "opacity-100" : "opacity-0 group-hover/question:opacity-100 focus-within:opacity-100",
+      )}
+    >
+      <QuestionMetaSummary node={node} />
+    </div>
+  ) : null;
   // A rooted blank answers `{ root, word }`; only the word is its key.
   const key = editor ? answerFromKey(node) : null;
   const keyed = typeof key === "object" && key !== null && "word" in key ? Boolean(key.word) : Boolean(key);
@@ -67,6 +79,7 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
   if (!showPill && !hasText) {
     return (
       <Card data-question-id={node.id} onFocusCapture={select} onPointerDownCapture={select} className={cardClass}>
+        {hoverMeta}
         <CardContent className="p-5 sm:p-7">
           {/* Floated, so the prompt starts beside the number and the options
               below it take the card's full width. */}
@@ -86,6 +99,7 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
     // top, which would leave an untinted strip above the header and a gap below it on
     // top of the content's own padding.
     <Card data-question-id={node.id} onFocusCapture={select} onPointerDownCapture={select} className={cardClass}>
+      {hoverMeta}
       {/* `flex` spelled out: the template's CardHeader is a grid, where the
           row classes do nothing and the points badge stacks under the pills. */}
       <CardHeader className="flex flex-col gap-4 rounded-t-[inherit] border-b bg-muted/30 pt-5 pb-5 sm:flex-row sm:items-start sm:justify-between">
