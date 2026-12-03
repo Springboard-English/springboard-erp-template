@@ -826,7 +826,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.import.runnerEditor.saveMany": "Lưu {n} thay đổi",
   "exercise.import.runnerEditor.saveOne": "Lưu 1 thay đổi",
   "exercise.import.runnerEditor.saveSettings": "Lưu",
-  "exercise.import.runnerEditor.setAside": "Câu {n} đã bị bỏ và sẽ không được lưu",
+  "exercise.import.runnerEditor.questionNote": "Câu {n}: {note}",
   "exercise.import.runnerEditor.settingsFor": "Cài đặt câu {n}",
   "exercise.import.runnerEditor.moreSettings": "Cài đặt khác",
   "exercise.import.runnerEditor.legendNoAnswer": "Chưa có đáp án",

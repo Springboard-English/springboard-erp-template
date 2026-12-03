@@ -467,23 +467,38 @@ export function RunnerEditor({
           </div>
         }
         // Warnings sit with the page controls, not over the questions: the
-        // import's unread sections, a host's notice, a discarded question.
+        // import's unread sections, or a host's note on this question, named by
+        // its number. A question coming off says nothing here; its red bar and
+        // the legend already do, and a removed gap is gone from the passage.
         strip={
-          mode === "edit" && (banner || selectedOptions?.notice || selectedOptions?.dimmed) ? (
+          mode === "edit" && (banner || (selectedOptions?.notice && !selectedOptions.dimmed)) ? (
             <div className="mb-3 flex flex-col gap-2">
               {banner}
-              <div className="flex flex-wrap items-center gap-2">
-                {selectedOptions?.notice ? (
-                  <span className="rounded-full bg-butter-bg px-4 py-2 text-xs font-extrabold text-ink-700">
-                    {selectedOptions.notice}
-                  </span>
-                ) : selectedOptions?.dimmed ? (
-                  <span className="rounded-full bg-butter-bg px-4 py-2 text-xs font-extrabold text-ink-700">
-                    {t("exercise.import.runnerEditor.setAside", "Question {n} is discarded and won’t be saved", { n: selectedIndex + 1 })}
-                  </span>
-                ) : null}
-              </div>
+              {selectedOptions?.notice && !selectedOptions.dimmed ? (
+                <span className="self-start rounded-full bg-butter-bg px-4 py-2 text-xs font-extrabold text-ink-700">
+                  {t("exercise.import.runnerEditor.questionNote", "Question {n}: {note}", {
+                    n: selectedIndex + 1,
+                    note: selectedOptions.notice,
+                  })}
+                </span>
+              ) : null}
             </div>
+          ) : undefined
+        }
+        // What the bars down a question's left edge mean, in the bottom bar's
+        // free space beside the page controls, one line per bar.
+        footerAside={
+          mode === "edit" ? (
+            <span className="flex flex-col gap-1 text-[11px] font-bold whitespace-nowrap text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-3 w-1 rounded-full bg-butter-300" />
+                {t("exercise.import.runnerEditor.legendNoAnswer", "No answer yet")}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-3 w-1 rounded-full bg-error" />
+                {t("exercise.import.runnerEditor.legendRemoved", "Comes off when saved")}
+              </span>
+            </span>
           ) : undefined
         }
         footer={
@@ -540,21 +555,7 @@ export function RunnerEditor({
                   <span className="font-mono tabular-nums text-muted-foreground">{audio.count}</span>
                 </button>
               ) : null}
-              {mode === "edit" ? (
-                <>
-                {/* What the bars down a question's left edge mean. */}
-                <span className="hidden items-center gap-3 text-[11px] font-bold text-muted-foreground lg:flex">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-1 rounded-full bg-butter-300" />
-                    {t("exercise.import.runnerEditor.legendNoAnswer", "No answer yet")}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-1 rounded-full bg-error" />
-                    {t("exercise.import.runnerEditor.legendRemoved", "Comes off when saved")}
-                  </span>
-                </span>
-                </>
-              ) : null}
+
               </div>
             }
           />
