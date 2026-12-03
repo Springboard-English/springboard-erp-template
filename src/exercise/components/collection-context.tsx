@@ -212,6 +212,9 @@ export function CollectionContext({
       </div>
     ) : null;
 
+  // The host's end-of-list control (New question), after the questions.
+  const footer = editor?.questionsFooter ? <div className="mt-4 shrink-0">{editor.questionsFooter}</div> : null;
+
   // No context at all — render the question exactly as if this wrapper weren't
   // here, so a standalone question is never boxed in an empty layout.
   if (!stub || (!hasHeader && !passageHolder && !wordBankPanel)) {
@@ -219,6 +222,7 @@ export function CollectionContext({
       <>
         {adders}
         {children}
+        {footer}
       </>
     );
   }
@@ -272,6 +276,7 @@ export function CollectionContext({
         {adders}
         {wordBankPanel}
         {children}
+        {footer}
       </>
     );
   }
@@ -400,6 +405,7 @@ export function CollectionContext({
           className="runner-questions-column min-w-0 pb-8"
         >
           {children}
+        {footer}
         </div>
       </div>
     </>

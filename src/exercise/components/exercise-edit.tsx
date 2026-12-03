@@ -59,6 +59,11 @@ export interface ExerciseEditor {
    */
   onSectionInfoChange?: (collectionKey: string, info: CollectionInfo | null) => void;
   /**
+   * What ends the page's question list in edit mode (the host's New
+   * question), inside the questions' own scroll rather than pinned below it.
+   */
+  questionsFooter?: ReactNode;
+  /**
    * A cloze blank moved. The section's new passage, and its questions' ids in
    * their new order, which is the order of the `{gap}` tokens.
    */

@@ -24,6 +24,7 @@ import {
   sectionTaskLabel,
 } from "../index";
 import { valueLabel } from "./i18n";
+import { cn } from "../../lib/utils";
 import { useStableI18n } from "./i18n";
 
 // A section's task (`info.layout`) and its shared word box (`info.word_bank`),
@@ -47,9 +48,12 @@ export function SectionLayoutField({
   hunt = false,
   onHuntChange,
   disabled = false,
+  pill = false,
 }: {
   info: CollectionInfo | null | undefined;
   onChange: (info: CollectionInfo | null) => void;
+  /** A small pill in a top bar: no label, and a mismatch as the pill's tooltip. */
+  pill?: boolean;
   /** The section's question types, to warn when the task can't draw them. */
   questionTypes?: string[];
   /**
@@ -69,12 +73,7 @@ export function SectionLayoutField({
   // Choosing it can only mean something where new questions can be pinned, or
   // where the questions already make the section one.
   const huntOffered = Boolean(onHuntChange) || derived === ERROR_HUNT;
-  return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-medium text-foreground">
-          {t("exercise.import.sectionInfo.task", "Task")}
-        </span>
+  const select = (
         <Select
           value={task ?? NO_LAYOUT}
           disabled={disabled}
@@ -85,7 +84,15 @@ export function SectionLayoutField({
             onChange(withLayout(info, nextLayout));
           }}
         >
-          <SelectTrigger size="sm" className="w-[240px] text-sm">
+          <SelectTrigger
+            size="sm"
+            title={pill ? (mismatch ?? t("exercise.import.sectionInfo.task", "Task")) : undefined}
+            aria-label={pill ? t("exercise.import.sectionInfo.task", "Task") : undefined}
+            className={cn(
+              pill ? "h-8 w-auto max-w-[16rem] rounded-full text-xs font-bold" : "w-[240px] text-sm",
+              pill && mismatch && "border-butter-300 bg-butter-bg",
+            )}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -100,6 +107,15 @@ export function SectionLayoutField({
             ) : null}
           </SelectContent>
         </Select>
+  );
+  if (pill) return select;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-foreground">
+          {t("exercise.import.sectionInfo.task", "Task")}
+        </span>
+        {select}
       </div>
       {task === ERROR_HUNT && !mismatch ? (
         <p className="text-xs font-semibold text-muted-foreground">

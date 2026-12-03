@@ -155,7 +155,7 @@ export interface RunnerEditorProps {
   ) => void;
   /** Further settings for the page's section, at the foot of the heading's drop-down. */
   sectionSettings?: (stub: CollectionStub | null) => ReactNode;
-  /** The page's section settings as a bar above its questions (edit mode only). */
+  /** The page's section task, as a pill beside the heading in the top bar (edit mode only). */
   sectionBar?: (stub: CollectionStub | null) => ReactNode;
   /**
    * The host's controls at the foot of the question list (new question,
@@ -337,6 +337,16 @@ export function RunnerEditor({
       onPassageTitleChange: onCollectionChange
         ? (collectionKey, title) => onCollectionChange(collectionKey, { passage_title: title.trim() ? title : null })
         : undefined,
+      // New question ends the page's question list, inside its scroll; it
+      // joins the page's section, or its part.
+      questionsFooter: onAddQuestion ? (
+        <AddRow
+          className="rounded-2xl px-5 py-4 text-[15px]"
+          chipClassName="size-7 rounded-[9px]"
+          label={t("exercise.import.runnerEditor.newQuestion", "New question")}
+          onClick={() => onAddQuestion(page?.stub?.appsheet_key ?? null)}
+        />
+      ) : undefined,
       // A section's word bank is edited where the page shows it.
       onSectionInfoChange: onCollectionChange
         ? (collectionKey, info) => onCollectionChange(collectionKey, { info })
@@ -363,7 +373,7 @@ export function RunnerEditor({
         </>
       ),
     }),
-    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, onCollectionChange, t],
+    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, onCollectionChange, onAddQuestion, page, t],
   );
 
   if (!page) return null;
@@ -396,6 +406,17 @@ export function RunnerEditor({
     />
   );
 
+  // The section's task as a pill beside the heading, in the top bar.
+  const taskPill = mode === "edit" ? (sectionBar?.(page.stub) ?? null) : null;
+  const headingWithTask = taskPill ? (
+    <div className="flex min-w-0 items-center justify-center gap-2">
+      <div className="min-w-0">{heading}</div>
+      {taskPill}
+    </div>
+  ) : (
+    heading
+  );
+
   return createPortal(
     // Over the teacher page, below the pending-changes bar and the sheet.
     <div className="fixed inset-0 z-[55] flex flex-col bg-background">
@@ -409,8 +430,8 @@ export function RunnerEditor({
         wide={hasPassage}
         scrollKey={`${pageIndex}:${mode}`}
         // With the import's steps, they take the centre and the heading folds into a chip at the left.
-        heading={steps ?? heading}
-        lead={steps ? heading : undefined}
+        heading={steps ?? headingWithTask}
+        lead={steps ? headingWithTask : undefined}
         progress={stepsBar}
         actions={
           // One line, so the top bar keeps its height.
@@ -473,10 +494,6 @@ export function RunnerEditor({
         }
       >
         {mode === "edit" && banner ? <div className="mb-4 shrink-0">{banner}</div> : null}
-        {mode === "edit" && sectionBar ? (() => {
-          const bar = sectionBar(page.stub);
-          return bar ? <div className="mb-4 shrink-0">{bar}</div> : null;
-        })() : null}
         {/* Only what the page itself can't show: a host's warning about the selection. */}
         {mode === "edit" && (selectedOptions?.notice || selectedOptions?.dimmed) ? (
           <div className="mb-4 flex shrink-0 flex-wrap items-center gap-2">
@@ -510,19 +527,6 @@ export function RunnerEditor({
         ) : mode === "edit" ? (
           <ExerciseEditProvider editor={editor}>
             <ExercisePage page={page} nodes={nodes} answers={{}} onChange={() => undefined} />
-            {onAddQuestion ? (
-              // A new question joins the page's section, or its part. Side by
-              // side it sits under the questions column only (half the grid
-              // past its `lg:gap-8`).
-              <div className={cn("mt-4", hasPassage && "lg:ml-[calc(50%+1rem)]")}>
-                <AddRow
-                  className="rounded-2xl px-5 py-4 text-[15px]"
-                  chipClassName="size-7 rounded-[9px]"
-                  label={t("exercise.import.runnerEditor.newQuestion", "New question")}
-                  onClick={() => onAddQuestion(page.stub?.appsheet_key ?? null)}
-                />
-              </div>
-            ) : null}
           </ExerciseEditProvider>
         ) : (
           <HighlighterProvider onLimitReached={(message) => toast.info(message)}>

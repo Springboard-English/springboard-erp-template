@@ -100,7 +100,7 @@ import { chainsBy } from "./save-chains";
 import { nodeToExercisePost } from "./exercise-import";
 
 import { blankNodeOfType, QUESTION_TYPE_LABELS } from "./exercise-draft";
-import { CollectionSettingsFields, SectionSettingsBar } from "./collection-settings";
+import { CollectionSettingsFields, SectionSettingsBar, SectionTitleField } from "./collection-settings";
 import { PassageEditor } from "./passage-editor";
 import { ExtractIssues, type LabelledIssue } from "./extract-issues";
 import { QuickKeyDialog } from "./quick-key-dialog";
@@ -1737,15 +1737,21 @@ export function AiExtract() {
                           if (!stub) return null;
                           const partRef = stub.kind === "part" ? stub.appsheet_key : (stub.parent?.appsheet_key ?? null);
                           const part = partRef ? collections.find((c) => c.ref === partRef) ?? null : null;
-                          // The section's own settings are the bar on the page; the part's stay here.
-                          return part ? (
-                            <CollectionSettingsFields
-                              part={part}
-                              section={null}
-                              onChange={updateCollection}
-                              sectionTypes={[]}
-                              hunt={false}
-                            />
+                          const section = stub.kind === "section" ? collections.find((c) => c.ref === stub.appsheet_key) : undefined;
+                          // The section's title and the part's settings; its task is the bar on the page.
+                          return section || part ? (
+                            <div className="space-y-4">
+                              {section ? <SectionTitleField section={section} onChange={updateCollection} /> : null}
+                              {part ? (
+                                <CollectionSettingsFields
+                                  part={part}
+                                  section={null}
+                                  onChange={updateCollection}
+                                  sectionTypes={[]}
+                                  hunt={false}
+                                />
+                              ) : null}
+                            </div>
                           ) : null;
                         }}
                         sectionBar={(stub) => {

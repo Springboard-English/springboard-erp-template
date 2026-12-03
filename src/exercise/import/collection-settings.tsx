@@ -80,9 +80,9 @@ export function CollectionSettingsFields({
 }
 
 /**
- * The page's section settings as one slim bar above its questions in the
- * editor: task and section title in a row, then anything the host
- * adds (`extra`). The word bank is edited where the page shows it.
+ * The page's section task as a small pill for the runner's top bar, beside
+ * the heading: the task list opens from it. Anything the host adds (`extra`)
+ * follows it.
  */
 export function SectionSettingsBar({
   section,
@@ -99,24 +99,40 @@ export function SectionSettingsBar({
   onHuntChange?: (ref: string, hunt: boolean) => void;
   extra?: ReactNode;
 }) {
-  const { t } = useStableI18n();
   return (
-    <div className="flex flex-wrap items-start gap-x-5 gap-y-2 rounded-2xl border bg-card px-4 py-3 shadow-sm">
+    <span className="flex shrink-0 items-center gap-2">
       <SectionLayoutField
+        pill
         info={section.info}
         questionTypes={sectionTypes}
         hunt={hunt}
         onHuntChange={onHuntChange ? (next) => onHuntChange(section.ref, next) : undefined}
         onChange={(info) => onChange(section.ref, { info })}
       />
+      {extra}
+    </span>
+  );
+}
+
+/** A section's optional title, for the heading drop-down (the top descriptor). */
+export function SectionTitleField({
+  section,
+  onChange,
+}: {
+  section: SettingsCollection;
+  onChange: (ref: string, patch: Partial<SettingsCollection>) => void;
+}) {
+  const { t } = useStableI18n();
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={`heading-section-title-${section.ref}`}>
+        {t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}
+      </Label>
       <Input
-        aria-label={t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}
-        placeholder={t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}
+        id={`heading-section-title-${section.ref}`}
         value={section.title ?? ""}
-        className="h-9 w-56 text-sm"
         onChange={(e) => onChange(section.ref, { title: e.target.value || null })}
       />
-      {extra ? <div className="ml-auto flex flex-wrap items-center gap-2">{extra}</div> : null}
     </div>
   );
 }
