@@ -45,6 +45,7 @@ import {
 } from "./question-settings-fields";
 import { SaveReviewDialog } from "./save-review-dialog";
 import { useStableI18n } from "./i18n";
+import { cn } from "../../lib/utils";
 import type { EditorChange, SaveTask } from "./editor-changes";
 import { retypedNode } from "./exercise-draft";
 import { sectionOf } from "./test-structure";
@@ -177,7 +178,11 @@ export interface RunnerEditorProps {
    * The paper's audio: a button in the bottom bar, beside the question list,
    * opens `content` in a dialog. `count` is how many recordings it holds.
    */
-  audio?: { count: number; content: ReactNode };
+  /**
+   * `titled`: the panel draws its own heading (with its Add beside it), so the
+   * dialog's title is for screen readers only and the dialog is wide.
+   */
+  audio?: { count: number; content: ReactNode; titled?: boolean };
   /** A flow's steps for the top bar's centre (the AI import); the heading then folds into a chip at the left. */
   steps?: ReactNode;
   /** Replaces the top bar's question line (the import's six segments). */
@@ -529,8 +534,11 @@ export function RunnerEditor({
 
       {audio ? (
         <Dialog open={panel === "audio"} onOpenChange={(open) => setPanel(open ? "audio" : null)}>
-          <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-            <DialogHeader>
+          <DialogContent
+            aria-describedby={undefined}
+            className={cn("max-h-[90dvh] overflow-y-auto", audio.titled ? "sm:max-w-[80vw]" : "sm:max-w-2xl")}
+          >
+            <DialogHeader className={cn(audio.titled && "sr-only")}>
               <DialogTitle>{t("exercise.import.runnerEditor.audioTitle", "Audio")}</DialogTitle>
             </DialogHeader>
             {audio.content}

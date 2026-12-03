@@ -79,17 +79,20 @@ export function CollectionContext({
   // either level (a paper can pin one passage over several sections).
   const part = stub?.kind === "part" ? stub : stub?.parent;
   const section = stub?.kind === "section" ? stub : null;
+  // A passage the teacher just chose to add: shown empty, ready to type, until
+  // the first words reach the host (a host may drop an empty passage).
+  const [adding, setAdding] = useState<string | null>(null);
+  const filled = (holder: CollectionStub | null | undefined) => Boolean(holder?.passage?.some((p) => p.trim()));
+  const pending = (holder: CollectionStub | null | undefined): CollectionStub | null =>
+    holder && editor && adding === holder.appsheet_key ? { ...holder, passage: [""] } : null;
+  const shown = (holder: CollectionStub | null | undefined): CollectionStub | null =>
+    holder?.passage?.length ? holder : pending(holder);
   const passageHolder = hidePassage
     ? null
     : preferPartPassage
-      ? part?.passage?.length
-        ? part
-        : null
-      : section?.passage?.length
-        ? section
-        : part?.passage?.length
-          ? part
-          : null;
+      ? shown(part)
+      : (section?.passage?.length ? section : null) ?? pending(section) ?? shown(part);
+  const passageLevel = passageHolder && passageHolder.appsheet_key === part?.appsheet_key ? "part" : "section";
 
   const hasHeader =
     !hideHeader && Boolean(part?.title || part?.instruction || section?.instruction);
@@ -97,10 +100,9 @@ export function CollectionContext({
   // The editor offers a passage where the page has room to show one and its
   // part or section has none yet. A section's own text (a cloze, gapped text)
   // is that layout's to draw, so only the part's is offered there.
-  const blankPassage = (holder: CollectionStub | null | undefined) => !holder?.passage?.some((p) => p.trim());
-  const addSection = Boolean(editor && section && !hidePassage && !preferPartPassage && blankPassage(section) && !passageHolder);
+  const addSection = Boolean(editor && section && !hidePassage && !preferPartPassage && !filled(section) && !passageHolder);
   // A part's passage shows only where no section passage takes its place.
-  const addPart = Boolean(editor && part && !hidePassage && blankPassage(part) && !passageHolder);
+  const addPart = Boolean(editor && part && !hidePassage && !filled(part) && !passageHolder);
   const adders =
     addSection || addPart ? (
       <div className="mb-4 flex shrink-0 flex-col gap-2 sm:flex-row">
@@ -109,7 +111,7 @@ export function CollectionContext({
             label={t("exercise.edit.addSectionPassage", "Add a section passage")}
             onClick={() => {
               setPassageEditing(true);
-              editor?.onPassageChange(section.appsheet_key, [""]);
+              setAdding(section.appsheet_key);
             }}
           />
         ) : null}
@@ -118,7 +120,7 @@ export function CollectionContext({
             label={t("exercise.edit.addPartPassage", "Add a part passage")}
             onClick={() => {
               setPassageEditing(true);
-              editor?.onPassageChange(part.appsheet_key, [""]);
+              setAdding(part.appsheet_key);
             }}
           />
         ) : null}
@@ -263,7 +265,7 @@ export function CollectionContext({
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm">
         <PassageCardHeader
           title={passageHolder.passage_title}
-          owner={{ level: passageHolder === part ? "part" : "section", key: passageHolder.appsheet_key }}
+          owner={{ level: passageLevel, key: passageHolder.appsheet_key }}
         >
             {editor ? (
               <Button
@@ -292,7 +294,7 @@ export function CollectionContext({
             !showPassage && "hidden lg:block",
           )}
         >
-          {editor && (passageEditing || blankPassage(passageHolder)) ? (
+          {editor && (passageEditing || !filled(passageHolder)) ? (
             // After "Edit passage" it is typed into where it sits; Enter starts
             // a new paragraph.
             <p className="whitespace-pre-wrap text-base leading-7 text-muted-foreground">
