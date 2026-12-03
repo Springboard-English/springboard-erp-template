@@ -446,7 +446,7 @@ export function SplitPassageFields({
 
 /**
  * How a question's answer is marked, where its type has rules beyond the key:
- * an error correction's case and half credit, an essay's minimum words and a
+ * an error correction's half credit, an essay's minimum words and a
  * speaking take's longest recording.
  */
 export function AnswerRules({
@@ -460,11 +460,8 @@ export function AnswerRules({
   if (node.type === "error-correction") {
     const content = node.content;
     return (
+      // The capital-letters toggle sits under the accepted answers, which an error correction shows too.
       <div className="space-y-2">
-        <CaseSensitiveToggle
-          checked={content.case_sensitive ?? false}
-          onChange={(checked) => onChange(patch(node, { case_sensitive: caseSensitiveFlag(checked) }))}
-        />
         <label className="flex items-center gap-2 text-sm font-bold text-foreground">
           <input
             type="checkbox"
