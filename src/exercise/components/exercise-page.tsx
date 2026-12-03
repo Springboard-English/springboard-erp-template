@@ -1,5 +1,4 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { BookOpen } from "lucide-react";
 
 import { useI18n } from "../../context/I18nContext";
 import { rootBank } from "../lib/collection-info";
@@ -8,6 +7,7 @@ import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { showMatchingLegend } from "../lib/matching-legend";
 import type { CollectionStub } from "../types";
 import { CollectionContext } from "./collection-context";
+import { PassageCardHeader } from "./passage-card-header";
 import { PassageText } from "./passage-text";
 import { TopicPoolProvider } from "./topic-pool";
 import { ClozeSection, type ClozeNode } from "./cloze-section";
@@ -33,7 +33,15 @@ import {
 } from "./multi-select-section";
 import { ExerciseRenderer } from "./exercise-renderer";
 import { HighlightScope } from "./highlighter";
-import { EditableText, PoolEditProvider, useExerciseEditor } from "./exercise-edit";
+import {
+  EditableText,
+  MarkerReorderProvider,
+  PoolEditProvider,
+  QuestionNumberProvider,
+  useExerciseEditor,
+  useMarkerReorder,
+  useMarkerReorderTarget,
+} from "./exercise-edit";
 import { Button } from "../../components/ui/button";
 import { cn } from "../../lib/utils";
 
@@ -84,7 +92,10 @@ function SectionLead({
   const paragraphs = showPassage ? (section?.passage ?? []) : [];
   // The section's instruction is not repeated here: it is read (and, in the
   // editor, edited) in the runner heading's drop-down, which shows its first line.
-  if (!title && paragraphs.length === 0) return null;
+  // In the editor a section that draws its own text always names it, so its
+  // title can be added.
+  const named = Boolean(editor && section && ownsText);
+  if (!title && paragraphs.length === 0 && !named) return null;
   // In the editor the text is typed into where the student reads it.
   const editText =
     editor && section && textEditing
@@ -92,13 +103,13 @@ function SectionLead({
       : null;
   return (
     <div className="mb-5 space-y-3">
-      {title || paragraphs.length ? (
+      {title || paragraphs.length || named ? (
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-          {title ? (
-            <p className="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-bold text-foreground">
-              <BookOpen className="size-4 shrink-0" />
-              {title}
-            </p>
+          {title || named ? (
+            <PassageCardHeader
+              title={title}
+              owner={section ? { level: "section", key: section.appsheet_key } : undefined}
+            />
           ) : null}
           {paragraphs.length && editText ? (
             <p className="whitespace-pre-wrap p-5 text-base leading-7 text-muted-foreground">
@@ -280,7 +291,37 @@ function EditPageBody(props: ExercisePageProps) {
   );
 }
 
-function AnswerPageBody({ page, nodes, answers, onChange, enableAnnotations }: ExercisePageProps) {
+/**
+ * The page as the student answers it, and in the editor the drag-to-reorder
+ * its section's question markers share.
+ */
+function AnswerPageBody(props: ExercisePageProps) {
+  const editor = useExerciseEditor();
+  const { page, nodes } = props;
+  const pageNodes = page.nodeIndices.map((i) => nodes[i]).filter(Boolean);
+  const layout = pageLayout(page, nodes);
+  const editKey = editor && page.stub?.kind === "section" ? page.stub.appsheet_key : undefined;
+  // A section's question cards and matching rows reorder by dragging their
+  // markers. Blanks, gaps, marked mistakes and jumbled pieces stay where the
+  // passage puts them.
+  const reorderable =
+    editKey !== undefined &&
+    layout.kind !== "cloze" &&
+    layout.kind !== "error-hunt" &&
+    layout.kind !== "gapped-text" &&
+    layout.kind !== "jumbled-paragraph" &&
+    layout.kind !== "multi-select" &&
+    layout.kind !== "paired-matching";
+  const reorder = useMarkerReorder(reorderable ? pageNodes.map((node) => node.id) : [], editKey ?? null);
+  return (
+    <MarkerReorderProvider reorder={reorder}>
+      <AnswerPageLayouts {...props} />
+    </MarkerReorderProvider>
+  );
+}
+
+/** The page's questions, drawn by the layout its section calls for. */
+function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }: ExercisePageProps) {
   const { t } = useI18n();
   const editor = useExerciseEditor();
   const pageNodes = page.nodeIndices.map((i) => nodes[i]).filter(Boolean);
@@ -292,6 +333,7 @@ function AnswerPageBody({ page, nodes, answers, onChange, enableAnnotations }: E
   const textEditing = useContext(TextEditing);
   const toggleTextEditing = useContext(ToggleTextEditing);
   const textKey = textEditing ? editKey : undefined;
+  const reorder = useMarkerReorderTarget();
   // The questions column is highlightable too — instructions, labels, prompts.
   // Its highlights are saved per page, named by the page's first question: React
   // reuses text nodes across pages of the same layout, so a range kept across
@@ -369,6 +411,7 @@ function AnswerPageBody({ page, nodes, answers, onChange, enableAnnotations }: E
             {/* The passage title is in the passage card's own header. */}
             <GappedTextSection
               title={page.stub?.kind === "section" ? page.stub.passage_title : null}
+              owner={page.stub?.kind === "section" ? { level: "section", key: page.stub.appsheet_key } : undefined}
               headerAction={
                 toggleTextEditing ? (
                   <Button
@@ -488,21 +531,28 @@ function AnswerPageBody({ page, nodes, answers, onChange, enableAnnotations }: E
           <SectionLead stub={page.stub} />
           <div className="space-y-6">
             {pageNodes.map((node, k) => (
-              <div key={node.id}>
+              <div
+                key={node.id}
+                {...reorder?.target(node.id)}
+                className={cn(reorder?.over === node.id && "rounded-xl outline-2 outline-offset-4 outline-ink-300")}
+              >
                 {/* A section shows many questions at once, so each carries its
-                    own number; a single-question page needs no label. */}
-                {pageNodes.length > 1 ? (
+                    own number; a single-question page needs no label. In the
+                    editor the number is the card's marker instead. */}
+                {pageNodes.length > 1 && !editor ? (
                   <p className="mb-2 text-xs font-extrabold text-muted-foreground">
                     {t("exercise.renderer.questionNo", "Question {n}", { n: numbers[k] })}
                   </p>
                 ) : null}
-                <ExerciseRenderer
-                  node={node}
-                  mode="practice"
-                  value={answers[node.id]}
-                  onChange={(value) => onChange(node.id, value)}
-                  rootBank={rootBank(page.stub?.info)}
-                />
+                <QuestionNumberProvider number={numbers[k]}>
+                  <ExerciseRenderer
+                    node={node}
+                    mode="practice"
+                    value={answers[node.id]}
+                    onChange={(value) => onChange(node.id, value)}
+                    rootBank={rootBank(page.stub?.info)}
+                  />
+                </QuestionNumberProvider>
               </div>
             ))}
           </div>

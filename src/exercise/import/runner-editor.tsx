@@ -45,6 +45,7 @@ import {
 } from "./question-settings-fields";
 import { SaveReviewDialog } from "./save-review-dialog";
 import { useStableI18n } from "./i18n";
+import { cn } from "../../lib/utils";
 import type { EditorChange, SaveTask } from "./editor-changes";
 import { retypedNode } from "./exercise-draft";
 import { sectionOf } from "./test-structure";
@@ -148,7 +149,7 @@ export interface RunnerEditorProps {
   /** Unsaved edits: the last page's Next opens their final check instead of `finish`. */
   changes?: RunnerChanges;
   /** A part's or section's title or instruction edited in the heading's drop-down. */
-  onCollectionChange?: (collectionKey: string, patch: { title?: string; instruction?: string }) => void;
+  onCollectionChange?: (collectionKey: string, patch: { title?: string; instruction?: string; passage_title?: string | null }) => void;
   /** Further settings for the page's section, at the foot of the heading's drop-down. */
   sectionSettings?: (stub: CollectionStub | null) => ReactNode;
   /**
@@ -177,7 +178,11 @@ export interface RunnerEditorProps {
    * The paper's audio: a button in the bottom bar, beside the question list,
    * opens `content` in a dialog. `count` is how many recordings it holds.
    */
-  audio?: { count: number; content: ReactNode };
+  /**
+   * `titled`: the panel draws its own heading (with its Add beside it), so the
+   * dialog's title is for screen readers only and the dialog is wide.
+   */
+  audio?: { count: number; content: ReactNode; titled?: boolean };
   /** A flow's steps for the top bar's centre (the AI import); the heading then folds into a chip at the left. */
   steps?: ReactNode;
   /** Replaces the top bar's question line (the import's six segments). */
@@ -268,12 +273,16 @@ export function RunnerEditor({
     const ids = moves.reduce(placeInOrder, hostNodes.map((node) => node.id));
     return ids.flatMap((id) => byId.get(id) ?? []);
   }, [hostNodes, moves]);
-  const reorder = onReorder
-    ? (collectionKey: string | null, orderedNodeIds: string[]) => {
-        setMoves((current) => [...current, orderedNodeIds]);
-        onReorder(collectionKey, orderedNodeIds);
-      }
-    : undefined;
+  const reorder = useMemo(
+    () =>
+      onReorder
+        ? (collectionKey: string | null, orderedNodeIds: string[]) => {
+            setMoves((current) => [...current, orderedNodeIds]);
+            onReorder(collectionKey, orderedNodeIds);
+          }
+        : undefined,
+    [onReorder],
+  );
 
   // Each matching task keeps its own page here: the page's section settings
   // and "Add question" act on `page.stub`, which a paired page would leave
@@ -317,6 +326,11 @@ export function RunnerEditor({
       onBlanksMove,
       uploadOptionImage,
       topicPrompts,
+      onQuestionsReorder: reorder,
+      // The passage card's title is typed into where it shows.
+      onPassageTitleChange: onCollectionChange
+        ? (collectionKey, title) => onCollectionChange(collectionKey, { passage_title: title || null })
+        : undefined,
       questionMeta: (node) => {
         const options = questionOptions(node);
         return {
@@ -330,20 +344,15 @@ export function RunnerEditor({
       questionTools: (node) => (
         <>
           {questionOptions(node).actions}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("exercise.import.runnerEditor.settingsFor", "Question {n} settings", {
-              n: nodes.indexOf(node) + 1,
-            })}
-            onClick={() => setSettingsFor(node.id)}
-          >
+          {/* In the question's marker menu, beside Discard, so it says what it opens. */}
+          <Button variant="outline" size="sm" onClick={() => setSettingsFor(node.id)}>
             <Settings2 className="size-4" />
+            {t("exercise.import.runnerEditor.moreSettings", "More settings")}
           </Button>
         </>
       ),
     }),
-    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, nodes, t],
+    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, onCollectionChange, t],
   );
 
   if (!page) return null;
@@ -525,8 +534,11 @@ export function RunnerEditor({
 
       {audio ? (
         <Dialog open={panel === "audio"} onOpenChange={(open) => setPanel(open ? "audio" : null)}>
-          <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-            <DialogHeader>
+          <DialogContent
+            aria-describedby={undefined}
+            className={cn("max-h-[90dvh] overflow-y-auto", audio.titled ? "sm:max-w-[80vw]" : "sm:max-w-2xl")}
+          >
+            <DialogHeader className={cn(audio.titled && "sr-only")}>
               <DialogTitle>{t("exercise.import.runnerEditor.audioTitle", "Audio")}</DialogTitle>
             </DialogHeader>
             {audio.content}

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { GripVertical } from "lucide-react";
 
 import { Input } from "../../components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
@@ -19,7 +18,7 @@ import { optionLetters } from "../lib/option-letters";
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 
 import { RootPick } from "./root-pick";
-import { EditableText, QuestionMenu, useExerciseEditor } from "./exercise-edit";
+import { EditableText, QuestionMarker, useExerciseEditor } from "./exercise-edit";
 import { Button } from "../../components/ui/button";
 import { gapIntoWord, gapOntoWord, gapPieces, moveGap, piecesText } from "../lib/gap-move";
 import { countGapTokens } from "../lib/gap-token";
@@ -279,7 +278,6 @@ export function ClozeSection({
   // The passage's text is typed into only after "Edit passage".
   const [textEditing, setTextEditing] = useState(false);
   // The blank whose settings are open, anchored to its number.
-  const [menuFor, setMenuFor] = useState<number | null>(null);
   const fullText = (passage ?? []).join("\n\n").trim();
   const tokenCount = countGapTokens(fullText);
   // A passage with no blanks yet is editable too when nothing else places its
@@ -344,69 +342,58 @@ export function ClozeSection({
     const target = words[position + direction];
     if (target !== undefined) move(gap, target);
   };
-  /** A blank's number: a plain badge, or in edit mode the handle that moves it. */
+  /**
+   * A blank's number: its marker, which in edit mode also drags the blank to
+   * another word (or nudges it with the arrow keys) and opens its settings.
+   */
   const badge = (index: number, pieceAt?: number) =>
-    editing && pieceAt !== undefined ? (
-      <span className="relative inline-flex">
-      <button
-        type="button"
-        draggable
-        onDragStart={(event) => {
-          event.dataTransfer.setData("text/plain", String(index));
-          event.dataTransfer.effectAllowed = "move";
-          setDragging(index);
-        }}
-        onDragEnd={() => {
-          setDragging(null);
-          setOver(null);
-        }}
-        onClick={() => {
-          setArmed(null);
-          setMenuFor((current) => (current === index ? null : index));
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-            event.preventDefault();
-            nudge(pieceAt, index, event.key === "ArrowLeft" ? -1 : 1);
-          }
-        }}
-        aria-label={t("exercise.edit.blank", "Blank {n}, drag to move", { n: numbers[index] ?? index + 1 })}
-        aria-expanded={menuFor === index}
-        className={cn(
-          "mr-1 inline-flex h-6 shrink-0 cursor-grab items-center gap-0.5 rounded-full px-1.5 text-[10px] font-extrabold active:cursor-grabbing",
-          armed === index ? "bg-rose-600 text-white" : "bg-rose-100 text-rose-700 hover:bg-rose-200",
-        )}
-      >
-        <GripVertical className="size-3" aria-hidden />
-        {numbers[index]}
-      </button>
-      {menuFor === index && nodes[index] ? (
-        <QuestionMenu
-          node={nodes[index]}
-          onClose={() => setMenuFor(null)}
-          extra={
-            isChoice(nodes[index]) ? null : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setMenuFor(null);
-                  setArmed(index);
-                }}
-              >
-                {t("exercise.edit.pickWord.action", "Make another word this blank")}
-              </Button>
-            )
-          }
-        />
-      ) : null}
-      </span>
-    ) : (
-      <span className="mr-1 grid size-5 shrink-0 place-items-center rounded-full bg-rose-100 text-[10px] font-extrabold text-rose-700">
-        {numbers[index]}
-      </span>
-    );
+    nodes[index] ? (
+      <QuestionMarker
+        node={nodes[index]}
+        number={numbers[index] ?? index + 1}
+        className="mr-1"
+        active={armed === index}
+        move={
+          editing && pieceAt !== undefined
+            ? {
+                onDragStart: (event) => {
+                  event.dataTransfer.setData("text/plain", String(index));
+                  event.dataTransfer.effectAllowed = "move";
+                  setDragging(index);
+                },
+                onDragEnd: () => {
+                  setDragging(null);
+                  setOver(null);
+                },
+                onClick: () => setArmed(null),
+                onKeyDown: (event) => {
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    event.preventDefault();
+                    nudge(pieceAt, index, event.key === "ArrowLeft" ? -1 : 1);
+                  }
+                },
+              }
+            : undefined
+        }
+        extra={
+          isChoice(nodes[index])
+            ? null
+            : (close: () => void) => (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    close();
+                    setArmed(index);
+                  }}
+                >
+                  {t("exercise.edit.pickWord.action", "Make another word this blank")}
+                </Button>
+              )
+        }
+      />
+    ) : null;
   const blank = (index: number, pieceAt?: number) => {
     const node = nodes[index];
     const raw = answers[node.id];
@@ -590,7 +577,6 @@ export function ClozeSection({
                 aria-label={t("exercise.edit.placeQuestion", "Place question {n} in the passage", { n: numbers[index] ?? index + 1 })}
                 onClick={() => {
                   setTextEditing(false);
-                  setMenuFor(null);
                   setArmed((current) => (current === index ? null : index));
                 }}
               >

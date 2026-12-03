@@ -9,7 +9,7 @@ import { formatMarks } from "../lib/grading";
 import { questionTypeLabel } from "../lib/section-type";
 import { CategoryPill } from "./category-pill";
 import { Explanation, explanationOf } from "./explanation";
-import { NoAnswerHint, QuestionMetaSummary, useExerciseEditor } from "./exercise-edit";
+import { NoAnswerHint, QuestionMarker, useExerciseEditor, useQuestionNumber } from "./exercise-edit";
 import { answerFromKey } from "../lib/answer-key-bridge";
 import { cn } from "../../lib/utils";
 
@@ -37,7 +37,7 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
     // Quiet: rose is the page's one action (Next), not the card being edited.
     selected && "ring-2 ring-ink-300 ring-offset-2 ring-offset-background",
   );
-  const tools = editor?.questionTools?.(node) ?? null;
+  const number = useQuestionNumber();
   // A rooted blank answers `{ root, word }`; only the word is its key.
   const key = editor ? answerFromKey(node) : null;
   const keyed = typeof key === "object" && key !== null && "word" in key ? Boolean(key.word) : Boolean(key);
@@ -51,26 +51,31 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
       {node.points === 1 ? t("exercise.renderer.pointOne", "1 point") : t("exercise.renderer.pointOther", "{n} points", { n: formatMarks(node.points) })}
     </Badge>
   );
-  // In edit mode the marks chip is the type, skill and marks, editable.
-  const points = editor ? (
-    // One line: what the question is, opening its fields, then the host's tools.
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:shrink-0">
-      <QuestionMetaSummary node={node} />
-      {tools}
-    </div>
-  ) : (
-    badge
-  );
+  // In edit mode the question's number is the one button holding its type,
+  // skill, marks and the host's tools, at the card's top left.
+  const marker = editor ? <QuestionMarker node={node} number={number} /> : null;
   // With no pill and no text the header would be a tinted band holding only
   // the marks, so the marks sit at the top of the question instead.
   if (!showPill && !hasText) {
     return (
       <Card data-question-id={node.id} onFocusCapture={select} onPointerDownCapture={select} className={cardClass}>
         <CardContent className="p-5 sm:p-7">
-          <div className={cn("mb-2", editor ? "mb-4 sm:float-right sm:mb-2 sm:ml-3" : "float-right ml-3")}>{points}</div>
-          {hint}
-          {children}
-          <Explanation text={explanationOf(node.content)} mode={mode} />
+          {marker ? (
+            // Floated, so the prompt starts beside the marker and the options
+            // below it take the card's full width.
+            <div className="flow-root">
+              <div className="float-left mr-3 mb-1">{marker}</div>
+              {hint}
+              {children}
+              <Explanation text={explanationOf(node.content)} mode={mode} />
+            </div>
+          ) : (
+            <>
+              <div className="float-right mb-2 ml-3">{badge}</div>
+              {children}
+              <Explanation text={explanationOf(node.content)} mode={mode} />
+            </>
+          )}
         </CardContent>
       </Card>
     );
@@ -83,7 +88,9 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
       {/* `flex` spelled out: the template's CardHeader is a grid, where the
           row classes do nothing and the points badge stacks under the pills. */}
       <CardHeader className="flex flex-col gap-4 rounded-t-[inherit] border-b bg-muted/30 pt-5 pb-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-3">
+        <div className="flex min-w-0 items-start gap-3">
+        {marker}
+        <div className="min-w-0 space-y-3">
           {showPill ? (
             <CategoryPill skill={node.skillTag} type={valueLabel(t, questionTypeLabel(node.type))} />
           ) : null}
@@ -98,7 +105,8 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
             </div>
           ) : null}
         </div>
-        {points}
+        </div>
+        {marker ? null : badge}
       </CardHeader>
       <CardContent className="p-5 sm:p-7">
         {hint}

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BookOpen, ChevronDown, Eye, EyeOff } from "lucide-react";
+import { BookOpen, ChevronDown, Eye, EyeOff, Plus } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
 import { useI18n } from "../../context/I18nContext";
@@ -79,20 +79,71 @@ export function CollectionContext({
   // either level (a paper can pin one passage over several sections).
   const part = stub?.kind === "part" ? stub : stub?.parent;
   const section = stub?.kind === "section" ? stub : null;
+  // A passage the teacher just chose to add: shown empty, ready to type, until
+  // the first words reach the host (a host may drop an empty passage).
+  const [adding, setAdding] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const filled = (holder: CollectionStub | null | undefined) => Boolean(holder?.passage?.some((p) => p.trim()));
+  const pending = (holder: CollectionStub | null | undefined): CollectionStub | null =>
+    holder && editor && adding === holder.appsheet_key ? { ...holder, passage: [""] } : null;
+  const shown = (holder: CollectionStub | null | undefined): CollectionStub | null =>
+    holder?.passage?.length ? holder : pending(holder);
   const passageHolder = hidePassage
     ? null
     : preferPartPassage
-      ? part?.passage?.length
-        ? part
-        : null
-      : section?.passage?.length
-        ? section
-        : part?.passage?.length
-          ? part
-          : null;
+      ? shown(part)
+      : (section?.passage?.length ? section : null) ?? pending(section) ?? shown(part);
+  const passageLevel = passageHolder && passageHolder.appsheet_key === part?.appsheet_key ? "part" : "section";
 
   const hasHeader =
     !hideHeader && Boolean(part?.title || part?.instruction || section?.instruction);
+
+  // The editor offers a passage where the page has room to show one and its
+  // part or section has none yet. A section's own text (a cloze, gapped text)
+  // is that layout's to draw, so only the part's is offered there.
+  const addSection = Boolean(editor && section && !hidePassage && !preferPartPassage && !filled(section) && !passageHolder);
+  // A part's passage shows only where no section passage takes its place.
+  const addPart = Boolean(editor && part && !hidePassage && !filled(part) && !passageHolder);
+  const add = (key: string) => {
+    setPassageEditing(true);
+    setAdding(key);
+    setChoosing(false);
+  };
+  const options = [
+    addSection && section ? { key: section.appsheet_key, label: t("exercise.edit.sectionPassage", "Section passage") } : null,
+    addPart && part ? { key: part.appsheet_key, label: t("exercise.edit.partPassage", "Part passage") } : null,
+  ].filter((option): option is { key: string; label: string } => option !== null);
+  // One small button; with both levels open, a press asks which.
+  const adders = options.length ? (
+    <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-2">
+      {choosing && options.length > 1 ? (
+        <>
+          {options.map((option) => (
+            <Button key={option.key} type="button" size="sm" variant="outline" onClick={() => add(option.key)}>
+              {option.label}
+            </Button>
+          ))}
+          <Button type="button" size="sm" variant="ghost" onClick={() => setChoosing(false)}>
+            {t("exercise.edit.cancel", "Cancel")}
+          </Button>
+        </>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => (options.length > 1 ? setChoosing(true) : add(options[0].key))}
+        >
+          <Plus className="size-4" />
+          {options.length > 1
+            ? t("exercise.edit.addPassage", "Add passage")
+            : options[0].key === part?.appsheet_key
+              ? t("exercise.edit.addPartPassage", "Add part passage")
+              : t("exercise.edit.addSectionPassage", "Add section passage")}
+        </Button>
+      )}
+    </div>
+  ) : null;
 
   // A word-formation section's shared word box, shown once for the whole run of
   // blank questions. Reference only — the student types the word (each blank is
@@ -120,7 +171,12 @@ export function CollectionContext({
   // No context at all — render the question exactly as if this wrapper weren't
   // here, so a standalone question is never boxed in an empty layout.
   if (!stub || (!hasHeader && !passageHolder && !wordBankPanel)) {
-    return <>{children}</>;
+    return (
+      <>
+        {adders}
+        {children}
+      </>
+    );
   }
 
   const header = hasHeader ? (
@@ -169,6 +225,7 @@ export function CollectionContext({
     return (
       <>
         {header}
+        {adders}
         {wordBankPanel}
         {children}
       </>
@@ -224,7 +281,10 @@ export function CollectionContext({
     <div {...passageAnchor} className="runner-passage-column">
       {/* A card, so the passage reads as its own panel beside the questions. */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm">
-        <PassageCardHeader title={passageHolder.passage_title}>
+        <PassageCardHeader
+          title={passageHolder.passage_title}
+          owner={{ level: passageLevel, key: passageHolder.appsheet_key }}
+        >
             {editor ? (
               <Button
                 type="button"
@@ -252,7 +312,7 @@ export function CollectionContext({
             !showPassage && "hidden lg:block",
           )}
         >
-          {editor && passageEditing ? (
+          {editor && (passageEditing || !filled(passageHolder)) ? (
             // After "Edit passage" it is typed into where it sits; Enter starts
             // a new paragraph.
             <p className="whitespace-pre-wrap text-base leading-7 text-muted-foreground">
@@ -260,6 +320,7 @@ export function CollectionContext({
                 value={passageHolder.passage.join("\n\n")}
                 multiline
                 label={t("exercise.edit.passageText", "Passage text")}
+                placeholder={t("exercise.edit.passagePlaceholder", "Type or paste the passage")}
                 onChange={(value) => {
                   const paragraphs = value.split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean);
                   editor.onPassageChange(passageHolder.appsheet_key, paragraphs.length ? paragraphs : [value]);
@@ -281,6 +342,7 @@ export function CollectionContext({
   return (
     <>
       {header}
+      {adders}
       {wordBankPanel}
       {/* `lg:min-h-0 lg:flex-1`: at the side-by-side breakpoint the content pane
           is a flex column, so this takes the height left below anything above it
