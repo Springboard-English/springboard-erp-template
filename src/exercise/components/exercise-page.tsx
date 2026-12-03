@@ -356,8 +356,9 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
       >
         {scoped(
           <>
-            <SectionLead stub={page.stub} ownsText />
+            {/* The cloze's card carries its passage title in its own top bar. */}
             <ClozeSection
+              title={page.stub?.kind === "section" ? page.stub.passage_title : null}
               editKey={editKey}
               passage={page.stub?.passage ?? null}
               nodes={pageNodes as ClozeNode[]}
