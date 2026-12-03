@@ -1,15 +1,11 @@
-import { useState } from "react";
-import { Plus } from "lucide-react";
 
-import { Button, Input, Label } from "../../exports";
+import { Input, Label } from "../../exports";
 import { cn } from "../../lib/utils";
-import { ERROR_HUNT, joinPassage, sectionTask, splitPassage, usesBlanks } from "../index";
 import type { SettingsCollection } from "./settings-collection";
 import { useStableI18n } from "./i18n";
 import { MARKS_STEP, marksFromInput } from "./marks";
 import { PartTimerFields } from "./part-timer-fields";
 import { EMPTY_PART_TIMERS } from "./part-timers";
-import { PassageEditor } from "./passage-editor";
 import { SectionLayoutField, SectionWordBankField } from "./section-info-fields";
 
 // The heading drop-down's fields for a page's section and part, shared by the
@@ -19,9 +15,8 @@ import { SectionLayoutField, SectionWordBankField } from "./section-info-fields"
 /**
  * What the runner's heading drop-down adds for the page's section and part,
  * beyond the titles and instructions it types in place: the section's task,
- * title, marks and word bank, each one's passage title, a passage where none
- * was found, and the part's timers. Everything the old settings pane held,
- * where the teacher already looks.
+ * title, marks and word bank, and the part's timers. Passages are added and
+ * titled on the page itself.
  */
 export function CollectionSettingsFields({
   part,
@@ -72,18 +67,6 @@ export function CollectionSettingsFields({
               onChange={(e) => onChange(section.ref, { title: e.target.value || null })}
             />
           </div>
-          <PassageAdder
-            collection={section}
-            onChange={onChange}
-            titlePlaceholder={t("exercise.import.aiExtract.sectionPassageTitle", "Section passage title")}
-            passagePlaceholder={
-              hunt || sectionTask(section.info?.layout, sectionTypes) === ERROR_HUNT
-                ? t("exercise.import.aiExtract.sectionPassageHunt", "Section passage, with its mistakes still in it")
-                : t("exercise.import.aiExtract.sectionPassage", "Section passage")
-            }
-            blanks={usesBlanks(section.info?.layout)}
-            markup={!hunt && sectionTask(section.info?.layout, sectionTypes) !== ERROR_HUNT}
-          />
           {/* Offered on any gap-family section, so a box the extractor missed can be added. */}
           <SectionWordBankField
             info={section.info}
@@ -92,7 +75,7 @@ export function CollectionSettingsFields({
           />
         </div>
       ) : null}
-      {part ? (
+      {part && partTimers ? (
         <div className={cn("space-y-2.5", section && "border-t pt-3")}>
           <p className={label}>{t("exercise.import.aiExtract.part", "Part")}</p>
           {/* Set on the test when the import adds the part to one. */}
@@ -103,66 +86,8 @@ export function CollectionSettingsFields({
               idPrefix={`heading-timer-${part.ref}`}
             />
           ) : null}
-          <PassageAdder
-            collection={part}
-            onChange={onChange}
-            titlePlaceholder={t("exercise.import.aiExtract.partPassageTitle", "Part passage title")}
-            passagePlaceholder={t("exercise.import.aiExtract.partPassage", "Part passage")}
-          />
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/**
- * A part's or section's passage title, and its passage when none was found:
- * an "Add passage" button that opens the editor. A passage the page already
- * shows is edited there, with Edit passage.
- */
-function PassageAdder({
-  collection,
-  onChange,
-  titlePlaceholder,
-  passagePlaceholder,
-  blanks,
-  markup,
-}: {
-  collection: SettingsCollection;
-  onChange: (ref: string, patch: Partial<SettingsCollection>) => void;
-  titlePlaceholder: string;
-  passagePlaceholder: string;
-  blanks?: boolean;
-  markup?: boolean;
-}) {
-  const { t } = useStableI18n();
-  const hasPassage = Boolean(collection.passage?.some((p) => p.trim()));
-  const [adding, setAdding] = useState(false);
-  return (
-    <div className="space-y-2">
-      <div className="grid gap-1.5">
-        <Label htmlFor={`heading-passage-title-${collection.ref}`}>{titlePlaceholder}</Label>
-        <Input
-          id={`heading-passage-title-${collection.ref}`}
-          value={collection.passage_title ?? ""}
-          onChange={(e) => onChange(collection.ref, { passage_title: e.target.value || null })}
-        />
-      </div>
-      {hasPassage && !adding ? null : adding ? (
-        <PassageEditor
-          value={joinPassage(collection.passage)}
-          rows={5}
-          placeholder={passagePlaceholder}
-          blanks={blanks}
-          markup={markup}
-          onChange={(text) => onChange(collection.ref, { passage: splitPassage(text) })}
-        />
-      ) : (
-        <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
-          <Plus className="size-4" />
-          {t("exercise.import.aiExtract.addPassage", "Add passage")}
-        </Button>
-      )}
     </div>
   );
 }
