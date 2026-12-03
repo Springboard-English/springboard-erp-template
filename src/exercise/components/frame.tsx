@@ -30,6 +30,9 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
   // In edit mode the question is selectable and carries the host's controls.
   const selected = editor?.selectedId === node.id;
   const select = () => (editor && !selected ? editor.onSelect(node.id) : undefined);
+  // A rooted blank answers `{ root, word }`; only the word is its key.
+  const key = editor ? answerFromKey(node) : null;
+  const keyed = typeof key === "object" && key !== null && "word" in key ? Boolean(key.word) : Boolean(key);
   const discarded = Boolean(editor?.questionMeta?.(node).discarded);
   const cardClass = cn(
     "gap-0 border bg-card pt-0 shadow-sm",
@@ -39,11 +42,13 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
     selected && "ring-2 ring-ink-300 ring-offset-2 ring-offset-background",
     // A discarded question stays where it was, faded, until the import saves without it.
     discarded && "opacity-50",
+    // A bar down its left edge says what it still needs: red, it comes off when
+    // the changes are saved; yellow, it has no answer yet (legend in the bottom bar).
+    editor && (discarded || !keyed) && "border-l-4",
+    editor && discarded && "border-l-error",
+    editor && !discarded && !keyed && "border-l-butter-300",
   );
   const number = useQuestionNumber();
-  // A rooted blank answers `{ root, word }`; only the word is its key.
-  const key = editor ? answerFromKey(node) : null;
-  const keyed = typeof key === "object" && key !== null && "word" in key ? Boolean(key.word) : Boolean(key);
   const hint = editor ? <NoAnswerHint node={node} keyed={keyed} /> : null;
   // Not while answering: a printed paper names no skill or task type, and the
   // instruction already says what to do.

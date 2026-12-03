@@ -81,8 +81,8 @@ export function MatchingButtons({
                 <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-rose-100 text-xs font-extrabold text-rose-700">
                   {letterOf(index)}
                 </span>
-                <span className="min-w-0 text-foreground">
-                  <PoolOptionLabel id={option.id} label={option.label} letter={letterOf(index)} />
+                <span className="min-w-0 flex-1 text-foreground">
+                  <PoolOptionLabel id={option.id} label={option.label} letter={letterOf(index)} row />
                 </span>
               </div>
             ))}
@@ -104,6 +104,9 @@ export function MatchingButtons({
               className={cn(
                 "flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3 last:border-0",
                 reorder?.over === node.id && "bg-muted/60 first:rounded-t-2xl last:rounded-b-2xl",
+                // The same bars as a question card: red to be removed, yellow no answer yet.
+                editor && editor.questionMeta?.(node).discarded && "border-l-4 border-l-error",
+                editor && !editor.questionMeta?.(node).discarded && !correct && "border-l-4 border-l-butter-300",
               )}
             >
               <QuestionMarker node={node} number={numbers[index]} />

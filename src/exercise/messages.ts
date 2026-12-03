@@ -821,6 +821,8 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.import.runnerEditor.setAside": "Câu {n} đã bị bỏ và sẽ không được lưu",
   "exercise.import.runnerEditor.settingsFor": "Cài đặt câu {n}",
   "exercise.import.runnerEditor.moreSettings": "Cài đặt khác",
+  "exercise.import.runnerEditor.legendNoAnswer": "Chưa có đáp án",
+  "exercise.import.runnerEditor.legendRemoved": "Sẽ bị gỡ khi lưu",
   "exercise.import.runnerEditor.settingsHint": "Học sinh không thấy phần này. Bấm Lưu để đưa vào các thay đổi của bạn.",
   "exercise.import.runnerEditor.settingsTitle": "Câu {n}",
   "exercise.import.saveImport.addTo": "Thêm vào",

@@ -319,7 +319,7 @@ export function PoolOptionLabel({
   );
   const Wrap = row ? "span" : Fragment;
   return (
-    <Wrap {...(row ? { className: "flex w-full items-center gap-2" } : {})}>
+    <Wrap {...(row ? { className: "flex w-full items-start gap-2" } : {})}>
       {row ? <span className="min-w-0 flex-1">{text}</span> : text}
       <span className={cn("inline-flex align-middle", row ? "ml-auto shrink-0" : "ml-1")}>
         <OptionImageControls option={option} letter={letter} onChange={replace} />
