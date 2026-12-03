@@ -136,7 +136,10 @@ export function DetectedUnitPicker({
             <section key={part.ref} aria-label={part.title || t("exercise.import.detectPicker.partNumber", "Part {n}", { n: index + 1 })}>
               <label
                 className={cn(
-                  "sticky top-0 z-[1] flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 bg-muted px-4 py-2",
+                  // `-top-8`: the runner's scroll pane pads its top by 2rem
+                  // (StudentShell `py-8`), and `top-0` would stick below that
+                  // padding, with the row above showing through the gap.
+                  "sticky -top-8 z-[1] flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 bg-muted px-4 py-2",
                   index > 0 && "border-t",
                 )}
               >

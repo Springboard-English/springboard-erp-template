@@ -132,7 +132,7 @@ export function GappedTextSection({
       assignment={assignment}
       onAssign={assign}
       disabled={mode !== "practice"}
-      poolLabel={t("exercise.renderer.poolDragGap", "Paragraphs · drag each one into its gap")}
+      poolLabel={t("exercise.renderer.poolDragGap", "Paragraphs · drag each one into its gap, or tap it then its gap")}
       selectPoolLabel={t("exercise.renderer.poolChooseGap", "Paragraphs · choose one at each gap")}
       renderSlots={(slot, dropMode) => {
         // Only where a select is genuinely rendered — a read-only review keeps

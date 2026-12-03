@@ -44,7 +44,7 @@ export function PassageCardHeader({
         {editor && owner ? (
           // Teachers see which passage this is: a part's sits over all its
           // sections, a section's belongs to its questions alone.
-          <span className="flex min-w-0 items-baseline gap-1.5">
+          <span className="flex min-w-0 items-center gap-1.5">
             <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-extrabold text-ink-700">
               {label}
             </span>

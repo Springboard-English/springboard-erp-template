@@ -155,6 +155,6 @@ export {
   type RunnerEditorProps,
   type RunnerQuestionOptions,
 } from "./import/runner-editor";
-export { CollectionSettingsFields } from "./import/collection-settings";
+export { CollectionSettingsFields, SectionSettingsBar } from "./import/collection-settings";
 export type { SettingsCollection } from "./import/settings-collection";
 export { configureImport, importOptions, type ImportMode, type ImportOptions } from "./import/config";

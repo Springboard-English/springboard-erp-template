@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 
 import { Input, Label } from "../../exports";
 import { cn } from "../../lib/utils";
@@ -6,7 +7,7 @@ import { useStableI18n } from "./i18n";
 import { MARKS_STEP, marksFromInput } from "./marks";
 import { PartTimerFields } from "./part-timer-fields";
 import { EMPTY_PART_TIMERS } from "./part-timers";
-import { SectionLayoutField, SectionWordBankField } from "./section-info-fields";
+import { SectionLayoutField } from "./section-info-fields";
 
 // The heading drop-down's fields for a page's section and part, shared by the
 // AI import and an app's own question editors, so both edit a section the same
@@ -14,9 +15,9 @@ import { SectionLayoutField, SectionWordBankField } from "./section-info-fields"
 
 /**
  * What the runner's heading drop-down adds for the page's section and part,
- * beyond the titles and instructions it types in place: the section's task,
- * title, marks and word bank, and the part's timers. Passages are added and
- * titled on the page itself.
+ * beyond the titles and instructions it types in place: the section's task
+ * and title, and the part's timers. Word banks and passages are edited
+ * on the page itself.
  */
 export function CollectionSettingsFields({
   part,
@@ -25,8 +26,6 @@ export function CollectionSettingsFields({
   sectionTypes,
   hunt,
   onHuntChange,
-  marks,
-  onMarksChange,
   partTimers = true,
 }: {
   part: SettingsCollection | null;
@@ -36,8 +35,6 @@ export function CollectionSettingsFields({
   hunt: boolean;
   /** Offered only where new questions can be pinned to error correction. */
   onHuntChange?: (ref: string, hunt: boolean) => void;
-  marks: number | null;
-  onMarksChange?: (ref: string, points: number) => void;
   /** False where the screen sets a part's timers elsewhere (a saved test). */
   partTimers?: boolean;
 }) {
@@ -56,7 +53,6 @@ export function CollectionSettingsFields({
             onHuntChange={onHuntChange ? (next) => onHuntChange(section.ref, next) : undefined}
             onChange={(info) => onChange(section.ref, { info })}
           />
-          <SectionMarksField section={section} marks={marks} onChange={onMarksChange} />
           <div className="grid gap-1.5">
             <Label htmlFor={`heading-section-title-${section.ref}`}>
               {t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}
@@ -67,12 +63,6 @@ export function CollectionSettingsFields({
               onChange={(e) => onChange(section.ref, { title: e.target.value || null })}
             />
           </div>
-          {/* Offered on any gap-family section, so a box the extractor missed can be added. */}
-          <SectionWordBankField
-            info={section.info}
-            show={sectionTypes.some((type) => type === "gap-filling" || type === "rewriting")}
-            onChange={(info) => onChange(section.ref, { info })}
-          />
         </div>
       ) : null}
       {part && partTimers ? (
@@ -97,10 +87,13 @@ export function SectionMarksField({
   section,
   marks,
   onChange,
+  compact = false,
 }: {
   section: SettingsCollection;
   marks?: number | null;
   onChange?: (ref: string, points: number) => void;
+  /** In a bar: without the line saying it applies to every question. */
+  compact?: boolean;
 }) {
   const { t } = useStableI18n();
   if (!onChange) return null;
@@ -128,10 +121,54 @@ export function SectionMarksField({
           onChange(section.ref, marksFromInput(e.target.value));
         }}
       />
-      <span className="text-xs text-muted-foreground">
-        {t("exercise.import.aiExtract.marksApply", "applies to every question in this run")}
-      </span>
+      {compact ? null : (
+        <span className="text-xs text-muted-foreground">
+          {t("exercise.import.aiExtract.marksApply", "applies to every question in this run")}
+        </span>
+      )}
     </div>
   );
 }
 
+
+/**
+ * The page's section settings as one slim bar above its questions in the
+ * editor: task and section title in a row, then anything the host
+ * adds (`extra`). The word bank is edited where the page shows it.
+ */
+export function SectionSettingsBar({
+  section,
+  onChange,
+  sectionTypes,
+  hunt,
+  onHuntChange,
+  extra,
+}: {
+  section: SettingsCollection;
+  onChange: (ref: string, patch: Partial<SettingsCollection>) => void;
+  sectionTypes: string[];
+  hunt: boolean;
+  onHuntChange?: (ref: string, hunt: boolean) => void;
+  extra?: ReactNode;
+}) {
+  const { t } = useStableI18n();
+  return (
+    <div className="flex flex-wrap items-start gap-x-5 gap-y-2 rounded-2xl border bg-card px-4 py-3 shadow-sm">
+      <SectionLayoutField
+        info={section.info}
+        questionTypes={sectionTypes}
+        hunt={hunt}
+        onHuntChange={onHuntChange ? (next) => onHuntChange(section.ref, next) : undefined}
+        onChange={(info) => onChange(section.ref, { info })}
+      />
+      <Input
+        aria-label={t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}
+        placeholder={t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}
+        value={section.title ?? ""}
+        className="h-9 w-56 text-sm"
+        onChange={(e) => onChange(section.ref, { title: e.target.value || null })}
+      />
+      {extra ? <div className="ml-auto flex flex-wrap items-center gap-2">{extra}</div> : null}
+    </div>
+  );
+}

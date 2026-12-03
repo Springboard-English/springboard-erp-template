@@ -19,6 +19,7 @@ import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 
 import { RootPick } from "./root-pick";
 import { EditableText, QuestionMarker, useExerciseEditor } from "./exercise-edit";
+import { PassageCardHeader } from "./passage-card-header";
 import { Button } from "../../components/ui/button";
 import { gapIntoWord, gapOntoWord, gapPieces, moveGap, piecesText } from "../lib/gap-move";
 import { countGapTokens } from "../lib/gap-token";
@@ -251,7 +252,10 @@ export function ClozeSection({
   mode = "practice",
   rootBank = null,
   editKey,
+  title = null,
 }: {
+  /** The passage's title, in the card's top bar like every passage's. */
+  title?: string | null;
   /**
    * The section's key in edit mode: its blanks then drag between words (or
    * move with the arrow keys), and a blank then a word makes that word its
@@ -495,12 +499,17 @@ export function ClozeSection({
 
   const text = (passage ?? []).join("\n\n").trim();
 
-  const wrapper = "rounded-2xl border bg-card p-5 text-base leading-[2.4] text-foreground shadow-sm sm:p-7";
+  // The passage is a card with the same top bar as every passage, which holds
+  // its title and, in the editor, Edit passage. Not `overflow-hidden`: a
+  // blank's settings menu hangs out of it.
+  const card = "rounded-2xl border bg-card shadow-sm";
+  const wrapper = "p-5 text-base leading-[2.4] text-foreground sm:p-7";
+  const owner = editKey ? { level: "section" as const, key: editKey } : undefined;
 
   // No passage: reconstruct the sentence from each gap's before/after.
   if (!text) {
     return (
-      <div className={wrapper}>
+      <div className={cn(card, wrapper)}>
         {nodes.map((node, index) => (
           <span key={node.id}>
             {/* A run of separate sentences can print one to transform above an
@@ -536,7 +545,8 @@ export function ClozeSection({
     );
     return (
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Only what the teacher is in the middle of: no standing hint. */}
+        {textEditing || armed !== null ? (
           <p className="text-[11px] font-extrabold text-muted-foreground">
             {textEditing
               ? t("exercise.edit.typePassage", "Type in the passage to change it. Enter starts a new paragraph.")
@@ -544,21 +554,9 @@ export function ClozeSection({
                 ? nodes[armed] && isChoice(nodes[armed])
                   ? t("exercise.edit.placeBefore", "Click the word that question {n}'s blank should go before.", { n: numbers[armed] ?? armed + 1 })
                   : t("exercise.edit.placeWord", "Click the word that question {n} should replace. That word becomes its answer.", { n: numbers[armed] ?? armed + 1 })
-                : armed !== null
-                  ? t("exercise.edit.pickWord", "Click the word that blank {n} should be. Its old answer goes back into the text.", { n: numbers[armed] ?? armed + 1 })
-                  : t("exercise.edit.dragBlanksMenu", "Drag a blank's number before another word to move it, or use the arrow keys. Click the number for its settings.")}
+                : t("exercise.edit.pickWord", "Click the word that blank {n} should be. Its old answer goes back into the text.", { n: numbers[armed ?? 0] ?? (armed ?? 0) + 1 })}
           </p>
-          <div className="flex items-center gap-2">
-            {armed !== null ? (
-              <Button type="button" size="sm" variant="ghost" onClick={() => setArmed(null)}>
-                {t("exercise.edit.cancel", "Cancel")}
-              </Button>
-            ) : null}
-            <Button type="button" size="sm" variant={textEditing ? "default" : "outline"} onClick={() => setTextEditing((value) => !value)}>
-              {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
-            </Button>
-          </div>
-        </div>
+        ) : null}
         {unplacedInText.length ? (
           // Questions with no blank in the text yet, such as one just added.
           <div className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50 px-3 py-2">
@@ -585,6 +583,17 @@ export function ClozeSection({
             ))}
           </div>
         ) : null}
+        <div className={card}>
+          <PassageCardHeader title={title} owner={owner}>
+            {armed !== null ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => setArmed(null)}>
+                {t("exercise.edit.cancel", "Cancel")}
+              </Button>
+            ) : null}
+            <Button type="button" size="sm" variant={textEditing ? "default" : "outline"} onClick={() => setTextEditing((value) => !value)}>
+              {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
+            </Button>
+          </PassageCardHeader>
         <div className={cn(wrapper, "whitespace-pre-wrap")}>
           {textEditing
             ? runs.map((run, i) => (
@@ -628,6 +637,7 @@ export function ClozeSection({
                 );
               })}
         </div>
+        </div>
       </div>
     );
   }
@@ -636,14 +646,17 @@ export function ClozeSection({
 
   return (
     <div className="space-y-4">
-      <div className={cn(wrapper, "whitespace-pre-wrap")}>
-        {segments.map((segment, k) =>
-          "text" in segment ? (
-            <span key={k}>{segment.text}</span>
-          ) : (
-            <span key={k}>{blank(segment.gap)}</span>
-          ),
-        )}
+      <div className={card}>
+        <PassageCardHeader title={title} owner={owner} />
+        <div className={cn(wrapper, "whitespace-pre-wrap")}>
+          {segments.map((segment, k) =>
+            "text" in segment ? (
+              <span key={k}>{segment.text}</span>
+            ) : (
+              <span key={k}>{blank(segment.gap)}</span>
+            ),
+          )}
+        </div>
       </div>
 
       {/* Gaps whose anchor wasn't found in the passage still need answering. */}

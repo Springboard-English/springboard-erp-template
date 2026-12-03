@@ -356,8 +356,9 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
       >
         {scoped(
           <>
-            <SectionLead stub={page.stub} ownsText />
+            {/* The cloze's card carries its passage title in its own top bar. */}
             <ClozeSection
+              title={page.stub?.kind === "section" ? page.stub.passage_title : null}
               editKey={editKey}
               passage={page.stub?.passage ?? null}
               nodes={pageNodes as ClozeNode[]}
@@ -447,6 +448,7 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
             <SectionLead stub={page.stub} />
             <MultiSelectSection
               nodes={pageNodes as MultiSelectNode[]}
+              numbers={numbers}
               answers={answers}
               onChange={onChange}
             />
@@ -536,14 +538,8 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
                 {...reorder?.target(node.id)}
                 className={cn(reorder?.over === node.id && "rounded-xl outline-2 outline-offset-4 outline-ink-300")}
               >
-                {/* A section shows many questions at once, so each carries its
-                    own number; a single-question page needs no label. In the
-                    editor the number is the card's marker instead. */}
-                {pageNodes.length > 1 && !editor ? (
-                  <p className="mb-2 text-xs font-extrabold text-muted-foreground">
-                    {t("exercise.renderer.questionNo", "Question {n}", { n: numbers[k] })}
-                  </p>
-                ) : null}
+                {/* Each question carries its number as the chip at its card's
+                    top left (in the editor, its marker). */}
                 <QuestionNumberProvider number={numbers[k]}>
                   <ExerciseRenderer
                     node={node}
