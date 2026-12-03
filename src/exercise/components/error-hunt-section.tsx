@@ -31,6 +31,7 @@ import { ClickableSentence, type HighlightRun } from "./clickable-sentence";
 import { EditableText, QuestionMarker, QuestionSettingsButton, useExerciseEditor } from "./exercise-edit";
 import { PassageCardHeader, type PassageOwner } from "./passage-card-header";
 import { Button } from "../../components/ui/button";
+import { AnswerStack } from "./answer-stack";
 
 // A paragraph-wide error hunt as the STUDENT sits it: "the passage below
 // contains FIVE mistakes — underline them and write their correct forms."
@@ -333,17 +334,19 @@ export function ErrorHuntSection({
                       : t("exercise.renderer.needsWord", "needs a word"))}
               </span>
               <span className="shrink-0 text-muted-foreground">→</span>
-              <Input
-                {...EXAM_FIELD_PROPS}
-                value={record.fix ?? ""}
-                disabled={mode !== "practice"}
-                placeholder={t("exercise.renderer.correctForm", "Correct form")}
-                onFocus={() => setActiveRowId(node.id)}
-                onChange={(event) =>
-                  onChange(node.id, { ...record, fix: event.target.value })
-                }
-                className="h-11 flex-1"
-              />
+              <AnswerStack node={node} className="min-w-0 flex-1">
+                <Input
+                  {...EXAM_FIELD_PROPS}
+                  value={record.fix ?? ""}
+                  disabled={mode !== "practice"}
+                  placeholder={t("exercise.renderer.correctForm", "Correct form")}
+                  onFocus={() => setActiveRowId(node.id)}
+                  onChange={(event) =>
+                    onChange(node.id, { ...record, fix: event.target.value })
+                  }
+                  className="h-11 w-full"
+                />
+              </AnswerStack>
               {/* The question's settings, before the row's clear. */}
               {editor && mode === "practice" ? <QuestionSettingsButton node={node} number={numbers[index]} /> : null}
               {mode === "practice" && (

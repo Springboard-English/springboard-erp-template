@@ -6,6 +6,7 @@ import { promptDensity, promptTextClass } from "../lib/prompt-scale";
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 
 import { Frame, type SubProps } from "./frame";
+import { AnswerStack } from "./answer-stack";
 import { EditableText, useNodeEdit } from "./exercise-edit";
 
 // A short answer: the question, then a place to write it.
@@ -48,6 +49,7 @@ export function ShortAnswer({ node, mode, value, onChange }: SubProps<ShortAnswe
       {/* Full width, because the answer is a phrase rather than one word — an
           input sized to its content would start narrower than anything it
           could hold. */}
+      <AnswerStack node={node} className="mt-4">
       <Input
         {...EXAM_FIELD_PROPS}
         value={answer}
@@ -55,13 +57,14 @@ export function ShortAnswer({ node, mode, value, onChange }: SubProps<ShortAnswe
         disabled={mode === "result"}
         onChange={(event) => onChange?.(event.target.value)}
         className={cn(
-          "mt-4 h-11 w-full rounded-sm border-2 bg-card px-3 text-[15px] font-bold",
+          "h-11 w-full rounded-sm border-2 bg-card px-3 text-[15px] font-bold",
           mode === "result" &&
             (isCorrect
               ? "border-success bg-success-bg text-mint-700"
               : "border-error bg-error-bg text-error"),
         )}
       />
+      </AnswerStack>
       {mode === "result" && correct !== undefined ? (
         <p
           className={cn(
