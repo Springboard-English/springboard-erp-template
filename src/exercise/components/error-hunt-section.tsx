@@ -27,7 +27,7 @@ import {
 } from "../lib/exercises";
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 import { ClickableSentence, type HighlightRun } from "./clickable-sentence";
-import { EditableText, useExerciseEditor } from "./exercise-edit";
+import { EditableText, QuestionMarker, useExerciseEditor } from "./exercise-edit";
 import { Button } from "../../components/ui/button";
 
 // A paragraph-wide error hunt as the STUDENT sits it: "the passage below
@@ -179,7 +179,7 @@ export function ErrorHuntSection({
             <p className="text-[11px] font-extrabold text-muted-foreground">
               {marking
                 ? t("exercise.edit.huntMarking", "Click the words of mistake {n} in the passage.", { n: numbers[activeIndex] })
-                : t("exercise.edit.huntInline", "Type in the passage to change it. Click a mistake, or its number below, to mark its words.")}
+                : t("exercise.edit.huntInline", "Type in the passage to change it. Click a mistake to mark its words; its number below holds its settings.")}
             </p>
             {marking ? (
               <Button type="button" size="sm" onClick={() => setMarking(false)}>
@@ -259,13 +259,34 @@ export function ErrorHuntSection({
                 isActive ? "border-lav-300 bg-lav-bg/40" : "border-border bg-card",
               )}
             >
+              {editing ? (
+                // In edit mode the number is the question's marker: its type
+                // and marks, and marking its words in the passage.
+                <QuestionMarker
+                  node={node}
+                  number={numbers[index]}
+                  active={isActive && marking}
+                  extra={(close: () => void) => (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        close();
+                        markRow(index);
+                      }}
+                    >
+                      {t("exercise.edit.markWords", "Mark its words in the passage")}
+                    </Button>
+                  )}
+                />
+              ) : (
               <button
                 type="button"
                 disabled={mode !== "practice"}
                 aria-pressed={isActive}
                 aria-label={t("exercise.renderer.mistakeNo", "Mistake {n}", { n: numbers[index] })}
-                // In edit mode the number arms marking that row's words.
-                onClick={() => (editing ? markRow(index) : setActiveRowId(node.id))}
+                onClick={() => setActiveRowId(node.id)}
                 className={cn(
                   "grid size-11 shrink-0 place-items-center rounded-lg text-[13px] font-extrabold transition-colors md:pointer-fine:size-9",
                   isActive
@@ -275,6 +296,7 @@ export function ErrorHuntSection({
               >
                 {numbers[index]}
               </button>
+              )}
               <span
                 className={cn(
                   "min-w-[6rem] shrink-0 rounded-lg px-2 py-1 text-sm font-extrabold",
