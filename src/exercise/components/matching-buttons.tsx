@@ -4,6 +4,7 @@ import {
   PoolAddOption,
   PoolOptionLabel,
   QuestionMarker,
+  QuestionSettingsButton,
   useExerciseEditor,
   useMarkerReorderTarget,
   usePoolEdit,
@@ -167,6 +168,8 @@ export function MatchingButtons({
                   );
                 })}
               </div>
+              {/* The question's settings, at the end of its row. */}
+              <QuestionSettingsButton node={node} number={numbers[index]} />
             </div>
           );
         })}

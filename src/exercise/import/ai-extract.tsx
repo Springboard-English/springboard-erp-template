@@ -1836,6 +1836,19 @@ export function AiExtract() {
                             ? undefined
                             : (move) => dispatch({ type: "moveCollection", move: draftMoveFromNav(move, paper.shown) })
                         }
+                        // Remove in the question list: the part or section's questions
+                        // are discarded (Keep on each brings one back).
+                        onRemoveCollection={
+                          extracting
+                            ? undefined
+                            : (key) => {
+                                for (const node of paper.nodes) {
+                                  const stub = paper.collectionByNode.get(node.id);
+                                  const inIt = stub?.appsheet_key === key || stub?.parent?.appsheet_key === key;
+                                  if (inIt && !dropped.has(node.id)) toggleDropped(node.id);
+                                }
+                              }
+                        }
                         nodes={paper.nodes}
                         collectionByNode={paper.collectionByNode}
                         selectedId={activeEntry.id}

@@ -9,7 +9,7 @@ import { formatMarks } from "../lib/grading";
 import { questionTypeLabel } from "../lib/section-type";
 import { CategoryPill } from "./category-pill";
 import { Explanation, explanationOf } from "./explanation";
-import { NoAnswerHint, QuestionMarker, QuestionNumber, useExerciseEditor, useQuestionNumber } from "./exercise-edit";
+import { NoAnswerHint, QuestionMarker, QuestionNumber, QuestionSettingsButton, useExerciseEditor, useQuestionNumber } from "./exercise-edit";
 import { answerFromKey } from "../lib/answer-key-bridge";
 import { cn } from "../../lib/utils";
 
@@ -72,6 +72,7 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
               below it take the card's full width. */}
           <div className="flow-root">
             {marker ? <div className="float-left mr-3 mb-1">{marker}</div> : null}
+            {editor ? <QuestionSettingsButton node={node} number={number} className="float-right -mt-2 -mr-2 ml-2" /> : null}
             {editor ? null : <div className="float-right mb-2 ml-3">{badge}</div>}
             {hint}
             {children}
@@ -107,7 +108,7 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
           ) : null}
         </div>
         </div>
-        {editor ? null : badge}
+        {editor ? <QuestionSettingsButton node={node} number={number} /> : badge}
       </CardHeader>
       <CardContent className="p-5 sm:p-7">
         {hint}

@@ -27,7 +27,7 @@ import {
 } from "../lib/exercises";
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 import { ClickableSentence, type HighlightRun } from "./clickable-sentence";
-import { EditableText, QuestionMarker, useExerciseEditor } from "./exercise-edit";
+import { EditableText, QuestionMarker, QuestionSettingsButton, useExerciseEditor } from "./exercise-edit";
 import { PassageCardHeader, type PassageOwner } from "./passage-card-header";
 import { Button } from "../../components/ui/button";
 
@@ -343,6 +343,8 @@ export function ErrorHuntSection({
                 }
                 className="h-11 flex-1"
               />
+              {/* The question's settings, before the row's clear. */}
+              {editor && mode === "practice" ? <QuestionSettingsButton node={node} number={numbers[index]} /> : null}
               {mode === "practice" && (
                 // Clears the whole row, word and correction, and leaves it active
                 // for the next click. Hidden (not removed) on an empty row so the

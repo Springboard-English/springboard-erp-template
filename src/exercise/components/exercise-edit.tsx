@@ -8,7 +8,7 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from "react";
-import { ChevronDown, GripVertical, ImagePlus, Loader2, Pencil, Plus, X } from "lucide-react";
+import { ChevronDown, GripVertical, ImagePlus, Loader2, Pencil, Plus, Settings2, X } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
@@ -935,4 +935,43 @@ export function useMarkerReorder(ids: string[], collectionKey: string | null): M
       },
     }),
   };
+}
+
+/**
+ * A question's settings as a gear at the end of its line (a card's top
+ * right, a row's last control): opens the same dialog as its marker.
+ */
+export function QuestionSettingsButton({
+  node,
+  number,
+  extra,
+  className,
+}: {
+  node: ExerciseNode;
+  number?: number;
+  extra?: ReactNode | ((close: () => void) => ReactNode);
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const editor = useExerciseEditor();
+  const [open, setOpen] = useState(false);
+  if (!editor) return null;
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className={cn("shrink-0 text-muted-foreground", className)}
+        aria-label={t("exercise.edit.questionSettings", "Question {n} settings", { n: number ?? "" })}
+        onClick={() => setOpen(true)}
+      >
+        <Settings2 className="size-4" />
+      </Button>
+      {open ? (
+        <QuestionMenu node={node} number={number} onClose={close} extra={typeof extra === "function" ? extra(close) : extra} />
+      ) : null}
+    </>
+  );
 }
