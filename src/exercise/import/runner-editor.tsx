@@ -175,6 +175,8 @@ export interface RunnerEditorProps {
    * passes the paper back in its new order.
    */
   onMoveCollection?: (move: CollectionMove) => void;
+  /** With `onMoveCollection`, a Remove on each part and section in the question list. */
+  onRemoveCollection?: (collectionKey: string, kind: "part" | "section") => void;
   /** A new question in the page's section (or part), offered under its last question. */
   onAddQuestion?: (collectionKey: string | null) => void;
   /** A speaking topic pool's topics, edited where its question shows them. */
@@ -219,6 +221,7 @@ export function RunnerEditor({
   onAddQuestion,
   onReorder,
   onMoveCollection,
+  onRemoveCollection,
   topicPrompts,
   audio,
   pendingIds,
@@ -474,6 +477,7 @@ export function RunnerEditor({
                 hideCount={Boolean(steps)}
                 onReorder={reorder}
                 onMoveCollection={reorder ? onMoveCollection : undefined}
+                onRemoveCollection={reorder ? onRemoveCollection : undefined}
               />
               {audio ? (
                 <Button
