@@ -35,7 +35,8 @@ export function PassageCardHeader({
     : t("exercise.edit.sectionPassage", "Section passage");
   const onTitleChange =
     editor?.onPassageTitleChange && owner
-      ? (next: string) => editor.onPassageTitleChange?.(owner.key, next.trim())
+      // Raw, as typed: trimming per keystroke would eat a space between words.
+      ? (next: string) => editor.onPassageTitleChange?.(owner.key, next)
       : null;
   return (
     <div className="flex shrink-0 items-center justify-between gap-2 rounded-t-[inherit] border-b bg-muted/30 px-4 py-2.5">
@@ -51,7 +52,7 @@ export function PassageCardHeader({
             {onTitleChange || title?.trim() ? (
               <span className="min-w-0 truncate">
                 <EditableText
-                  value={title?.trim() ?? ""}
+                  value={title ?? ""}
                   placeholder={t("exercise.edit.passageTitlePlaceholder", "Add a title")}
                   label={t("exercise.edit.passageTitle", "Passage title")}
                   onChange={onTitleChange}

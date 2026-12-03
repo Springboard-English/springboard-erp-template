@@ -212,7 +212,7 @@ export function StudentShell({
         {aside ? null : (
           <div
             ref={setGutter}
-            className="pointer-events-none absolute top-0 left-0 hidden w-[calc((100%-64rem)/2)] justify-end px-6 py-8 min-[1500px]:flex"
+            className="pointer-events-none absolute inset-y-0 left-0 hidden w-[calc((100%-64rem)/2)] justify-end px-6 py-8 min-[1500px]:flex"
           />
         )}
       </div>

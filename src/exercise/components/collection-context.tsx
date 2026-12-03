@@ -152,12 +152,13 @@ export function CollectionContext({
   const press = () => (options.length > 1 ? setChoosing(true) : options[0] && add(options[0].key));
   const adders = !options.length ? null : gutter ? (
     createPortal(
-      <div className="pointer-events-auto flex w-56 flex-col gap-2">
+      // The height of the pane beside the questions, where the passage would sit.
+      <div className="pointer-events-auto flex h-full w-full max-w-md flex-col gap-2">
         {choices ?? (
           <button
             type="button"
             onClick={press}
-            className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border px-4 text-sm font-semibold text-muted-foreground transition-colors hover:border-rose-300 hover:text-foreground"
+            className="flex min-h-16 w-full flex-1 items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border px-4 text-sm font-semibold text-muted-foreground transition-colors hover:border-rose-300 hover:text-foreground"
           >
             <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-ink-700">
               <Plus className="size-4" />

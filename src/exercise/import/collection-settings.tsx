@@ -4,7 +4,6 @@ import { Input, Label } from "../../exports";
 import { cn } from "../../lib/utils";
 import type { SettingsCollection } from "./settings-collection";
 import { useStableI18n } from "./i18n";
-import { MARKS_STEP, marksFromInput } from "./marks";
 import { PartTimerFields } from "./part-timer-fields";
 import { EMPTY_PART_TIMERS } from "./part-timers";
 import { SectionLayoutField } from "./section-info-fields";
@@ -69,67 +68,16 @@ export function CollectionSettingsFields({
         <div className={cn("space-y-2.5", section && "border-t pt-3")}>
           <p className={label}>{t("exercise.import.aiExtract.part", "Part")}</p>
           {/* Set on the test when the import adds the part to one. */}
-          {partTimers ? (
-            <PartTimerFields
-              value={part.timers ?? EMPTY_PART_TIMERS}
-              onChange={(timers) => onChange(part.ref, { timers })}
-              idPrefix={`heading-timer-${part.ref}`}
-            />
-          ) : null}
+          <PartTimerFields
+            value={part.timers ?? EMPTY_PART_TIMERS}
+            onChange={(timers) => onChange(part.ref, { timers })}
+            idPrefix={`heading-timer-${part.ref}`}
+          />
         </div>
       ) : null}
     </div>
   );
 }
-
-/** A section's marks for each of its questions; nothing without `onChange`. */
-export function SectionMarksField({
-  section,
-  marks,
-  onChange,
-  compact = false,
-}: {
-  section: SettingsCollection;
-  marks?: number | null;
-  onChange?: (ref: string, points: number) => void;
-  /** In a bar: without the line saying it applies to every question. */
-  compact?: boolean;
-}) {
-  const { t } = useStableI18n();
-  if (!onChange) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <label
-        htmlFor={`section-marks-${section.ref}`}
-        className="text-sm font-medium text-foreground"
-      >
-        {t("exercise.import.aiExtract.marksEach", "Marks each")}
-      </label>
-      <Input
-        id={`section-marks-${section.ref}`}
-        type="number"
-        min={0}
-        step={MARKS_STEP}
-        // Empty (not 0) when the run's questions disagree — 0 is a real mark
-        // here, so it cannot double as "no shared value".
-        value={marks ?? ""}
-        placeholder={t("exercise.import.aiExtract.marksMixed", "Mixed")}
-        className="w-20"
-        onChange={(e) => {
-          const next = Number(e.target.value);
-          if (e.target.value === "" || !Number.isFinite(next) || next < 0) return;
-          onChange(section.ref, marksFromInput(e.target.value));
-        }}
-      />
-      {compact ? null : (
-        <span className="text-xs text-muted-foreground">
-          {t("exercise.import.aiExtract.marksApply", "applies to every question in this run")}
-        </span>
-      )}
-    </div>
-  );
-}
-
 
 /**
  * The page's section settings as one slim bar above its questions in the

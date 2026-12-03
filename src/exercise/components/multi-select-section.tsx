@@ -121,9 +121,7 @@ export function MultiSelectSection({
       </div>
       {mode !== "result" ? (
         <p className="mt-1.5 text-xs font-bold text-muted-foreground">
-          <span>
-            {t("exercise.renderer.chooseSelected", "Choose {n} · {selected} selected", { n: nodes.length, selected: chosen.size })}
-          </span>
+          {t("exercise.renderer.chooseSelected", "Choose {n} · {selected} selected", { n: nodes.length, selected: chosen.size })}
         </p>
       ) : null}
       <div className={cn("mt-5 grid w-full grid-cols-1 auto-rows-fr gap-2.5", pictured && PICTURED_ROW)}>

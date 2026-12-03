@@ -335,7 +335,7 @@ export function RunnerEditor({
       onQuestionsReorder: reorder,
       // The passage card's title is typed into where it shows.
       onPassageTitleChange: onCollectionChange
-        ? (collectionKey, title) => onCollectionChange(collectionKey, { passage_title: title || null })
+        ? (collectionKey, title) => onCollectionChange(collectionKey, { passage_title: title.trim() ? title : null })
         : undefined,
       // A section's word bank is edited where the page shows it.
       onSectionInfoChange: onCollectionChange
