@@ -100,7 +100,7 @@ import { chainsBy } from "./save-chains";
 import { nodeToExercisePost } from "./exercise-import";
 
 import { blankNodeOfType, QUESTION_TYPE_LABELS } from "./exercise-draft";
-import { CollectionSettingsFields, SectionMarksField } from "./collection-settings";
+import { CollectionSettingsFields, SectionMarksField, SectionSettingsBar } from "./collection-settings";
 import { PassageEditor } from "./passage-editor";
 import { ExtractIssues, type LabelledIssue } from "./extract-issues";
 import { QuickKeyDialog } from "./quick-key-dialog";
@@ -1756,22 +1756,35 @@ export function AiExtract() {
                         onCollectionChange={(ref, patch) => updateCollection(ref, patch)}
                         sectionSettings={(stub) => {
                           if (!stub) return null;
-                          const section = stub.kind === "section" ? collections.find((c) => c.ref === stub.appsheet_key) : undefined;
                           const partRef = stub.kind === "part" ? stub.appsheet_key : (stub.parent?.appsheet_key ?? null);
                           // Everything the settings pane held, in the drop-down itself.
                           const part = partRef ? collections.find((c) => c.ref === partRef) ?? null : null;
-                          return (
+                          // The section's own settings are the bar on the page; the part's stay here.
+                          return part ? (
                             <CollectionSettingsFields
                               part={part}
-                              section={section ?? null}
+                              section={null}
                               onChange={updateCollection}
-                              sectionTypes={section ? sectionTypesOf(section.ref) : []}
-                              hunt={section ? huntRefs.has(section.ref) : false}
+                              sectionTypes={[]}
+                              hunt={false}
+                              marks={null}
+                            />
+                          ) : null;
+                        }}
+                        sectionBar={(stub) => {
+                          const section =
+                            stub?.kind === "section" ? collections.find((c) => c.ref === stub.appsheet_key) : undefined;
+                          return section ? (
+                            <SectionSettingsBar
+                              section={section}
+                              onChange={updateCollection}
+                              sectionTypes={sectionTypesOf(section.ref)}
+                              hunt={huntRefs.has(section.ref)}
                               onHuntChange={setHunt}
-                              marks={section ? marksOf(section.ref) : null}
+                              marks={marksOf(section.ref)}
                               onMarksChange={setSectionMarks}
                             />
-                          );
+                          ) : null;
                         }}
                         topicPrompts={(ref) => {
                           const pool = collections.find((c) => c.ref === ref);

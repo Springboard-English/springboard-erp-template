@@ -108,6 +108,7 @@ export function StudentShell({
   // A page can ask for the side-by-side width itself (a passage the editor
   // just added, which the host's `wide` doesn't know of yet).
   const [widened, setWidened] = useState(false);
+  const [gutter, setGutter] = useState<HTMLDivElement | null>(null);
   const isWide = Boolean(wide) || widened;
   const container = isWide ? "max-w-[130rem]" : "max-w-5xl";
   // The chrome (top bar, bottom bar) keeps a CONSTANT width regardless of the
@@ -191,7 +192,7 @@ export function StudentShell({
           positioned inside — the sr-only radio of every option. Without it those
           escape the pane to the page, and the document grows by the content's
           full height: blank space scrolls in below the bottom bar. */}
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {aside}
         <main
           ref={mainRef}
@@ -202,8 +203,18 @@ export function StudentShell({
             isWide && "runner-content-pane",
           )}
         >
-          <ShellWidenContext.Provider value={setWidened}>{children}</ShellWidenContext.Provider>
+          <ShellWidenContext.Provider value={setWidened}>
+            <ShellGutterContext.Provider value={isWide || aside ? null : gutter}>{children}</ShellGutterContext.Provider>
+          </ShellWidenContext.Provider>
         </main>
+        {/* The empty space left of a single-column page, where a page can put
+            extra controls without moving its content (`useShellGutter`). */}
+        {aside ? null : (
+          <div
+            ref={setGutter}
+            className="pointer-events-none absolute top-0 left-0 hidden w-[calc((100%-64rem)/2)] justify-end px-6 py-8 min-[1500px]:flex"
+          />
+        )}
       </div>
       {footer || strip ? (
         // `relative`, so the z-index applies at all: this bar is a static flex
@@ -221,6 +232,30 @@ export function StudentShell({
   );
 }/** Lets a page ask the runner shell for the side-by-side width; see `useShellWiden`. */
 const ShellWidenContext = createContext<((wide: boolean) => void) | null>(null);
+
+/** The left gutter of a single-column page, to portal into; null where there is none. */
+const ShellGutterContext = createContext<HTMLElement | null>(null);
+
+/**
+ * The element left of a single-column runner page that a page may portal a
+ * control into, so it sits beside the content without moving it. Null on a
+ * narrow screen (the element is hidden there too), side by side, or outside
+ * a shell: render the control inline then.
+ */
+export function useShellGutter(): HTMLElement | null {
+  const gutter = useContext(ShellGutterContext);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!gutter) return;
+    // Hidden below 1500px by CSS; follow it so the inline fallback shows instead.
+    const query = window.matchMedia("(min-width: 1500px)");
+    const sync = () => setShown(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, [gutter]);
+  return gutter && shown ? gutter : null;
+}
 
 /** The shell's setter for its side-by-side width, or null outside one. */
 export function useShellWiden(): ((wide: boolean) => void) | null {

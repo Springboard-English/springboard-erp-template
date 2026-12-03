@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { BookOpen, ChevronDown, Eye, EyeOff, Plus } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
@@ -8,11 +9,13 @@ import type { Translate } from "../i18n";
 import { useExerciseTourAnchor } from "../lib/tour-anchors";
 import { useScrollPane } from "../lib/use-scroll-pane";
 import type { CollectionStub } from "../types";
-import { useShellWiden } from "../live/student-shell";
+import { useShellGutter, useShellWiden } from "../live/student-shell";
 import { AnnotatablePassage } from "./annotatable-passage";
 import { EditableText, useExerciseEditor } from "./exercise-edit";
 import { PassageCardHeader } from "./passage-card-header";
 import { PassageText } from "./passage-text";
+import { showsWordBank } from "../lib/collection-info";
+import { SectionWordBankField } from "../import/section-info-fields";
 
 // The part/section title lines for a stub, for surfaces that show the heading
 // somewhere other than inside the question flow (the runner puts it in the top
@@ -123,44 +126,74 @@ export function CollectionContext({
     addSection && section ? { key: section.appsheet_key, label: t("exercise.edit.sectionPassage", "Section passage") } : null,
     addPart && part ? { key: part.appsheet_key, label: t("exercise.edit.partPassage", "Part passage") } : null,
   ].filter((option): option is { key: string; label: string } => option !== null);
-  // One small button; with both levels open, a press asks which.
-  const adders = options.length ? (
-    <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-2">
-      {choosing && options.length > 1 ? (
-        <>
-          {options.map((option) => (
-            <Button key={option.key} type="button" size="sm" variant="outline" onClick={() => add(option.key)}>
-              {option.label}
-            </Button>
-          ))}
-          <Button type="button" size="sm" variant="ghost" onClick={() => setChoosing(false)}>
-            {t("exercise.edit.cancel", "Cancel")}
+  // Left of a single-column page, a dashed box like "New question", so the
+  // questions don't move; without that room, one small button above them.
+  // With both levels open, a press asks which.
+  const gutter = useShellGutter();
+  const addLabel =
+    options.length > 1
+      ? t("exercise.edit.addPassage", "Add passage")
+      : options[0]?.key === part?.appsheet_key
+        ? t("exercise.edit.addPartPassage", "Add part passage")
+        : t("exercise.edit.addSectionPassage", "Add section passage");
+  const choices =
+    choosing && options.length > 1 ? (
+      <>
+        {options.map((option) => (
+          <Button key={option.key} type="button" size="sm" variant="outline" onClick={() => add(option.key)}>
+            {option.label}
           </Button>
-        </>
-      ) : (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={() => (options.length > 1 ? setChoosing(true) : add(options[0].key))}
-        >
+        ))}
+        <Button type="button" size="sm" variant="ghost" onClick={() => setChoosing(false)}>
+          {t("exercise.edit.cancel", "Cancel")}
+        </Button>
+      </>
+    ) : null;
+  const press = () => (options.length > 1 ? setChoosing(true) : options[0] && add(options[0].key));
+  const adders = !options.length ? null : gutter ? (
+    createPortal(
+      <div className="pointer-events-auto flex w-56 flex-col gap-2">
+        {choices ?? (
+          <button
+            type="button"
+            onClick={press}
+            className="flex min-h-16 w-full items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-border px-4 text-sm font-semibold text-muted-foreground transition-colors hover:border-rose-300 hover:text-foreground"
+          >
+            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-ink-700">
+              <Plus className="size-4" />
+            </span>
+            {addLabel}
+          </button>
+        )}
+      </div>,
+      gutter,
+    )
+  ) : (
+    <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-2">
+      {choices ?? (
+        <Button type="button" size="sm" variant="outline" onClick={press}>
           <Plus className="size-4" />
-          {options.length > 1
-            ? t("exercise.edit.addPassage", "Add passage")
-            : options[0].key === part?.appsheet_key
-              ? t("exercise.edit.addPartPassage", "Add part passage")
-              : t("exercise.edit.addSectionPassage", "Add section passage")}
+          {addLabel}
         </Button>
       )}
     </div>
-  ) : null;
+  );
 
   // A word-formation section's shared word box, shown once for the whole run of
   // blank questions. Reference only — the student types the word (each blank is
   // a gap-filling question), so nothing here is interactive or depleting.
   const wordBank = section?.info?.word_bank ?? null;
-  const wordBankPanel =
-    wordBank && wordBank.length ? (
+  // In the editor the bank is edited where it shows, as chips with a box to add.
+  const bankEditable = Boolean(editor?.onSectionInfoChange && section && showsWordBank(section.info));
+  const wordBankPanel = bankEditable && section ? (
+    <div className="mb-4 shrink-0">
+      <SectionWordBankField
+        info={section.info}
+        onChange={(info) => editor?.onSectionInfoChange?.(section.appsheet_key, info)}
+      />
+    </div>
+  ) : wordBank && wordBank.length ? (
+
       <div className="mb-4 shrink-0 rounded-2xl border border-dashed bg-muted/30 px-4 py-3">
         <p className="mb-2 text-[11px] font-extrabold text-muted-foreground">
           {t("exercise.renderer.wordBank", "Word bank")}

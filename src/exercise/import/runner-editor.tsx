@@ -31,7 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../exports";
-import { uploadQuestionImage, type CollectionStub } from "./api";
+import { uploadQuestionImage, type CollectionInfo, type CollectionStub } from "./api";
 import { StudentShell } from "../index";
 import { QuestionListDialog } from "../index";
 import { RunnerHeading } from "../index";
@@ -149,9 +149,14 @@ export interface RunnerEditorProps {
   /** Unsaved edits: the last page's Next opens their final check instead of `finish`. */
   changes?: RunnerChanges;
   /** A part's or section's title or instruction edited in the heading's drop-down. */
-  onCollectionChange?: (collectionKey: string, patch: { title?: string; instruction?: string; passage_title?: string | null }) => void;
+  onCollectionChange?: (
+    collectionKey: string,
+    patch: { title?: string; instruction?: string; passage_title?: string | null; info?: CollectionInfo | null },
+  ) => void;
   /** Further settings for the page's section, at the foot of the heading's drop-down. */
   sectionSettings?: (stub: CollectionStub | null) => ReactNode;
+  /** The page's section settings as a bar above its questions (edit mode only). */
+  sectionBar?: (stub: CollectionStub | null) => ReactNode;
   /**
    * The host's controls at the foot of the question list (new question,
    * section and part, settings, recordings), given the page's part/section.
@@ -209,6 +214,7 @@ export function RunnerEditor({
   changes,
   onCollectionChange,
   sectionSettings,
+  sectionBar,
   navActions,
   onAddQuestion,
   onReorder,
@@ -330,6 +336,10 @@ export function RunnerEditor({
       // The passage card's title is typed into where it shows.
       onPassageTitleChange: onCollectionChange
         ? (collectionKey, title) => onCollectionChange(collectionKey, { passage_title: title || null })
+        : undefined,
+      // A section's word bank is edited where the page shows it.
+      onSectionInfoChange: onCollectionChange
+        ? (collectionKey, info) => onCollectionChange(collectionKey, { info })
         : undefined,
       questionMeta: (node) => {
         const options = questionOptions(node);
@@ -462,6 +472,10 @@ export function RunnerEditor({
         }
       >
         {mode === "edit" && banner ? <div className="mb-4 shrink-0">{banner}</div> : null}
+        {mode === "edit" && sectionBar ? (() => {
+          const bar = sectionBar(page.stub);
+          return bar ? <div className="mb-4 shrink-0">{bar}</div> : null;
+        })() : null}
         {/* Only what the page itself can't show: a host's warning about the selection. */}
         {mode === "edit" && (selectedOptions?.notice || selectedOptions?.dimmed) ? (
           <div className="mb-4 flex shrink-0 flex-wrap items-center gap-2">

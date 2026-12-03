@@ -26,6 +26,7 @@ import {
   type QuestionType,
   type SkillTag,
 } from "../lib/exercises";
+import type { CollectionInfo } from "../types";
 import { SearchableSelect } from "../../components/ui/searchable-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { valueLabel } from "../i18n";
@@ -52,6 +53,11 @@ export interface ExerciseEditor {
   onPassageChange: (collectionKey: string, passage: string[]) => void;
   /** A part's or section's passage title changed. Without it the title is read-only. */
   onPassageTitleChange?: (collectionKey: string, title: string) => void;
+  /**
+   * A section's `info` changed where the page shows it (its word bank).
+   * Without it the bank is read-only.
+   */
+  onSectionInfoChange?: (collectionKey: string, info: CollectionInfo | null) => void;
   /**
    * A cloze blank moved. The section's new passage, and its questions' ids in
    * their new order, which is the order of the `{gap}` tokens.
