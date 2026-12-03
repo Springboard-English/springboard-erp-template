@@ -97,6 +97,14 @@ export function MultiSelectSection({
 
   return (
     <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+      <div className="flow-root">
+      {/* Each question the group counts as shows its number on the prompt's
+          line, as a card's does; in edit mode that is its marker. */}
+      <div className="float-left mr-3 mb-1 flex gap-1.5">
+        {nodes.map((node, index) => (
+          <QuestionMarker key={node.id} node={node} number={numbers[index] ?? index + 1} />
+        ))}
+      </div>
       <p className={cn(promptTextClass(promptDensity(prompt)), "text-foreground")}>
         {/* The group's one stem: every question in it stores a copy. */}
         <EditableText
@@ -110,13 +118,9 @@ export function MultiSelectSection({
           }
         />
       </p>
+      </div>
       {mode !== "result" ? (
-        <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-bold text-muted-foreground">
-          {/* Each question the group counts as shows its number; in edit mode
-              that is its marker, where its type and marks are set. */}
-          {nodes.map((node, index) => (
-            <QuestionMarker key={node.id} node={node} number={numbers[index] ?? index + 1} />
-          ))}
+        <p className="mt-1.5 text-xs font-bold text-muted-foreground">
           <span>
             {t("exercise.renderer.chooseSelected", "Choose {n} · {selected} selected", { n: nodes.length, selected: chosen.size })}
           </span>
