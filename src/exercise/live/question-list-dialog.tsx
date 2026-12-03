@@ -29,6 +29,8 @@ interface QuestionListDialogProps {
   onMoveCollection?: QuestionNavPanelProps["onMoveCollection"];
   /** As on `QuestionNavPanel`. */
   onRemoveCollection?: QuestionNavPanelProps["onRemoveCollection"];
+  /** As on `QuestionNavPanel`. */
+  onConfigureCollection?: QuestionNavPanelProps["onConfigureCollection"];
   /** Leaves the count off the button (the AI import shows it in its steps). */
   hideCount?: boolean;
 }
@@ -51,6 +53,7 @@ export function QuestionListDialog({
   onReorder,
   onMoveCollection,
   onRemoveCollection,
+  onConfigureCollection,
   hideCount = false,
 }: QuestionListDialogProps) {
   const { t } = useStableI18n();
@@ -111,6 +114,7 @@ export function QuestionListDialog({
             onReorder={onReorder}
             onMoveCollection={onMoveCollection}
             onRemoveCollection={onRemoveCollection}
+            onConfigureCollection={onConfigureCollection}
           />
         </DialogContent>
       </Dialog>

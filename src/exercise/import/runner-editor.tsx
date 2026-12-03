@@ -155,6 +155,12 @@ export interface RunnerEditorProps {
   ) => void;
   /** Further settings for the page's section, at the foot of the heading's drop-down. */
   sectionSettings?: (stub: CollectionStub | null) => ReactNode;
+  /**
+   * A part's or section's settings, the body of the dialog its gear opens
+   * (in the heading's panel and the question list): a part's timers, a
+   * section's task and the like.
+   */
+  collectionSettings?: (stub: CollectionStub) => ReactNode;
   /** The page's section task, as a pill beside the heading in the top bar (edit mode only). */
   sectionBar?: (stub: CollectionStub | null) => ReactNode;
   /**
@@ -217,6 +223,7 @@ export function RunnerEditor({
   onCollectionChange,
   sectionSettings,
   sectionBar,
+  collectionSettings,
   navActions,
   onAddQuestion,
   onReorder,
@@ -232,6 +239,8 @@ export function RunnerEditor({
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [answers, setAnswers] = useState<Record<string, ExerciseAnswer>>({});
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
+  // The part or section whose settings dialog is open.
+  const [configFor, setConfigFor] = useState<CollectionStub | null>(null);
   const [panel, setPanel] = useState<"questions" | "audio" | null>(null);
   // The teacher page stays mounted under the runner; inert keeps its covered
   // buttons out of the tab order and away from screen readers.
@@ -403,6 +412,7 @@ export function RunnerEditor({
               onChange: onCollectionChange,
               // Passages are typed into on the page itself, where the student reads them.
               extra: sectionSettings?.(page.stub),
+              onConfigure: collectionSettings ? setConfigFor : undefined,
             }
           : undefined
       }
@@ -509,6 +519,19 @@ export function RunnerEditor({
                 onReorder={reorder}
                 onMoveCollection={reorder ? onMoveCollection : undefined}
                 onRemoveCollection={reorder ? onRemoveCollection : undefined}
+                onConfigureCollection={
+                  collectionSettings
+                    ? (key) => {
+                        const stub = [...collectionByNode.values()]
+                          .flatMap((s) => (s ? [s, ...(s.parent ? [s.parent] : [])] : []))
+                          .find((s) => s.appsheet_key === key);
+                        if (stub) {
+                          setPanel(null);
+                          setConfigFor(stub);
+                        }
+                      }
+                    : undefined
+                }
               />
               {audio ? (
                 // The question list's pill, so the two read as one pair.
@@ -559,6 +582,21 @@ export function RunnerEditor({
         )}
       </StudentShell>
       </div>
+
+      {configFor && collectionSettings ? (
+        <Dialog open onOpenChange={(open) => (open ? undefined : setConfigFor(null))}>
+          <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>
+                {configFor.kind === "part"
+                  ? t("exercise.import.runnerEditor.partSettings", "Part settings")
+                  : t("exercise.import.runnerEditor.sectionSettings", "Section settings")}
+              </DialogTitle>
+            </DialogHeader>
+            {collectionSettings(configFor)}
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {settingsNode ? (
         <QuestionSettingsDialog
