@@ -9,7 +9,7 @@ import { joinGapMarkerSplit, splitPassageOnGapMarkers } from "../lib/gap-token";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { optionLetters } from "../lib/option-letters";
 import { EditableText, QuestionMarker } from "./exercise-edit";
-import { PassageCardHeader } from "./passage-card-header";
+import { PassageCardHeader, type PassageOwner } from "./passage-card-header";
 
 // A gapped-text section: a passage with whole paragraphs removed, refilled from
 // a lettered pool by DRAGGING each paragraph into its gap.
@@ -34,10 +34,13 @@ export function GappedTextSection({
   mode = "practice",
   onTextChange,
   title,
+  owner,
   headerAction,
 }: {
   /** The passage's title, in the card's header like every shared passage's. */
   title?: string | null;
+  /** The section the passage belongs to, for the editor's label and title edits. */
+  owner?: PassageOwner;
   /** Controls for the card's header, such as the editor's "Edit passage". */
   headerAction?: ReactNode;
   /**
@@ -143,7 +146,7 @@ export function GappedTextSection({
           // the section's shared passage, only with its gaps in it.
           // Not `overflow-hidden`: a gap's settings menu hangs below its marker.
           <div className="rounded-2xl border bg-card shadow-sm">
-            <PassageCardHeader title={title}>{headerAction}</PassageCardHeader>
+            <PassageCardHeader title={title} owner={owner}>{headerAction}</PassageCardHeader>
             <div className="p-5 text-base leading-8 text-foreground sm:p-6">
             {chunks ? (
               chunks.map((chunk, index) => (

@@ -50,6 +50,8 @@ export interface ExerciseEditor {
   onNodeChange: (nodeId: string, node: ExerciseNode) => void;
   /** A collection's passage changed: its key and every paragraph. */
   onPassageChange: (collectionKey: string, passage: string[]) => void;
+  /** A part's or section's passage title changed. Without it the title is read-only. */
+  onPassageTitleChange?: (collectionKey: string, title: string) => void;
   /**
    * A cloze blank moved. The section's new passage, and its questions' ids in
    * their new order, which is the order of the `{gap}` tokens.

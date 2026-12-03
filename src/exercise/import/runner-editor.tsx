@@ -148,7 +148,7 @@ export interface RunnerEditorProps {
   /** Unsaved edits: the last page's Next opens their final check instead of `finish`. */
   changes?: RunnerChanges;
   /** A part's or section's title or instruction edited in the heading's drop-down. */
-  onCollectionChange?: (collectionKey: string, patch: { title?: string; instruction?: string }) => void;
+  onCollectionChange?: (collectionKey: string, patch: { title?: string; instruction?: string; passage_title?: string | null }) => void;
   /** Further settings for the page's section, at the foot of the heading's drop-down. */
   sectionSettings?: (stub: CollectionStub | null) => ReactNode;
   /**
@@ -322,6 +322,10 @@ export function RunnerEditor({
       uploadOptionImage,
       topicPrompts,
       onQuestionsReorder: reorder,
+      // The passage card's title is typed into where it shows.
+      onPassageTitleChange: onCollectionChange
+        ? (collectionKey, title) => onCollectionChange(collectionKey, { passage_title: title || null })
+        : undefined,
       questionMeta: (node) => {
         const options = questionOptions(node);
         return {
@@ -343,7 +347,7 @@ export function RunnerEditor({
         </>
       ),
     }),
-    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, t],
+    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, onCollectionChange, t],
   );
 
   if (!page) return null;

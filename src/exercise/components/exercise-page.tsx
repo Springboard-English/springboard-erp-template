@@ -1,5 +1,4 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { BookOpen } from "lucide-react";
 
 import { useI18n } from "../../context/I18nContext";
 import { rootBank } from "../lib/collection-info";
@@ -8,6 +7,7 @@ import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { showMatchingLegend } from "../lib/matching-legend";
 import type { CollectionStub } from "../types";
 import { CollectionContext } from "./collection-context";
+import { PassageCardHeader } from "./passage-card-header";
 import { PassageText } from "./passage-text";
 import { TopicPoolProvider } from "./topic-pool";
 import { ClozeSection, type ClozeNode } from "./cloze-section";
@@ -92,7 +92,10 @@ function SectionLead({
   const paragraphs = showPassage ? (section?.passage ?? []) : [];
   // The section's instruction is not repeated here: it is read (and, in the
   // editor, edited) in the runner heading's drop-down, which shows its first line.
-  if (!title && paragraphs.length === 0) return null;
+  // In the editor a section that draws its own text always names it, so its
+  // title can be added.
+  const named = Boolean(editor && section && ownsText);
+  if (!title && paragraphs.length === 0 && !named) return null;
   // In the editor the text is typed into where the student reads it.
   const editText =
     editor && section && textEditing
@@ -100,13 +103,13 @@ function SectionLead({
       : null;
   return (
     <div className="mb-5 space-y-3">
-      {title || paragraphs.length ? (
+      {title || paragraphs.length || named ? (
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-          {title ? (
-            <p className="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-bold text-foreground">
-              <BookOpen className="size-4 shrink-0" />
-              {title}
-            </p>
+          {title || named ? (
+            <PassageCardHeader
+              title={title}
+              owner={section ? { level: "section", key: section.appsheet_key } : undefined}
+            />
           ) : null}
           {paragraphs.length && editText ? (
             <p className="whitespace-pre-wrap p-5 text-base leading-7 text-muted-foreground">
@@ -408,6 +411,7 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
             {/* The passage title is in the passage card's own header. */}
             <GappedTextSection
               title={page.stub?.kind === "section" ? page.stub.passage_title : null}
+              owner={page.stub?.kind === "section" ? { level: "section", key: page.stub.appsheet_key } : undefined}
               headerAction={
                 toggleTextEditing ? (
                   <Button

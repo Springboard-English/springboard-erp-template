@@ -1046,7 +1046,7 @@ export function AiExtract() {
           title: part.title ?? undefined,
           instruction: part.instruction ?? undefined,
           passage_title: part.passage_title ?? undefined,
-          passage: part.passage ?? undefined,
+          passage: filledPassage(part.passage),
           position: part.position ?? undefined,
           source: "import",
           ...libraryScope,
@@ -1069,7 +1069,7 @@ export function AiExtract() {
           title: section.title ?? undefined,
           instruction: section.instruction ?? undefined,
           passage_title: section.passage_title ?? undefined,
-          passage: keptPassage(section.ref, section.passage) ?? undefined,
+          passage: filledPassage(keptPassage(section.ref, section.passage)),
           info: section.info ?? undefined,
           prompts: section.info?.layout === "topic-pool" ? cleanPrompts(section.prompts) ?? undefined : undefined,
           position: section.position ?? undefined,
@@ -2597,4 +2597,10 @@ function DetectingScreen({ onCancel }: { onCancel?: () => void }) {
       ) : null}
     </StatusScreen>
   );
+}
+
+/** A passage without its blank paragraphs; an added passage left empty saves as none. */
+function filledPassage(passage: string[] | null | undefined): string[] | undefined {
+  const kept = (passage ?? []).filter((paragraph) => paragraph.trim());
+  return kept.length ? kept : undefined;
 }
