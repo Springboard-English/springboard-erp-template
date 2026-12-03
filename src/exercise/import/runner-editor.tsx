@@ -465,7 +465,7 @@ export function RunnerEditor({
         // Warnings sit with the page controls, not over the questions: the
         // import's unread sections, a host's notice, a discarded question.
         strip={
-          mode === "edit" ? (
+          mode === "edit" && (banner || selectedOptions?.notice || selectedOptions?.dimmed) ? (
             <div className="mb-3 flex flex-col gap-2">
               {banner}
               <div className="flex flex-wrap items-center gap-2">
@@ -478,17 +478,6 @@ export function RunnerEditor({
                     {t("exercise.import.runnerEditor.setAside", "Question {n} is discarded and won’t be saved", { n: selectedIndex + 1 })}
                   </span>
                 ) : null}
-                {/* What the bars down a question's left edge mean. */}
-                <span className="ml-auto flex flex-wrap items-center gap-3 text-[11px] font-bold text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-1 rounded-full bg-butter-300" />
-                    {t("exercise.import.runnerEditor.legendNoAnswer", "No answer yet")}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-1 rounded-full bg-error" />
-                    {t("exercise.import.runnerEditor.legendRemoved", "Comes off when saved")}
-                  </span>
-                </span>
               </div>
             </div>
           ) : undefined
@@ -546,6 +535,21 @@ export function RunnerEditor({
                   <span className="max-sm:sr-only">{t("exercise.import.runnerEditor.audio", "Audio")}</span>
                   <span className="font-mono tabular-nums text-muted-foreground">{audio.count}</span>
                 </button>
+              ) : null}
+              {mode === "edit" ? (
+                <>
+                {/* What the bars down a question's left edge mean. */}
+                <span className="hidden items-center gap-3 text-[11px] font-bold text-muted-foreground lg:flex">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="h-3 w-1 rounded-full bg-butter-300" />
+                    {t("exercise.import.runnerEditor.legendNoAnswer", "No answer yet")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="h-3 w-1 rounded-full bg-error" />
+                    {t("exercise.import.runnerEditor.legendRemoved", "Comes off when saved")}
+                  </span>
+                </span>
+                </>
               ) : null}
               </div>
             }
