@@ -69,7 +69,7 @@ export function JumbledParagraphs({
       assignment={assignment}
       onAssign={assign}
       disabled={mode !== "practice"}
-      poolLabel={t("exercise.renderer.poolDragOrder", "Paragraphs · drag them into the right order")}
+      poolLabel={t("exercise.renderer.poolDragOrder", "Paragraphs · drag them into order, or tap one then its place")}
       selectPoolLabel={t("exercise.renderer.poolChoosePosition", "Paragraphs · choose one at each position")}
       renderSlots={(slot, dropMode) => {
         // Only where a select is genuinely rendered — a read-only review is
