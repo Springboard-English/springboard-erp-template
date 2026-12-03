@@ -7,7 +7,7 @@ import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { optionLetters } from "../lib/option-letters";
-import { QuestionMarker } from "./exercise-edit";
+import { QuestionMarker, QuestionSettingsButton } from "./exercise-edit";
 
 // Jumbled paragraphs: a text cut into pieces and shuffled, which the student
 // drags back into order.
@@ -109,7 +109,7 @@ export function JumbledParagraphs({
                           onClear={() => onChange(node.id, null)}
                         />
                         {item ? (
-                          <span className="min-w-0 text-sm leading-6 text-foreground">
+                          <span className="min-w-0 text-justify text-sm leading-6 text-foreground">
                             {item.label}
                           </span>
                         ) : null}
@@ -119,6 +119,8 @@ export function JumbledParagraphs({
                         {t("exercise.renderer.dropHere", "drop the paragraph that goes here")}
                       </span>
                     )}
+                    {/* The position's question settings, at the end of its row. */}
+                    <QuestionSettingsButton node={node} number={numbers[index]} />
                   </div>,
                 )}
               </li>

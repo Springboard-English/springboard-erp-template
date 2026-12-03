@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Eye, Headphones, Pencil, Settings2 } from "lucide-react";
+import { Eye, Headphones, Pencil } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -26,8 +26,6 @@ import {
   confirmAction,
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "../../exports";
@@ -238,7 +236,6 @@ export function RunnerEditor({
   const { t } = useStableI18n();
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [answers, setAnswers] = useState<Record<string, ExerciseAnswer>>({});
-  const [settingsFor, setSettingsFor] = useState<string | null>(null);
   // The part or section whose settings dialog is open.
   const [configFor, setConfigFor] = useState<CollectionStub | null>(null);
   const [panel, setPanel] = useState<"questions" | "audio" | null>(null);
@@ -312,8 +309,6 @@ export function RunnerEditor({
   const selectedIndex = Math.max(0, nodes.findIndex((node) => node.id === selectedId));
   const pageIndex = Math.max(0, pages.findIndex((page) => page.nodeIndices.includes(selectedIndex)));
   const page = pages[pageIndex];
-  const nodeById = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
-  const settingsNode = settingsFor ? (nodeById.get(settingsFor) ?? null) : null;
 
   // The navigator's paper, and what it marks as answered: a question with a key.
   const test = useMemo<SpringboardTest>(
@@ -344,6 +339,16 @@ export function RunnerEditor({
       onBlanksMove,
       uploadOptionImage,
       topicPrompts,
+      // Everything else about a question, in the same dialog: edits apply at once
+      // and are held with the others until the final check.
+      questionDetails: (node) => (
+        <QuestionDetailsFields
+          node={node}
+          stub={collectionByNode.get(node.id) ?? null}
+          options={questionOptions(node)}
+          onChange={(next) => onNodeChange(node.id, next)}
+        />
+      ),
       onQuestionsReorder: reorder,
       // The passage card's title is typed into where it shows.
       onPassageTitleChange: onCollectionChange
@@ -377,15 +382,11 @@ export function RunnerEditor({
       questionTools: (node) => (
         <>
           {questionOptions(node).actions}
-          {/* In the question's marker menu, beside Discard, so it says what it opens. */}
-          <Button variant="outline" size="sm" onClick={() => setSettingsFor(node.id)}>
-            <Settings2 className="size-4" />
-            {t("exercise.import.runnerEditor.moreSettings", "More settings")}
-          </Button>
+
         </>
       ),
     }),
-    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, onCollectionChange, onAddQuestion, page, t],
+    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, onCollectionChange, onAddQuestion, page, collectionByNode, t],
   );
 
   if (!page) return null;
@@ -464,7 +465,7 @@ export function RunnerEditor({
         // Warnings sit with the page controls, not over the questions: the
         // import's unread sections, a host's notice, a discarded question.
         strip={
-          mode === "edit" ? (
+          mode === "edit" && (banner || selectedOptions?.notice || selectedOptions?.dimmed) ? (
             <div className="mb-3 flex flex-col gap-2">
               {banner}
               <div className="flex flex-wrap items-center gap-2">
@@ -477,17 +478,6 @@ export function RunnerEditor({
                     {t("exercise.import.runnerEditor.setAside", "Question {n} is discarded and won’t be saved", { n: selectedIndex + 1 })}
                   </span>
                 ) : null}
-                {/* What the bars down a question's left edge mean. */}
-                <span className="ml-auto flex flex-wrap items-center gap-3 text-[11px] font-bold text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-1 rounded-full bg-butter-300" />
-                    {t("exercise.import.runnerEditor.legendNoAnswer", "No answer yet")}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-1 rounded-full bg-error" />
-                    {t("exercise.import.runnerEditor.legendRemoved", "Comes off when saved")}
-                  </span>
-                </span>
               </div>
             </div>
           ) : undefined
@@ -546,6 +536,21 @@ export function RunnerEditor({
                   <span className="font-mono tabular-nums text-muted-foreground">{audio.count}</span>
                 </button>
               ) : null}
+              {mode === "edit" ? (
+                <>
+                {/* What the bars down a question's left edge mean. */}
+                <span className="hidden items-center gap-3 text-[11px] font-bold text-muted-foreground lg:flex">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="h-3 w-1 rounded-full bg-butter-300" />
+                    {t("exercise.import.runnerEditor.legendNoAnswer", "No answer yet")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="h-3 w-1 rounded-full bg-error" />
+                    {t("exercise.import.runnerEditor.legendRemoved", "Comes off when saved")}
+                  </span>
+                </span>
+                </>
+              ) : null}
               </div>
             }
           />
@@ -598,16 +603,6 @@ export function RunnerEditor({
         </Dialog>
       ) : null}
 
-      {settingsNode ? (
-        <QuestionSettingsDialog
-          node={settingsNode}
-          number={nodes.indexOf(settingsNode) + 1}
-          stub={collectionByNode.get(settingsNode.id) ?? null}
-          options={questionOptions(settingsNode)}
-          onChange={(next) => onNodeChange(settingsNode.id, next)}
-          onClose={() => setSettingsFor(null)}
-        />
-      ) : null}
 
       {audio ? (
         <Dialog open={panel === "audio"} onOpenChange={(open) => setPanel(open ? "audio" : null)}>
@@ -638,64 +633,29 @@ export function RunnerEditor({
   );
 }
 
-/**
- * What a student never sees, for one question: the other answers it accepts,
- * its marking rules, the answer-box hint, explanation, title and the host's
- * own fields. A dialog holds a copy and applies it with its own Save, since
- * the pending-changes bar sits under it.
- */
-function QuestionSettingsDialog({
+/** A question's details below its type and marks in its settings dialog: what students never see. */
+function QuestionDetailsFields({
   node,
-  number,
   stub,
   options,
   onChange,
-  onClose,
 }: {
   node: ExerciseNode;
-  number: number;
   stub: CollectionStub | null;
   options: RunnerQuestionOptions;
   onChange: (node: ExerciseNode) => void;
-  onClose: () => void;
 }) {
-  const { t } = useStableI18n();
-  const [draft, setDraft] = useState<ExerciseNode>(node);
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t("exercise.import.runnerEditor.settingsTitle", "Question {n}", { n: number })}</DialogTitle>
-          <DialogDescription>
-            {t("exercise.import.runnerEditor.settingsHint", "Students don’t see these. Save adds them to your changes.")}
-          </DialogDescription>
-        </DialogHeader>
-        {/* `min-w-0`: the dialog is a grid, whose track would otherwise grow to a field's longest line. */}
-        <div className="min-w-0 space-y-5">
-          {draft.type === "gap-filling" || draft.type === "rewriting" || draft.type === "short-answer" ? (
-            <AcceptedAnswers node={draft} onChange={setDraft} rootBank={rootBank(sectionOf(stub)?.info)} />
-          ) : null}
-          {draft.type === "reading-full-test" ? <SplitPassageFields node={draft} onChange={setDraft} /> : null}
-          <AnswerRules node={draft} onChange={setDraft} />
-          {"placeholder" in draft.content ? <PlaceholderField node={draft} onChange={setDraft} /> : null}
-          <ExplanationField node={draft} onChange={setDraft} />
-          <TitleFields node={draft} onChange={setDraft} />
-          {options.settings}
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t("exercise.import.runnerEditor.cancel", "Cancel")}
-          </Button>
-          <Button
-            onClick={() => {
-              onChange(draft);
-              onClose();
-            }}
-          >
-            {t("exercise.import.runnerEditor.saveSettings", "Save")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <>
+      {node.type === "gap-filling" || node.type === "rewriting" || node.type === "short-answer" ? (
+        <AcceptedAnswers node={node} onChange={onChange} rootBank={rootBank(sectionOf(stub)?.info)} />
+      ) : null}
+      {node.type === "reading-full-test" ? <SplitPassageFields node={node} onChange={onChange} /> : null}
+      <AnswerRules node={node} onChange={onChange} />
+      {"placeholder" in node.content ? <PlaceholderField node={node} onChange={onChange} /> : null}
+      <ExplanationField node={node} onChange={onChange} />
+      <TitleFields node={node} onChange={onChange} />
+      {options.settings}
+    </>
   );
 }

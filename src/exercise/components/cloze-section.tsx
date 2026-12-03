@@ -503,7 +503,7 @@ export function ClozeSection({
   // its title and, in the editor, Edit passage. Not `overflow-hidden`: a
   // blank's settings menu hangs out of it.
   const card = "rounded-2xl border bg-card shadow-sm";
-  const wrapper = "p-5 text-base leading-[2.4] text-foreground sm:p-7";
+  const wrapper = "p-5 text-justify text-base leading-[2.4] text-foreground sm:p-7";
   const owner = editKey ? { level: "section" as const, key: editKey } : undefined;
 
   // No passage: reconstruct the sentence from each gap's before/after.
