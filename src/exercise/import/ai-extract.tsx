@@ -100,7 +100,7 @@ import { chainsBy } from "./save-chains";
 import { nodeToExercisePost } from "./exercise-import";
 
 import { blankNodeOfType, QUESTION_TYPE_LABELS } from "./exercise-draft";
-import { CollectionSettingsFields, SectionSettingsBar, SectionTitleField } from "./collection-settings";
+import { CollectionSettingsFields, SectionSettingsBar } from "./collection-settings";
 import { PassageEditor } from "./passage-editor";
 import { ExtractIssues, type LabelledIssue } from "./extract-issues";
 import { QuickKeyDialog } from "./quick-key-dialog";
@@ -589,7 +589,13 @@ export function AiExtract() {
     ),
   };
   const issuesBanner = issues.length ? (
-    <ExtractIssues issues={issues} retrying={retrying} onRetry={(ref) => void importDraft.retry(ref)} />
+    // In the runner's bottom bar: capped, so a long list scrolls instead of pushing the page up.
+    <ExtractIssues
+      issues={issues}
+      retrying={retrying}
+      onRetry={(ref) => void importDraft.retry(ref)}
+      className="max-h-48 overflow-y-auto"
+    />
   ) : null;
 
   /**
@@ -1733,26 +1739,22 @@ export function AiExtract() {
                           </Button>
                         }
                         onCollectionChange={(ref, patch) => updateCollection(ref, patch)}
-                        sectionSettings={(stub) => {
-                          if (!stub) return null;
-                          const partRef = stub.kind === "part" ? stub.appsheet_key : (stub.parent?.appsheet_key ?? null);
-                          const part = partRef ? collections.find((c) => c.ref === partRef) ?? null : null;
-                          const section = stub.kind === "section" ? collections.find((c) => c.ref === stub.appsheet_key) : undefined;
-                          // The section's title and the part's settings; its task is the bar on the page.
-                          return section || part ? (
-                            <div className="space-y-4">
-                              {section ? <SectionTitleField section={section} onChange={updateCollection} /> : null}
-                              {part ? (
-                                <CollectionSettingsFields
-                                  part={part}
-                                  section={null}
-                                  onChange={updateCollection}
-                                  sectionTypes={[]}
-                                  hunt={false}
-                                />
-                              ) : null}
-                            </div>
-                          ) : null;
+                        // A part's or section's settings, from its gear in the heading or the question list.
+                        collectionSettings={(stub) => {
+                          const collection = collections.find((c) => c.ref === stub.appsheet_key);
+                          if (!collection) return null;
+                          return stub.kind === "part" ? (
+                            <CollectionSettingsFields part={collection} section={null} onChange={updateCollection} sectionTypes={[]} hunt={false} />
+                          ) : (
+                            <CollectionSettingsFields
+                              part={null}
+                              section={collection}
+                              onChange={updateCollection}
+                              sectionTypes={sectionTypesOf(collection.ref)}
+                              hunt={huntRefs.has(collection.ref)}
+                              onHuntChange={setHunt}
+                            />
+                          );
                         }}
                         sectionBar={(stub) => {
                           const section =
@@ -1829,6 +1831,19 @@ export function AiExtract() {
                           extracting
                             ? undefined
                             : (move) => dispatch({ type: "moveCollection", move: draftMoveFromNav(move, paper.shown) })
+                        }
+                        // Remove in the question list: the part or section's questions
+                        // are discarded (Keep on each brings one back).
+                        onRemoveCollection={
+                          extracting
+                            ? undefined
+                            : (key) => {
+                                for (const node of paper.nodes) {
+                                  const stub = paper.collectionByNode.get(node.id);
+                                  const inIt = stub?.appsheet_key === key || stub?.parent?.appsheet_key === key;
+                                  if (inIt && !dropped.has(node.id)) toggleDropped(node.id);
+                                }
+                              }
                         }
                         nodes={paper.nodes}
                         collectionByNode={paper.collectionByNode}

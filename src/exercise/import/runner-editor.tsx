@@ -155,6 +155,12 @@ export interface RunnerEditorProps {
   ) => void;
   /** Further settings for the page's section, at the foot of the heading's drop-down. */
   sectionSettings?: (stub: CollectionStub | null) => ReactNode;
+  /**
+   * A part's or section's settings, the body of the dialog its gear opens
+   * (in the heading's panel and the question list): a part's timers, a
+   * section's task and the like.
+   */
+  collectionSettings?: (stub: CollectionStub) => ReactNode;
   /** The page's section task, as a pill beside the heading in the top bar (edit mode only). */
   sectionBar?: (stub: CollectionStub | null) => ReactNode;
   /**
@@ -217,6 +223,7 @@ export function RunnerEditor({
   onCollectionChange,
   sectionSettings,
   sectionBar,
+  collectionSettings,
   navActions,
   onAddQuestion,
   onReorder,
@@ -232,6 +239,8 @@ export function RunnerEditor({
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [answers, setAnswers] = useState<Record<string, ExerciseAnswer>>({});
   const [settingsFor, setSettingsFor] = useState<string | null>(null);
+  // The part or section whose settings dialog is open.
+  const [configFor, setConfigFor] = useState<CollectionStub | null>(null);
   const [panel, setPanel] = useState<"questions" | "audio" | null>(null);
   // The teacher page stays mounted under the runner; inert keeps its covered
   // buttons out of the tab order and away from screen readers.
@@ -403,6 +412,7 @@ export function RunnerEditor({
               onChange: onCollectionChange,
               // Passages are typed into on the page itself, where the student reads them.
               extra: sectionSettings?.(page.stub),
+              onConfigure: collectionSettings ? setConfigFor : undefined,
             }
           : undefined
       }
@@ -451,6 +461,37 @@ export function RunnerEditor({
             </Button>
           </div>
         }
+        // Warnings sit with the page controls, not over the questions: the
+        // import's unread sections, a host's notice, a discarded question.
+        strip={
+          mode === "edit" ? (
+            <div className="mb-3 flex flex-col gap-2">
+              {banner}
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedOptions?.notice ? (
+                  <span className="rounded-full bg-butter-bg px-4 py-2 text-xs font-extrabold text-ink-700">
+                    {selectedOptions.notice}
+                  </span>
+                ) : selectedOptions?.dimmed ? (
+                  <span className="rounded-full bg-butter-bg px-4 py-2 text-xs font-extrabold text-ink-700">
+                    {t("exercise.import.runnerEditor.setAside", "Question {n} is discarded and won’t be saved", { n: selectedIndex + 1 })}
+                  </span>
+                ) : null}
+                {/* What the bars down a question's left edge mean. */}
+                <span className="ml-auto flex flex-wrap items-center gap-3 text-[11px] font-bold text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="h-3 w-1 rounded-full bg-butter-300" />
+                    {t("exercise.import.runnerEditor.legendNoAnswer", "No answer yet")}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span aria-hidden className="h-3 w-1 rounded-full bg-error" />
+                    {t("exercise.import.runnerEditor.legendRemoved", "Comes off when saved")}
+                  </span>
+                </span>
+              </div>
+            </div>
+          ) : undefined
+        }
         footer={
           <PaginationBar
             index={pageIndex}
@@ -478,42 +519,38 @@ export function RunnerEditor({
                 onReorder={reorder}
                 onMoveCollection={reorder ? onMoveCollection : undefined}
                 onRemoveCollection={reorder ? onRemoveCollection : undefined}
+                onConfigureCollection={
+                  collectionSettings
+                    ? (key) => {
+                        const stub = [...collectionByNode.values()]
+                          .flatMap((s) => (s ? [s, ...(s.parent ? [s.parent] : [])] : []))
+                          .find((s) => s.appsheet_key === key);
+                        if (stub) {
+                          setPanel(null);
+                          setConfigFor(stub);
+                        }
+                      }
+                    : undefined
+                }
               />
               {audio ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full"
+                // The question list's pill, so the two read as one pair.
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-border bg-card px-2.5 py-1.5 text-xs font-bold text-foreground transition-colors hover:border-rose-200 sm:gap-2 sm:px-3.5 md:pointer-fine:min-h-9"
                   aria-label={t("exercise.import.runnerEditor.audioLabel", "Audio, {n} recordings", { n: audio.count })}
                   onClick={() => setPanel("audio")}
                 >
                   <Headphones className="size-4" />
                   <span className="max-sm:sr-only">{t("exercise.import.runnerEditor.audio", "Audio")}</span>
                   <span className="font-mono tabular-nums text-muted-foreground">{audio.count}</span>
-                </Button>
+                </button>
               ) : null}
               </div>
             }
           />
         }
       >
-        {mode === "edit" && banner ? <div className="mb-4 shrink-0">{banner}</div> : null}
-        {/* Only what the page itself can't show: a host's warning about the selection. */}
-        {mode === "edit" && (selectedOptions?.notice || selectedOptions?.dimmed) ? (
-          <div className="mb-4 flex shrink-0 flex-wrap items-center gap-2">
-            {selectedOptions?.notice ? (
-              <span className="rounded-full bg-butter-bg px-4 py-2 text-xs font-extrabold text-ink-700">
-                {selectedOptions.notice}
-              </span>
-            ) : null}
-            {selectedOptions?.dimmed ? (
-              <span className="rounded-full bg-muted px-4 py-2 text-xs font-extrabold text-muted-foreground">
-                {t("exercise.import.runnerEditor.setAside", "Question {n} is discarded and won’t be saved", { n: selectedIndex + 1 })}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-
         {pagePending ? (
           // Still being read: the page's place is held so nothing moves when it arrives.
           <div role="status" aria-live="polite" className="space-y-4">
@@ -545,6 +582,21 @@ export function RunnerEditor({
         )}
       </StudentShell>
       </div>
+
+      {configFor && collectionSettings ? (
+        <Dialog open onOpenChange={(open) => (open ? undefined : setConfigFor(null))}>
+          <DialogContent aria-describedby={undefined} className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>
+                {configFor.kind === "part"
+                  ? t("exercise.import.runnerEditor.partSettings", "Part settings")
+                  : t("exercise.import.runnerEditor.sectionSettings", "Section settings")}
+              </DialogTitle>
+            </DialogHeader>
+            {collectionSettings(configFor)}
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {settingsNode ? (
         <QuestionSettingsDialog

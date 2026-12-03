@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { GripVertical, LayoutGrid, PanelLeftClose, Trash2 } from "lucide-react";
+import { CornerDownRight, GripVertical, LayoutGrid, PanelLeftClose, Settings2, Trash2 } from "lucide-react";
 import {
   DndContext,
   KeyboardSensor,
@@ -82,6 +82,8 @@ export interface QuestionNavPanelProps {
    * the movable list; the host confirms and takes it off.
    */
   onRemoveCollection?: (collectionKey: string, kind: "part" | "section") => void;
+  /** With `onMoveCollection`, a settings gear on each part and section heading. */
+  onConfigureCollection?: (collectionKey: string) => void;
   /** Shows a Hide button in the docked column's header. */
   onHide?: () => void;
   /** A column in the layout from `md` up (hidden below it) instead of overlay content. */
@@ -229,6 +231,34 @@ type RunProps = Omit<Parameters<typeof NavRun>[0], "group">;
 /** The host's Remove for a part or section in the movable list; null hides it. */
 const RemoveCollectionContext = createContext<QuestionNavPanelProps["onRemoveCollection"] | null>(null);
 
+/** A heading's settings gear and its go-to-first-question, in the movable list. */
+const HeadingActionsContext = createContext<{
+  configure: ((collectionKey: string) => void) | null;
+  jump: (index: number) => void;
+} | null>(null);
+
+/** A part's or section's settings and go-to buttons, beside its heading. */
+function HeadingActions({ collectionKey, firstIndex }: { collectionKey: string | null | undefined; firstIndex: number | undefined }) {
+  const { t } = useI18n();
+  const actions = useContext(HeadingActionsContext);
+  if (!actions || !collectionKey) return null;
+  const button = cn(buttonTarget, "grid shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground");
+  return (
+    <>
+      {firstIndex !== undefined ? (
+        <button type="button" className={button} aria-label={t("exercise.questionNav.goToFirst", "Go to its first question")} onClick={() => actions.jump(firstIndex)}>
+          <CornerDownRight className="size-4" />
+        </button>
+      ) : null}
+      {actions.configure ? (
+        <button type="button" className={button} aria-label={t("exercise.questionNav.settings", "Settings")} onClick={() => actions.configure?.(collectionKey)}>
+          <Settings2 className="size-4" />
+        </button>
+      ) : null}
+    </>
+  );
+}
+
 /** A part's or section's Remove in the movable list, when the host offers one. */
 function RemoveCollectionButton({ collectionKey, kind }: { collectionKey: string | null | undefined; kind: "part" | "section" }) {
   const { t } = useI18n();
@@ -275,6 +305,7 @@ function SectionCard({ id, group, run }: { id: string; group: NavGroup; run: Run
         <p className="line-clamp-2 min-w-0 flex-1 pt-2.5 text-xs font-bold text-muted-foreground md:pointer-fine:pt-2">
           {heading || t("exercise.questionNav.untitledSection", "Section")}
         </p>
+        <HeadingActions collectionKey={group.section?.appsheet_key} firstIndex={group.indices[0]} />
         <RemoveCollectionButton collectionKey={group.section?.appsheet_key} kind="section" />
       </div>
       <NavRun group={group} {...run} />
@@ -361,6 +392,7 @@ function MovablePart({ unit, run, target }: { unit: NavPartUnit; run: RunProps; 
         <p className="min-w-0 flex-1 truncate text-[11px] font-extrabold text-rose-700">
           {collectionHeading(first.part, t).part || t("exercise.questionNav.untitledPart", "Part")}
         </p>
+        <HeadingActions collectionKey={unit.partKey} firstIndex={(first as NavGroup | undefined)?.indices[0]} />
         <RemoveCollectionButton collectionKey={unit.partKey} kind="part" />
       </div>
       <SortableContext items={unit.sections.map(sectionDragId)} strategy={verticalListSortingStrategy}>
@@ -482,6 +514,7 @@ export function QuestionNavPanel({
   onReorder,
   onMoveCollection,
   onRemoveCollection,
+  onConfigureCollection,
   onHide,
   docked = false,
   untitled = false,
@@ -513,7 +546,9 @@ export function QuestionNavPanel({
         )}
       </p>
       <RemoveCollectionContext.Provider value={onRemoveCollection ?? null}>
+      <HeadingActionsContext.Provider value={{ configure: onConfigureCollection ?? null, jump: onJump }}>
         <MovableCollections groups={groups} run={run} onMove={onMoveCollection} />
+      </HeadingActionsContext.Provider>
       </RemoveCollectionContext.Provider>
     </div>
   ) : onReorder ? (
@@ -634,6 +669,7 @@ export function QuestionNav({
   onReorder,
   onMoveCollection,
   onRemoveCollection,
+  onConfigureCollection,
   dock,
 }: {
   /** Each question's part/section, so the numbers sit under their headings. */
@@ -653,6 +689,8 @@ export function QuestionNav({
   onMoveCollection?: QuestionNavPanelProps["onMoveCollection"];
   /** As on `QuestionNavPanel`. */
   onRemoveCollection?: QuestionNavPanelProps["onRemoveCollection"];
+  /** As on `QuestionNavPanel`. */
+  onConfigureCollection?: QuestionNavPanelProps["onConfigureCollection"];
   /**
    * The docked column's visibility from `md` up. Without `onShownChange` the
    * column can't be hidden and the toggle only reports the position there.
@@ -727,6 +765,7 @@ export function QuestionNav({
                   onReorder={onReorder}
                   onMoveCollection={onMoveCollection}
                   onRemoveCollection={onRemoveCollection}
+                  onConfigureCollection={onConfigureCollection}
                 />
               </div>
             </>,

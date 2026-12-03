@@ -152,8 +152,8 @@ function ItemCard({
       <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-rose-100 text-xs font-extrabold text-rose-700">
         {item.letter}
       </span>
-      <span className={cn("min-w-0 text-foreground", compact && "line-clamp-2")}>
-        <PoolOptionLabel id={item.id} label={item.label} letter={item.letter} />
+      <span className={cn("min-w-0 flex-1 text-foreground", compact && "line-clamp-2")}>
+        <PoolOptionLabel id={item.id} label={item.label} letter={item.letter} row />
       </span>
     </div>
   );

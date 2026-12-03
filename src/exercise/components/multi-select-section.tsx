@@ -181,8 +181,8 @@ export function MultiSelectSection({
                   <OptionImage url={option.image_url} alt={option.label || t("exercise.renderer.optionPicture", "Picture for option {letter}", { letter: letters[index] })} />
                 ) : null}
                 {pool ? (
-                  <span>
-                    <PoolOptionLabel id={option.id} label={option.label} letter={letters[index]} />
+                  <span className="w-full">
+                    <PoolOptionLabel id={option.id} label={option.label} letter={letters[index]} row />
                   </span>
                 ) : option.label ? (
                   <span>{option.label}</span>

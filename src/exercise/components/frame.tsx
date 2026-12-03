@@ -9,7 +9,7 @@ import { formatMarks } from "../lib/grading";
 import { questionTypeLabel } from "../lib/section-type";
 import { CategoryPill } from "./category-pill";
 import { Explanation, explanationOf } from "./explanation";
-import { NoAnswerHint, QuestionMarker, QuestionNumber, useExerciseEditor, useQuestionNumber } from "./exercise-edit";
+import { NoAnswerHint, QuestionMarker, QuestionNumber, QuestionSettingsButton, useExerciseEditor, useQuestionNumber } from "./exercise-edit";
 import { answerFromKey } from "../lib/answer-key-bridge";
 import { cn } from "../../lib/utils";
 
@@ -30,6 +30,9 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
   // In edit mode the question is selectable and carries the host's controls.
   const selected = editor?.selectedId === node.id;
   const select = () => (editor && !selected ? editor.onSelect(node.id) : undefined);
+  // A rooted blank answers `{ root, word }`; only the word is its key.
+  const key = editor ? answerFromKey(node) : null;
+  const keyed = typeof key === "object" && key !== null && "word" in key ? Boolean(key.word) : Boolean(key);
   const discarded = Boolean(editor?.questionMeta?.(node).discarded);
   const cardClass = cn(
     "gap-0 border bg-card pt-0 shadow-sm",
@@ -39,11 +42,13 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
     selected && "ring-2 ring-ink-300 ring-offset-2 ring-offset-background",
     // A discarded question stays where it was, faded, until the import saves without it.
     discarded && "opacity-50",
+    // A bar down its left edge says what it still needs: red, it comes off when
+    // the changes are saved; yellow, it has no answer yet (legend in the bottom bar).
+    editor && (discarded || !keyed) && "border-l-4",
+    editor && discarded && "border-l-error",
+    editor && !discarded && !keyed && "border-l-butter-300",
   );
   const number = useQuestionNumber();
-  // A rooted blank answers `{ root, word }`; only the word is its key.
-  const key = editor ? answerFromKey(node) : null;
-  const keyed = typeof key === "object" && key !== null && "word" in key ? Boolean(key.word) : Boolean(key);
   const hint = editor ? <NoAnswerHint node={node} keyed={keyed} /> : null;
   // Not while answering: a printed paper names no skill or task type, and the
   // instruction already says what to do.
@@ -72,6 +77,7 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
               below it take the card's full width. */}
           <div className="flow-root">
             {marker ? <div className="float-left mr-3 mb-1">{marker}</div> : null}
+            {editor ? <QuestionSettingsButton node={node} number={number} className="float-right -mt-2 -mr-2 ml-2" /> : null}
             {editor ? null : <div className="float-right mb-2 ml-3">{badge}</div>}
             {hint}
             {children}
@@ -107,7 +113,7 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
           ) : null}
         </div>
         </div>
-        {editor ? null : badge}
+        {editor ? <QuestionSettingsButton node={node} number={number} /> : badge}
       </CardHeader>
       <CardContent className="p-5 sm:p-7">
         {hint}
