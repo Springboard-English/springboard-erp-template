@@ -162,6 +162,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.edit.placeBefore": "Bấm vào từ mà chỗ trống của câu {n} sẽ đứng trước.",
   "exercise.edit.cancel": "Huỷ",
   "exercise.edit.questionSettings": "Cài đặt câu {n}",
+  "exercise.edit.removeQuestion": "Gỡ câu {n}",
   "exercise.edit.markWords": "Đánh dấu các từ của lỗi trong đoạn văn",
   "exercise.edit.markerMove": "Câu {n}: kéo để dời, bấm để mở cài đặt",
   "exercise.edit.partPassage": "Đoạn văn của phần",

@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { useState } from "react";
 
 import { Input } from "../../components/ui/input";
@@ -296,7 +297,11 @@ export function ClozeSection({
   const words = pieces.map((piece, at) => (piece.kind === "word" ? at : -1)).filter((at) => at >= 0);
   // Tokens fill questions in order, so the questions past the last token have
   // no blank in the text yet: they wait above the passage to be placed.
-  const unplacedInText = editing ? nodes.map((_, index) => index).filter((index) => index >= tokenCount) : [];
+  const unplacedInText = editing
+    ? nodes
+        .map((_, index) => index)
+        .filter((index) => index >= tokenCount && !editor?.questionMeta?.(nodes[index]).discarded)
+    : [];
   // Every question goes in the order, the unplaced ones last, so a host that
   // sorts by it keeps them after the placed ones instead of shuffling them in.
   const ids = (order: number[]) =>
@@ -555,28 +560,46 @@ export function ClozeSection({
           </p>
         ) : null}
         {unplacedInText.length ? (
-          // Questions with no blank in the text yet, such as one just added.
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50 px-3 py-2">
+          // Questions with no blank in the text yet, such as one just added:
+          // pinned to the top of the scroll so it stays in view while the
+          // word is found further down.
+          <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50 px-3 py-2 shadow-md">
             <p className="text-[11px] font-extrabold text-rose-700">
               {unplacedInText.every((index) => isChoice(nodes[index]))
                 ? t("exercise.edit.notInTextChoice", "Not in the passage yet: click a question, then the word its blank goes before.")
                 : t("exercise.edit.notInText", "Not in the passage yet: click a question, then the word it should replace.")}
             </p>
             {unplacedInText.map((index) => (
-              <Button
-                key={nodes[index].id}
-                type="button"
-                size="sm"
-                variant={armed === index ? "default" : "outline"}
-                aria-pressed={armed === index}
-                aria-label={t("exercise.edit.placeQuestion", "Place question {n} in the passage", { n: numbers[index] ?? index + 1 })}
-                onClick={() => {
-                  setTextEditing(false);
-                  setArmed((current) => (current === index ? null : index));
-                }}
-              >
-                {numbers[index] ?? index + 1}
-              </Button>
+              <span key={nodes[index].id} className="inline-flex items-center gap-0.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={armed === index ? "default" : "outline"}
+                  aria-pressed={armed === index}
+                  aria-label={t("exercise.edit.placeQuestion", "Place question {n} in the passage", { n: numbers[index] ?? index + 1 })}
+                  onClick={() => {
+                    setTextEditing(false);
+                    setArmed((current) => (current === index ? null : index));
+                  }}
+                >
+                  {numbers[index] ?? index + 1}
+                </Button>
+                {editor?.onRemoveQuestion ? (
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-7 text-muted-foreground hover:text-error"
+                    aria-label={t("exercise.edit.removeQuestion", "Remove question {n}", { n: numbers[index] ?? index + 1 })}
+                    onClick={() => {
+                      if (armed === index) setArmed(null);
+                      editor.onRemoveQuestion?.(nodes[index].id);
+                    }}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                ) : null}
+              </span>
             ))}
           </div>
         ) : null}
