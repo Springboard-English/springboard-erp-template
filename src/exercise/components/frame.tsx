@@ -61,13 +61,13 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
       <Card data-question-id={node.id} onFocusCapture={select} onPointerDownCapture={select} className={cardClass}>
         <CardContent className="p-5 sm:p-7">
           {marker ? (
-            <div className="flex items-start gap-3">
-              {marker}
-              <div className="min-w-0 flex-1">
-                {hint}
-                {children}
-                <Explanation text={explanationOf(node.content)} mode={mode} />
-              </div>
+            // Floated, so the prompt starts beside the marker and the options
+            // below it take the card's full width.
+            <div className="flow-root">
+              <div className="float-left mr-3 mb-1">{marker}</div>
+              {hint}
+              {children}
+              <Explanation text={explanationOf(node.content)} mode={mode} />
             </div>
           ) : (
             <>
