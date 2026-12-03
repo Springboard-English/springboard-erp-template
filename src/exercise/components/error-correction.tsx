@@ -18,6 +18,7 @@ import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 
 import { ClickableSentence } from "./clickable-sentence";
 import { Frame, type SubProps } from "./frame";
+import { AnswerStack } from "./answer-stack";
 import { EditableText, useNodeEdit } from "./exercise-edit";
 
 // Error identification & correction. The student selects the wrong word or
@@ -108,6 +109,7 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
           <p className="text-xs font-extrabold text-muted-foreground">
             {t("exercise.renderer.yourCorrection", "Your correction")}
           </p>
+          <AnswerStack node={node} className="max-w-xs">
           <Input
             {...EXAM_FIELD_PROPS}
             value={fix}
@@ -115,10 +117,11 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
             disabled={mode !== "practice"}
             onChange={(event) => emit({ fix: event.target.value })}
             className={cn(
-              "max-w-xs font-bold",
+              "w-full font-bold",
               showResult && (fixOk ? "border-success bg-success-bg text-mint-700" : "border-error bg-error-bg text-error"),
             )}
           />
+          </AnswerStack>
         </div>
 
         {showResult ? (

@@ -10,6 +10,7 @@ const NO_OPTION = "__none__";
 import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import { GAP_TOKEN_SOURCE } from "../lib/gap-token";
+import { AnswerStack } from "./answer-stack";
 import {
   rootedAnswer,
   rootedValue,
@@ -475,6 +476,7 @@ export function ClozeSection({
             onChange={(next) => emit(next, value)}
           />
         ) : null}
+        <AnswerStack node={node} float>
         <Input
           {...EXAM_FIELD_PROPS}
           value={value}
@@ -492,6 +494,7 @@ export function ClozeSection({
                 : "border-error bg-error-bg text-error"),
           )}
         />
+        </AnswerStack>
         {/* A paragraph-shape word formation prints its words down the margin,
             one per blank — so the word belongs HERE, beside its own input, not
             in a bank under the passage. `InlineBlank` draws the same chip for
