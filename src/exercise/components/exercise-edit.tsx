@@ -99,6 +99,8 @@ export interface QuestionMeta {
   /** The marks shown on the question: a test's own, or the library default. */
   points: number | null;
   onPointsChange?: (points: number) => void;
+  /** Set aside (a discarded import question): drawn faded, its number struck. */
+  discarded?: boolean;
 }
 
 const EditContext = createContext<ExerciseEditor | null>(null);
@@ -797,6 +799,7 @@ export function QuestionMarker({
   const [open, setOpen] = useState(false);
   if (!editor) return number === undefined ? null : <QuestionNumber number={number} className={className} />;
   const drag = move ?? reorder?.move(node.id);
+  const discarded = Boolean(editor.questionMeta?.(node).discarded);
   const Icon = drag ? GripVertical : Pencil;
   const close = () => setOpen(false);
   const n = number ?? "";
@@ -832,7 +835,7 @@ export function QuestionMarker({
         )}
       >
         <Icon className="size-3 shrink-0 opacity-60" aria-hidden />
-        {number}
+        <span className={cn(discarded && "line-through")}>{number}</span>
       </button>
       {open ? (
         <QuestionMenu node={node} onClose={close} extra={typeof extra === "function" ? extra(close) : extra} />

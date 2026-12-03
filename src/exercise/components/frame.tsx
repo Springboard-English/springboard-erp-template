@@ -30,12 +30,15 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
   // In edit mode the question is selectable and carries the host's controls.
   const selected = editor?.selectedId === node.id;
   const select = () => (editor && !selected ? editor.onSelect(node.id) : undefined);
+  const discarded = Boolean(editor?.questionMeta?.(node).discarded);
   const cardClass = cn(
     "gap-0 border bg-card pt-0 shadow-sm",
     // In edit mode the type, skill and marks menu hangs out of the card.
     editor ? "scroll-mt-4" : "overflow-hidden",
     // Quiet: rose is the page's one action (Next), not the card being edited.
     selected && "ring-2 ring-ink-300 ring-offset-2 ring-offset-background",
+    // A discarded question stays where it was, faded, until the import saves without it.
+    discarded && "opacity-50",
   );
   const number = useQuestionNumber();
   // A rooted blank answers `{ root, word }`; only the word is its key.

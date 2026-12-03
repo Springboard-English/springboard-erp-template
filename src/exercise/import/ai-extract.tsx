@@ -100,7 +100,7 @@ import { chainsBy } from "./save-chains";
 import { nodeToExercisePost } from "./exercise-import";
 
 import { blankNodeOfType, QUESTION_TYPE_LABELS } from "./exercise-draft";
-import { CollectionSettingsFields, SectionMarksField, SectionSettingsBar } from "./collection-settings";
+import { CollectionSettingsFields, SectionSettingsBar } from "./collection-settings";
 import { PassageEditor } from "./passage-editor";
 import { ExtractIssues, type LabelledIssue } from "./extract-issues";
 import { QuickKeyDialog } from "./quick-key-dialog";
@@ -758,27 +758,6 @@ export function AiExtract() {
   // Verifying an extraction is exactly when a wrong prompt or key surfaces, so
   // the review lets the teacher fix the whole draft node in place (prompt,
   // options, answer). The saved question (nodeToExercisePost) carries it.
-  // What every question in the active section is worth, or null when they
-  // differ. A section is a single-type run and papers price them as one
-  // ("Questions 1-10, 1 mark each"), so the shared value is the useful reading;
-  // "mixed" is the honest answer to the rest and must not be shown as a number
-  // a teacher could unknowingly flatten the run with.
-  const sectionMarks = useMemo(() => {
-    const items = activeSection ? (units[activeSection.ref]?.items ?? []) : [];
-    if (!items.length) return null;
-    const first = items[0].node.points;
-    return items.every((item) => item.node.points === first) ? first : null;
-  }, [activeSection, units]);
-
-  const setSectionMarks = (ref: string, points: number) => dispatch({ type: "setSectionMarks", ref, points });
-  // Any section's shared mark, or null when its questions disagree (the heading drop-down's field).
-  const marksOf = (ref: string): number | null => {
-    const items = units[ref]?.items ?? [];
-    if (!items.length) return null;
-    const first = items[0].node.points;
-    return items.every((item) => item.node.points === first) ? first : null;
-  };
-
   const updateNode = (nodeId: string, node: ExerciseNode) => dispatch({ type: "updateNode", id: nodeId, node });
 
   // Add a question by hand, in the review. A paper almost always has one the
@@ -1767,7 +1746,6 @@ export function AiExtract() {
                               onChange={updateCollection}
                               sectionTypes={[]}
                               hunt={false}
-                              marks={null}
                             />
                           ) : null;
                         }}
@@ -1781,8 +1759,6 @@ export function AiExtract() {
                               sectionTypes={sectionTypesOf(section.ref)}
                               hunt={huntRefs.has(section.ref)}
                               onHuntChange={setHunt}
-                              marks={marksOf(section.ref)}
-                              onMarksChange={setSectionMarks}
                             />
                           ) : null;
                         }}
@@ -1894,8 +1870,6 @@ export function AiExtract() {
                         part={activePart}
                         section={activeSection}
                         onChange={updateCollection}
-                        sectionMarks={sectionMarks}
-                        onSectionMarksChange={setSectionMarks}
                         showWordBank={gapFamily}
                         sectionTypes={sectionTypesOf(activeSection?.ref)}
                         hunt={activeSection ? huntRefs.has(activeSection.ref) : false}
@@ -2082,8 +2056,6 @@ function ContextEditor({
   onChange,
   showWordBank,
   defaultOpen,
-  sectionMarks,
-  onSectionMarksChange,
   sectionTypes = [],
   hunt = false,
   onHuntChange,
@@ -2100,9 +2072,6 @@ function ContextEditor({
   showWordBank?: boolean;
   /** Start open — the collection pane exists to edit exactly this. */
   defaultOpen?: boolean;
-  /** The marks shared by every question in the section, or null when mixed. */
-  sectionMarks?: number | null;
-  onSectionMarksChange?: (ref: string, points: number) => void;
 }) {
   const { t } = useStableI18n();
   // CLOSED by default: five open textareas would push the question itself off
@@ -2205,11 +2174,6 @@ function ContextEditor({
                   onChange={(prompts) => onChange(section.ref, { prompts })}
                 />
               ) : null}
-              <SectionMarksField
-                section={section}
-                marks={sectionMarks}
-                onChange={onSectionMarksChange}
-              />
               {/* A section's title is optional (its instruction usually does the
                   naming) but it is a real field on the collection, and a
                   section added by hand has no other way to be given one. */}

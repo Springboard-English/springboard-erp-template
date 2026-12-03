@@ -15,8 +15,8 @@ import { SectionLayoutField } from "./section-info-fields";
 
 /**
  * What the runner's heading drop-down adds for the page's section and part,
- * beyond the titles and instructions it types in place: the section's task,
- * title and marks, and the part's timers. Word banks and passages are edited
+ * beyond the titles and instructions it types in place: the section's task
+ * and title, and the part's timers. Word banks and passages are edited
  * on the page itself.
  */
 export function CollectionSettingsFields({
@@ -26,8 +26,6 @@ export function CollectionSettingsFields({
   sectionTypes,
   hunt,
   onHuntChange,
-  marks,
-  onMarksChange,
   partTimers = true,
 }: {
   part: SettingsCollection | null;
@@ -37,8 +35,6 @@ export function CollectionSettingsFields({
   hunt: boolean;
   /** Offered only where new questions can be pinned to error correction. */
   onHuntChange?: (ref: string, hunt: boolean) => void;
-  marks: number | null;
-  onMarksChange?: (ref: string, points: number) => void;
   /** False where the screen sets a part's timers elsewhere (a saved test). */
   partTimers?: boolean;
 }) {
@@ -57,7 +53,6 @@ export function CollectionSettingsFields({
             onHuntChange={onHuntChange ? (next) => onHuntChange(section.ref, next) : undefined}
             onChange={(info) => onChange(section.ref, { info })}
           />
-          <SectionMarksField section={section} marks={marks} onChange={onMarksChange} />
           <div className="grid gap-1.5">
             <Label htmlFor={`heading-section-title-${section.ref}`}>
               {t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}
@@ -138,7 +133,7 @@ export function SectionMarksField({
 
 /**
  * The page's section settings as one slim bar above its questions in the
- * editor: task, marks each and section title in a row, then anything the host
+ * editor: task and section title in a row, then anything the host
  * adds (`extra`). The word bank is edited where the page shows it.
  */
 export function SectionSettingsBar({
@@ -147,8 +142,6 @@ export function SectionSettingsBar({
   sectionTypes,
   hunt,
   onHuntChange,
-  marks,
-  onMarksChange,
   extra,
 }: {
   section: SettingsCollection;
@@ -156,8 +149,6 @@ export function SectionSettingsBar({
   sectionTypes: string[];
   hunt: boolean;
   onHuntChange?: (ref: string, hunt: boolean) => void;
-  marks: number | null;
-  onMarksChange?: (ref: string, points: number) => void;
   extra?: ReactNode;
 }) {
   const { t } = useStableI18n();
@@ -170,7 +161,6 @@ export function SectionSettingsBar({
         onHuntChange={onHuntChange ? (next) => onHuntChange(section.ref, next) : undefined}
         onChange={(info) => onChange(section.ref, { info })}
       />
-      <SectionMarksField section={section} marks={marks} onChange={onMarksChange} compact />
       <Input
         aria-label={t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}
         placeholder={t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}

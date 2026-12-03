@@ -349,6 +349,7 @@ export function RunnerEditor({
             : undefined,
           points: options.points ?? null,
           onPointsChange: options.onPointsChange,
+          discarded: options.dimmed,
         };
       },
       questionTools: (node) => (
