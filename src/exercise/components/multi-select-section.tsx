@@ -1,3 +1,4 @@
+import { OPTION_TEXT } from "../lib/type-scale";
 import { Check, CircleAlert } from "lucide-react";
 
 import { useI18n } from "../../context/I18nContext";
@@ -155,7 +156,7 @@ export function MultiSelectSection({
                   : undefined
               }
               className={cn(
-                "flex w-full min-w-0 gap-3 rounded-sm border-2 px-4 py-[13px] text-[15px] font-semibold transition-all duration-200 ease-bounce",
+                "flex w-full min-w-0 gap-3 rounded-sm border-2 px-4 py-[13px] transition-all duration-200 ease-bounce", OPTION_TEXT,
                 pictured ? PICTURED_TILE : "items-center text-left",
                 mode === "practice" && "cursor-pointer",
                 mode === "practice" && !pictured && "hover:translate-x-1",
@@ -199,7 +200,7 @@ export function MultiSelectSection({
           );
         })}
         {/* Same width and height as the option rows: it is a cell of their grid. */}
-        {!pictured ? <PoolAddOption className="h-full rounded-sm px-4 py-[13px] text-[15px]" chipClassName="size-7 rounded-[9px]" /> : null}
+        {!pictured ? <PoolAddOption className={cn("h-full rounded-sm px-4 py-[13px]", OPTION_TEXT)} chipClassName="size-7 rounded-[9px]" /> : null}
       </div>
       {pictured ? <div className="mt-2"><PoolAddOption /></div> : null}
     </div>

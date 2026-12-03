@@ -1,3 +1,4 @@
+import { PASSAGE_TEXT } from "../lib/type-scale";
 import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { useI18n } from "../../context/I18nContext";
@@ -112,7 +113,7 @@ function SectionLead({
             />
           ) : null}
           {paragraphs.length && editText ? (
-            <p className="whitespace-pre-wrap p-5 text-justify text-base leading-7 text-muted-foreground">
+            <p className={cn("whitespace-pre-wrap p-5", PASSAGE_TEXT)}>
               <EditableText
                 value={joinPassage(paragraphs)}
                 multiline
@@ -125,7 +126,7 @@ function SectionLead({
               {paragraphs.map((paragraph, index) => (
                 <p
                   key={index}
-                  className="mt-3 whitespace-pre-wrap text-justify text-base leading-7 text-muted-foreground first:mt-0"
+                  className={cn("mt-3 whitespace-pre-wrap first:mt-0", PASSAGE_TEXT)}
                 >
                   <PassageText text={paragraph} />
                 </p>

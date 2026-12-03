@@ -1,3 +1,4 @@
+import { OPTION_TEXT } from "../lib/type-scale";
 import { cn } from "../../lib/utils";
 import type { ExerciseNode } from "../lib/exercises";
 import { promptDensity, promptTextClass } from "../lib/prompt-scale";
@@ -52,7 +53,7 @@ export function TrueFalse({ node, mode, value, onChange }: SubProps<TfngNode>) {
               type="button"
               onClick={() => pick(choice.value)}
               className={cn(
-                "rounded-sm border-2 px-4 py-3 text-[15px] font-bold transition-all duration-200 ease-bounce",
+                "rounded-sm border-2 px-4 py-3 transition-all duration-200 ease-bounce", OPTION_TEXT,
                 selected
                   ? // In the editor the pick is the answer key, so it reads as correct.
                     editor

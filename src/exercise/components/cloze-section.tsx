@@ -1,3 +1,4 @@
+import { PASSAGE_TEXT_INLINE, SECTION_MARKER } from "../lib/type-scale";
 import { X } from "lucide-react";
 import { useState } from "react";
 
@@ -508,7 +509,7 @@ export function ClozeSection({
   // its title and, in the editor, Edit passage. Not `overflow-hidden`: a
   // blank's settings menu hangs out of it.
   const card = "rounded-2xl border bg-card shadow-sm";
-  const wrapper = "p-5 text-justify text-base leading-[2.4] text-foreground sm:p-7";
+  const wrapper = cn("p-5 sm:p-7", PASSAGE_TEXT_INLINE);
   const owner = editKey ? { level: "section" as const, key: editKey } : undefined;
 
   // No passage: reconstruct the sentence from each gap's before/after.
@@ -549,7 +550,7 @@ export function ClozeSection({
       <div className="space-y-2">
         {/* Only what the teacher is in the middle of: no standing hint. */}
         {textEditing || armed !== null ? (
-          <p className="text-[11px] font-extrabold text-muted-foreground">
+          <p className={SECTION_MARKER}>
             {textEditing
               ? t("exercise.edit.typePassage", "Type in the passage to change it; each {gap} is a question's place. Enter starts a new paragraph.")
               : armed !== null && armed >= tokenCount
@@ -687,10 +688,10 @@ export function ClozeSection({
       {/* Gaps whose anchor wasn't found in the passage still need answering. */}
       {unplaced.length ? (
         <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-          <p className="mb-3 text-[11px] font-extrabold text-muted-foreground">
+          <p className={cn("mb-3", SECTION_MARKER)}>
             {t("exercise.renderer.alsoComplete", "Also complete")}
           </p>
-          <div className="space-y-3 text-base leading-9 text-foreground">
+          <div className={cn("space-y-3", PASSAGE_TEXT_INLINE)}>
             {unplaced.map((index) => (
               <div key={nodes[index].id}>
                 {beforeOf(nodes[index]) ? <>{beforeOf(nodes[index])} </> : null}

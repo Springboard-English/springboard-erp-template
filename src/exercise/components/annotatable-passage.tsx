@@ -1,3 +1,5 @@
+import { PASSAGE_TEXT, SECTION_MARKER } from "../lib/type-scale";
+import { cn } from "../../lib/utils";
 import { Highlighter, X } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
@@ -30,7 +32,7 @@ export function AnnotatablePassage({
         {paragraphs.map((paragraph) => (
           <p
             key={paragraph}
-            className="mt-3 whitespace-pre-wrap text-justify text-base leading-7 text-muted-foreground first:mt-0"
+            className={cn("mt-3 whitespace-pre-wrap first:mt-0", PASSAGE_TEXT)}
           >
             <PassageText text={paragraph} />
           </p>
@@ -48,7 +50,7 @@ export function AnnotatablePassage({
             {t("exercise.renderer.clearHighlights", "Clear Highlights ({n})", { n: count })}
           </Button>
         ) : (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+          <span className={cn("inline-flex items-center gap-1", SECTION_MARKER)}>
             <Highlighter className="size-3.5" />
             {on
               ? t("exercise.renderer.dragToHighlight", "Drag over text to highlight")
@@ -61,7 +63,7 @@ export function AnnotatablePassage({
         {paragraphs.map((paragraph) => (
           <p
             key={paragraph}
-            className="mt-3 whitespace-pre-wrap text-justify text-base leading-7 text-muted-foreground first:mt-0"
+            className={cn("mt-3 whitespace-pre-wrap first:mt-0", PASSAGE_TEXT)}
           >
             <PassageText text={paragraph} />
           </p>

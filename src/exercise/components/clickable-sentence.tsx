@@ -89,7 +89,7 @@ export function ClickableSentence({
         {token.text}
         {badge !== undefined && badge !== null ? (
           // inline-block, so the word's underline doesn't run through it.
-          <sup className="ml-0.5 inline-block rounded bg-lav-500 px-1 text-[10px] leading-4 font-extrabold text-white no-underline">
+          <sup className="ml-0.5 inline-block rounded bg-lav-500 px-1 text-xs leading-4 font-extrabold text-white no-underline">
             {badge}
           </sup>
         ) : null}

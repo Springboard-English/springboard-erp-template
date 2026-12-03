@@ -1,3 +1,4 @@
+import { PASSAGE_TEXT, PASSAGE_TITLE, SECTION_MARKER } from "../lib/type-scale";
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, ChevronDown, Eye, EyeOff, Plus } from "lucide-react";
@@ -200,7 +201,7 @@ export function CollectionContext({
   ) : wordBank && wordBank.length ? (
 
       <div className="mb-4 shrink-0 rounded-2xl border border-dashed bg-muted/30 px-4 py-3">
-        <p className="mb-2 text-[11px] font-extrabold text-muted-foreground">
+        <p className={cn("mb-2", SECTION_MARKER)}>
           {t("exercise.renderer.wordBank", "Word bank")}
         </p>
         <div className="flex flex-wrap gap-2">
@@ -296,7 +297,7 @@ export function CollectionContext({
   const paragraphs = passageHolder.passage.map((paragraph) => (
     <p
       key={paragraph}
-      className="mt-3 whitespace-pre-wrap text-justify text-base leading-7 text-muted-foreground first:mt-0"
+      className={cn("mt-3 whitespace-pre-wrap first:mt-0", PASSAGE_TEXT)}
     >
       <PassageText text={paragraph} />
     </p>
@@ -310,7 +311,7 @@ export function CollectionContext({
         {header}
         {wordBankPanel}
         <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-          <div className="flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-sm font-bold text-foreground">
+          <div className={cn("flex items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-foreground", PASSAGE_TITLE)}>
             <BookOpen className="size-4" />
             {passageHolder.passage_title || t("exercise.renderer.passage", "Passage")}
           </div>
@@ -398,7 +399,7 @@ export function CollectionContext({
           {editor && (passageEditing || !filled(passageHolder)) ? (
             // After "Edit passage" it is typed into where it sits; Enter starts
             // a new paragraph.
-            <p className="whitespace-pre-wrap text-justify text-base leading-7 text-muted-foreground">
+            <p className={cn("whitespace-pre-wrap", PASSAGE_TEXT)}>
               <EditableText
                 value={passageHolder.passage.join("\n\n")}
                 multiline

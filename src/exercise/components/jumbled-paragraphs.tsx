@@ -1,3 +1,4 @@
+import { PASSAGE_TEXT } from "../lib/type-scale";
 import {
   ParagraphDrop,
   SlotContent,
@@ -109,7 +110,7 @@ export function JumbledParagraphs({
                           onClear={() => onChange(node.id, null)}
                         />
                         {item ? (
-                          <span className="min-w-0 text-justify text-sm leading-6 text-foreground">
+                          <span className={cn("min-w-0", PASSAGE_TEXT)}>
                             {item.label}
                           </span>
                         ) : null}

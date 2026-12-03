@@ -18,16 +18,11 @@ describe("promptDensity", () => {
     expect(promptDensity("   ", "")).toBe("short");
   });
 
-  it("scales down rather than up as a stem grows", () => {
-    const sizeOf = (density: ReturnType<typeof promptDensity>) =>
-      promptTextClass(density);
-    expect(sizeOf("short")).toContain("text-base");
-    expect(sizeOf("medium")).toContain("text-[15px]");
-    expect(sizeOf("long")).toContain("text-[15px]");
-    // Weight eases off only at the long end, so a long stem reads as a
-    // paragraph instead of a headline.
-    expect(sizeOf("short")).toContain("font-bold");
-    expect(sizeOf("long")).toContain("font-semibold");
+  it("gives every stem one header size, however long", () => {
+    for (const density of ["short", "medium", "long"] as const) {
+      expect(promptTextClass(density)).toContain("text-base");
+      expect(promptTextClass(density)).toContain("font-semibold");
+    }
   });
 });
 

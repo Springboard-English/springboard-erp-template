@@ -1,3 +1,5 @@
+import { PASSAGE_TEXT_INLINE } from "../lib/type-scale";
+import { cn } from "../../lib/utils";
 import type { ReactNode } from "react";
 import {
   ParagraphDrop,
@@ -149,7 +151,7 @@ export function GappedTextSection({
           // Not `overflow-hidden`: a gap's settings menu hangs below its marker.
           <div className="rounded-2xl border bg-card shadow-sm">
             <PassageCardHeader title={title} owner={owner}>{headerAction}</PassageCardHeader>
-            <div className="p-5 text-justify text-base leading-8 text-foreground sm:p-6">
+            <div className={cn("p-5 sm:p-6", PASSAGE_TEXT_INLINE)}>
             {chunks ? (
               chunks.map((chunk, index) => (
                 <span key={index}>
@@ -162,11 +164,11 @@ export function GappedTextSection({
             ) : (
               <div className="space-y-3">
                 {onTextChange ? (
-                  <p className="whitespace-pre-wrap text-muted-foreground">
+                  <p className="whitespace-pre-wrap">
                     <EditableText value={text} multiline label={chunkLabel} onChange={onTextChange} />
                   </p>
                 ) : text ? (
-                  <p className="whitespace-pre-wrap text-muted-foreground">{text}</p>
+                  <p className="whitespace-pre-wrap">{text}</p>
                 ) : null}
                 {nodes.map((node, index) => (
                   <div key={node.id}>{slot(node.id, gapSlot(index, placeholder))}</div>

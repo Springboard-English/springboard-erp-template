@@ -1,3 +1,4 @@
+import { OPTION_TEXT, QUESTION_HEADER, SECTION_MARKER } from "../lib/type-scale";
 import { useI18n } from "../../context/I18nContext";
 import {
   EditableText,
@@ -72,12 +73,12 @@ export function MatchingButtons({
       {/* The legend, once — and only when nothing else is printing it. */}
       {showLegend || pool ? (
         <div className="rounded-2xl border bg-card p-4 shadow-sm">
-          <p className="mb-2 text-[11px] font-extrabold text-muted-foreground">
+          <p className={cn("mb-2", SECTION_MARKER)}>
             {t("exercise.renderer.chooseFrom", "Choose from")}
           </p>
           <div className={cn("grid gap-1.5", !narrow && "sm:grid-cols-2")}>
             {options.map((option, index) => (
-              <div key={option.id} className="flex items-start gap-2 text-sm leading-6">
+              <div key={option.id} className={cn("flex items-start gap-2 leading-6", OPTION_TEXT)}>
                 <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-rose-100 text-xs font-extrabold text-rose-700">
                   {letterOf(index)}
                 </span>
@@ -110,7 +111,7 @@ export function MatchingButtons({
               )}
             >
               <QuestionMarker node={node} number={numbers[index]} />
-              <span className={cn("min-w-0 flex-1 text-sm font-semibold text-foreground", narrow && "min-w-24")}>
+              <span className={cn("min-w-0 flex-1 text-foreground", QUESTION_HEADER, narrow && "min-w-24")}>
                 <EditableText
                   value={node.content.prompt}
                   label={t("exercise.edit.prompt", "Question")}

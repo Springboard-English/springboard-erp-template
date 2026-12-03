@@ -1,3 +1,4 @@
+import { SECTION_MARKER } from "../lib/type-scale";
 import {
   createContext,
   useContext,
@@ -133,7 +134,7 @@ function ItemCard({
   return (
     <div
       className={cn(
-        "flex items-start gap-2 rounded-xl border-2 bg-card p-2.5 text-left text-sm leading-6 shadow-sm",
+        "flex items-start gap-2 rounded-xl border-2 bg-card p-2.5 text-left text-base leading-7 shadow-sm",
         dragging || armed ? "border-rose-400 shadow-lg" : "border-border",
         armed && "ring-2 ring-rose-200",
         // The overlay copy asks for `grabbing` outright rather than via
@@ -519,7 +520,7 @@ function PoolArea({
         isOver ? "border-rose-400 bg-rose-50/60" : "border-border bg-muted/30",
       )}
     >
-      <p className="text-[11px] font-extrabold text-muted-foreground">
+      <p className={SECTION_MARKER}>
         {label}
         {empty ? (
           <span className="ml-1.5 font-semibold normal-case tracking-normal">
@@ -553,7 +554,7 @@ function ReferenceList({
   const { t } = useI18n();
   return (
     <div className="space-y-2 rounded-2xl border-2 border-dashed border-border bg-muted/30 p-3">
-      <p className="text-[11px] font-extrabold text-muted-foreground">
+      <p className={SECTION_MARKER}>
         {label}
       </p>
       {items.map((item) => {
@@ -562,7 +563,7 @@ function ReferenceList({
           <div
             key={item.id}
             className={cn(
-              "flex items-start gap-2 rounded-xl border-2 bg-card p-2.5 text-left text-sm leading-6 shadow-sm",
+              "flex items-start gap-2 rounded-xl border-2 bg-card p-2.5 text-left text-base leading-7 shadow-sm",
               placedIn ? "border-mint-500" : "border-border",
             )}
           >
@@ -687,7 +688,7 @@ export function SlotContent({
     <span className="inline-flex min-h-9 items-center gap-2 rounded-xl border-2 border-mint-500 bg-mint-bg px-2 py-1">
       {/* `leading-none`: in a gapped text this sits in a 32px line, whose
           height would push the letter below the chip's middle. */}
-      <span className="grid size-5 shrink-0 place-items-center rounded bg-mint-500 text-[10px] leading-none font-extrabold text-white">
+      <span className="grid size-5 shrink-0 place-items-center rounded bg-mint-500 text-xs leading-none font-extrabold text-white">
         {item.letter}
       </span>
       {onClear && !disabled ? (

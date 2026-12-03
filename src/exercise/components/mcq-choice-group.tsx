@@ -1,3 +1,4 @@
+import { OPTION_TEXT } from "../lib/type-scale";
 import { useState, type ReactNode } from "react";
 import { Check, CircleAlert } from "lucide-react";
 
@@ -46,7 +47,7 @@ export function McqChoiceGroup({ node, mode, value, onChange, lead }: SubProps<C
   // the options' grid, whose rows are all as tall as the tallest), dashed.
   const addRow = edit ? (
     <AddRow
-      className="h-full rounded-sm px-4 py-[13px] text-[15px]"
+      className={cn("h-full rounded-sm px-4 py-[13px]", OPTION_TEXT)}
       chipClassName="size-7 rounded-[9px]"
       label={t("exercise.edit.addOption", "Add option")}
       onClick={() => {
@@ -83,7 +84,7 @@ export function McqChoiceGroup({ node, mode, value, onChange, lead }: SubProps<C
               // hover slides right. Exactly one border-color state is active at a time so
               // the selected/result color always wins over hover — and selection is shown
               // by the rose border + rose letter chip, with no background fill.
-              "flex w-full min-w-0 cursor-pointer gap-3 rounded-sm border-2 px-4 py-[13px] text-[15px] font-semibold transition-all duration-200 ease-bounce",
+              "flex w-full min-w-0 cursor-pointer gap-3 rounded-sm border-2 px-4 py-[13px] transition-all duration-200 ease-bounce", OPTION_TEXT,
               // In the editor a phone gives the option's words the whole row and
               // puts its controls on a second one.
               edit && "max-sm:flex-wrap",

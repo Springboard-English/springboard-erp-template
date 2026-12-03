@@ -1,3 +1,4 @@
+import { PASSAGE_TEXT } from "../lib/type-scale";
 import {
   Fragment,
   createContext,
@@ -454,7 +455,7 @@ export function EditablePassage({
           </div>
         ) : (
           <div key={index} className="group relative rounded-xl border border-dashed border-transparent p-1 hover:border-border">
-            <p className="whitespace-pre-wrap pr-10 text-base leading-7 text-muted-foreground">
+            <p className={cn("whitespace-pre-wrap pr-10", PASSAGE_TEXT)}>
               <PassageText text={paragraph} />
             </p>
             <Button

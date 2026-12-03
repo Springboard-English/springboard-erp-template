@@ -1,3 +1,5 @@
+import { PASSAGE_TITLE } from "../lib/type-scale";
+import { cn } from "../../lib/utils";
 import type { ReactNode } from "react";
 import { BookOpen } from "lucide-react";
 
@@ -40,7 +42,7 @@ export function PassageCardHeader({
       : null;
   return (
     <div className="flex shrink-0 items-center justify-between gap-2 rounded-t-[inherit] border-b bg-muted/30 px-4 py-2.5">
-      <p className="flex min-w-0 items-center gap-2 text-sm font-bold text-foreground">
+      <p className={cn("flex min-w-0 items-center gap-2 text-foreground", PASSAGE_TITLE)}>
         <BookOpen className="size-4 shrink-0" />
         {editor && owner ? (
           // Teachers see which passage this is: a part's sits over all its

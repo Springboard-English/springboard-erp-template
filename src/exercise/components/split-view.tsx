@@ -1,3 +1,5 @@
+import { PASSAGE_TEXT, PASSAGE_TITLE } from "../lib/type-scale";
+import { cn } from "../../lib/utils";
 import { BookOpen } from "lucide-react";
 
 import { useI18n } from "../../context/I18nContext";
@@ -37,7 +39,7 @@ function SourceText({ node }: { node: SplitNode }) {
   return (
     <div className="mb-5 overflow-hidden rounded-2xl border bg-muted/30">
       {title || edit ? (
-        <p className="flex items-center gap-2 border-b px-4 py-2.5 text-sm font-bold text-foreground">
+        <p className={cn("flex items-center gap-2 border-b px-4 py-2.5 text-foreground", PASSAGE_TITLE)}>
           <BookOpen className="size-4 shrink-0" />
           <EditableText
             value={title}
@@ -46,7 +48,7 @@ function SourceText({ node }: { node: SplitNode }) {
           />
         </p>
       ) : null}
-      <div className="space-y-3 p-4 text-justify text-base leading-7 text-muted-foreground">
+      <div className={cn("space-y-3 p-4", PASSAGE_TEXT)}>
         {edit ? (
           <p className="whitespace-pre-wrap">
             <EditableText

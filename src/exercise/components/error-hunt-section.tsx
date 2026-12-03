@@ -1,3 +1,4 @@
+import { PASSAGE_TEXT_INLINE, SECTION_MARKER } from "../lib/type-scale";
 import { X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -197,14 +198,14 @@ export function ErrorHuntSection({
         </PassageCardHeader>
         <div className="p-4 sm:p-5">
         {marking ? (
-          <p className="mb-3 text-[11px] font-extrabold text-muted-foreground">
+          <p className={cn("mb-3", SECTION_MARKER)}>
             {t("exercise.edit.huntMarking", "Click the words of mistake {n} in the passage.", { n: numbers[activeIndex] })}
           </p>
         ) : null}
         {/* Edit mode, not marking: the unmarked text typed in place, each
             mistake a chip that arms marking its row. */}
         {runsToType ? (
-          <p className="whitespace-pre-wrap text-justify text-base leading-8 text-foreground">
+          <p className={cn("whitespace-pre-wrap", PASSAGE_TEXT_INLINE)}>
             {runsToType.map((run, i) =>
               run.kind === "text" ? (
                 <EditableText
@@ -225,7 +226,7 @@ export function ErrorHuntSection({
                   className="rounded-md bg-lav-bg px-1 font-extrabold text-lav-700 box-decoration-clone hover:bg-lav-300"
                 >
                   {text.slice(run.start, run.end)}
-                  <sup className="ml-0.5 inline-block rounded bg-lav-500 px-1 text-[10px] leading-4 font-extrabold text-white">
+                  <sup className="ml-0.5 inline-block rounded bg-lav-500 px-1 text-xs leading-4 font-extrabold text-white">
                     {numbers[run.row]}
                   </sup>
                 </button>
@@ -234,7 +235,7 @@ export function ErrorHuntSection({
           </p>
         ) : null}
         {editing ? null : (
-          <p className="mb-3 text-[11px] font-extrabold text-muted-foreground">
+          <p className={cn("mb-3", SECTION_MARKER)}>
             {mode === "practice" ? (
               <>
                 {t("exercise.renderer.huntInstruction", "Click the {n} mistakes in the passage — click the next word to add it to a mistake · marking", { n: nodes.length })}{" "}
@@ -251,7 +252,7 @@ export function ErrorHuntSection({
             selected={null}
             disabled={mode !== "practice"}
             onSelect={pickWord}
-            className="text-justify text-base leading-8"
+            className={PASSAGE_TEXT_INLINE}
             wordBadge={(paragraphOffset) => labels.get(paragraphOffset)}
             runs={runs}
           />
@@ -305,7 +306,7 @@ export function ErrorHuntSection({
                 aria-label={t("exercise.renderer.mistakeNo", "Mistake {n}", { n: numbers[index] })}
                 onClick={() => setActiveRowId(node.id)}
                 className={cn(
-                  "grid size-11 shrink-0 place-items-center rounded-lg text-[13px] font-extrabold transition-colors md:pointer-fine:size-9",
+                  "grid size-11 shrink-0 place-items-center rounded-lg text-xs font-extrabold transition-colors md:pointer-fine:size-9",
                   isActive
                     ? "bg-lav-500 text-white"
                     : "bg-muted text-ink-700 enabled:hover:bg-lav-bg",
