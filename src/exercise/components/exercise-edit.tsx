@@ -11,10 +11,10 @@ import {
 import { ChevronDown, GripVertical, ImagePlus, Loader2, Pencil, Plus, X } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Textarea } from "../../components/ui/textarea";
 import { useI18n } from "../../context/I18nContext";
 import { fieldHeight, touchHitArea } from "../../lib/touchTarget";
-import { useCloseOnOutsidePress } from "../lib/use-close-on-outside-press";
 import { cn } from "../../lib/utils";
 import {
   QUESTION_TYPE_DESCRIPTIONS,
@@ -592,13 +592,22 @@ const META_FIELD = cn(
  * host allows a retype, else the same field read-only), the skill a select, the
  * marks a number. All three use one field style.
  */
-export function QuestionMetaControls({ node, stacked = false }: { node: ExerciseNode; stacked?: boolean }) {
+export function QuestionMetaControls({
+  node,
+  stacked = false,
+  wide = false,
+}: {
+  node: ExerciseNode;
+  stacked?: boolean;
+  /** Fields at the full width of a dialog. */
+  wide?: boolean;
+}) {
   const { t } = useI18n();
   const editor = useExerciseEditor();
   if (!editor) return null;
   const meta = editor.questionMeta?.(node) ?? { points: node.points ?? null };
   const typeId = `question-type-${node.id}`;
-  const width = stacked ? "w-44" : "w-52";
+  const width = wide ? "w-full" : stacked ? "w-44" : "w-52";
   return (
     // Stacked in a menu, so the three take one narrow column.
     <span className={cn("inline-flex gap-1.5", stacked ? "flex-col items-stretch" : "flex-wrap items-center")}>
@@ -669,43 +678,48 @@ export function QuestionMetaControls({ node, stacked = false }: { node: Exercise
 }
 
 /**
- * A question's settings, anchored to its number on a section page where no
- * card holds them: type, skill and marks, the host's tools (its settings
- * button, keep or discard) and any action the caller adds. Closes on a press
- * outside or Escape.
+ * A question's settings in a dialog over the page: type, skill and marks, the
+ * host's tools (more settings, keep or discard) and any action the caller adds.
+ * A dialog rather than a menu hanging off the number, so a faded (discarded)
+ * card or a clipping container never touches it.
  */
 export function QuestionMenu({
   node,
+  number,
   onClose,
   extra,
   tools = true,
-  align = "start",
 }: {
   node: ExerciseNode;
+  /** The question's number, for the dialog's title. */
+  number?: number;
   onClose: () => void;
   extra?: ReactNode;
-  /** False where the host's tools already sit beside the menu's opener. */
+  /** False where the host's tools already sit beside the opener. */
   tools?: boolean;
-  /** Which edge of its opener the menu hangs from. */
+  /** Kept for callers; the dialog is centred. */
   align?: "start" | "end";
 }) {
+  const { t } = useI18n();
   const editor = useExerciseEditor();
-  const onPointerDownCapture = useCloseOnOutsidePress(true, onClose);
   if (!editor) return null;
   return (
-    <div
-      role="dialog"
-      onPointerDownCapture={onPointerDownCapture}
-      onClick={(event) => event.stopPropagation()}
-      className={cn(
-        "absolute top-full z-30 mt-2 flex w-60 flex-col gap-2 rounded-2xl border bg-card p-3 text-left text-sm leading-normal shadow-xl",
-        align === "end" ? "right-0" : "left-0",
-      )}
-    >
-      <QuestionMetaControls node={node} stacked />
-      {tools ? <div className="flex flex-wrap items-center gap-1.5">{editor.questionTools?.(node)}</div> : null}
-      {extra}
-    </div>
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {number !== undefined
+              ? t("exercise.edit.questionSettings", "Question {n} settings", { n: number })
+              : t("exercise.edit.metaOpen", "Type, skill and marks")}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-3 text-sm">
+          <QuestionMetaControls node={node} stacked wide />
+          {tools ? <div className="flex flex-wrap items-center gap-2">{editor.questionTools?.(node)}</div> : null}
+          {extra}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -816,9 +830,6 @@ export function QuestionMarker({
         onDragStart={drag?.onDragStart}
         onDragEnd={drag?.onDragEnd}
         onKeyDown={drag?.onKeyDown}
-        // The menu closes itself on a press outside it; this press must not
-        // close it only for the click to open it again.
-        onPointerDown={(event) => (open ? event.stopPropagation() : undefined)}
         onClick={(event) => {
           drag?.onClick?.(event);
           setOpen((current) => !current);
@@ -843,7 +854,7 @@ export function QuestionMarker({
         <span className={cn(discarded && "line-through")}>{number}</span>
       </button>
       {open ? (
-        <QuestionMenu node={node} onClose={close} extra={typeof extra === "function" ? extra(close) : extra} />
+        <QuestionMenu node={node} number={number} onClose={close} extra={typeof extra === "function" ? extra(close) : extra} />
       ) : null}
     </span>
   );

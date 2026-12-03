@@ -589,7 +589,13 @@ export function AiExtract() {
     ),
   };
   const issuesBanner = issues.length ? (
-    <ExtractIssues issues={issues} retrying={retrying} onRetry={(ref) => void importDraft.retry(ref)} />
+    // In the runner's bottom bar: capped, so a long list scrolls instead of pushing the page up.
+    <ExtractIssues
+      issues={issues}
+      retrying={retrying}
+      onRetry={(ref) => void importDraft.retry(ref)}
+      className="max-h-48 overflow-y-auto"
+    />
   ) : null;
 
   /**

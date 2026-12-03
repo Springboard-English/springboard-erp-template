@@ -451,6 +451,29 @@ export function RunnerEditor({
             </Button>
           </div>
         }
+        // Warnings sit with the page controls, not over the questions: the
+        // import's unread sections, a host's notice, a discarded question.
+        strip={
+          mode === "edit" && (banner || selectedOptions?.notice || selectedOptions?.dimmed) ? (
+            <div className="mb-3 flex flex-col gap-2">
+              {banner}
+              {selectedOptions?.notice || selectedOptions?.dimmed ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedOptions?.notice ? (
+                    <span className="rounded-full bg-butter-bg px-4 py-2 text-xs font-extrabold text-ink-700">
+                      {selectedOptions.notice}
+                    </span>
+                  ) : null}
+                  {selectedOptions?.dimmed ? (
+                    <span className="rounded-full bg-butter-bg px-4 py-2 text-xs font-extrabold text-ink-700">
+                      {t("exercise.import.runnerEditor.setAside", "Question {n} is discarded and won’t be saved", { n: selectedIndex + 1 })}
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : undefined
+        }
         footer={
           <PaginationBar
             index={pageIndex}
@@ -480,40 +503,23 @@ export function RunnerEditor({
                 onRemoveCollection={reorder ? onRemoveCollection : undefined}
               />
               {audio ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full"
+                // The question list's pill, so the two read as one pair.
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-border bg-card px-2.5 py-1.5 text-xs font-bold text-foreground transition-colors hover:border-rose-200 sm:gap-2 sm:px-3.5 md:pointer-fine:min-h-9"
                   aria-label={t("exercise.import.runnerEditor.audioLabel", "Audio, {n} recordings", { n: audio.count })}
                   onClick={() => setPanel("audio")}
                 >
                   <Headphones className="size-4" />
                   <span className="max-sm:sr-only">{t("exercise.import.runnerEditor.audio", "Audio")}</span>
                   <span className="font-mono tabular-nums text-muted-foreground">{audio.count}</span>
-                </Button>
+                </button>
               ) : null}
               </div>
             }
           />
         }
       >
-        {mode === "edit" && banner ? <div className="mb-4 shrink-0">{banner}</div> : null}
-        {/* Only what the page itself can't show: a host's warning about the selection. */}
-        {mode === "edit" && (selectedOptions?.notice || selectedOptions?.dimmed) ? (
-          <div className="mb-4 flex shrink-0 flex-wrap items-center gap-2">
-            {selectedOptions?.notice ? (
-              <span className="rounded-full bg-butter-bg px-4 py-2 text-xs font-extrabold text-ink-700">
-                {selectedOptions.notice}
-              </span>
-            ) : null}
-            {selectedOptions?.dimmed ? (
-              <span className="rounded-full bg-muted px-4 py-2 text-xs font-extrabold text-muted-foreground">
-                {t("exercise.import.runnerEditor.setAside", "Question {n} is discarded and won’t be saved", { n: selectedIndex + 1 })}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-
         {pagePending ? (
           // Still being read: the page's place is held so nothing moves when it arrives.
           <div role="status" aria-live="polite" className="space-y-4">

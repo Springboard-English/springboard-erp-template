@@ -92,9 +92,13 @@ export function CollectionContext({
     holder && editor && adding === holder.appsheet_key ? { ...holder, passage: [""] } : null;
   const shown = (holder: CollectionStub | null | undefined): CollectionStub | null =>
     holder?.passage?.length ? holder : pending(holder);
+  // A page whose section and part both carry a passage shows one at a time,
+  // with a switch in the card's top bar; the section's first.
+  const [showPart, setShowPart] = useState(false);
+  const bothPassages = !hidePassage && !preferPartPassage && filled(section) && filled(part);
   const passageHolder = hidePassage
     ? null
-    : preferPartPassage
+    : preferPartPassage || (bothPassages && showPart)
       ? shown(part)
       : (section?.passage?.length ? section : null) ?? pending(section) ?? shown(part);
   const passageLevel = passageHolder && passageHolder.appsheet_key === part?.appsheet_key ? "part" : "section";
@@ -334,6 +338,28 @@ export function CollectionContext({
           title={passageHolder.passage_title}
           owner={{ level: passageLevel, key: passageHolder.appsheet_key }}
         >
+            {bothPassages ? (
+              <div role="tablist" className="flex shrink-0 rounded-full bg-muted p-0.5 text-xs font-bold">
+                {[
+                  { part: false, label: t("exercise.edit.sectionPassage", "Section passage") },
+                  { part: true, label: t("exercise.edit.partPassage", "Part passage") },
+                ].map((tab) => (
+                  <button
+                    key={tab.label}
+                    type="button"
+                    role="tab"
+                    aria-selected={showPart === tab.part}
+                    onClick={() => setShowPart(tab.part)}
+                    className={cn(
+                      "rounded-full px-2.5 py-1 transition-colors",
+                      showPart === tab.part ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             {/* The part's passage is showing, so the page's one Add passage
                 isn't: the section's own is offered here, and replaces it. */}
             {editor && passageLevel === "part" && section && !preferPartPassage && !filled(section) ? (
