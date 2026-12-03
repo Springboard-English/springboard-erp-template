@@ -179,6 +179,8 @@ export interface RunnerEditorProps {
    * passes the paper back in its new order.
    */
   onMoveCollection?: (move: CollectionMove) => void;
+  /** Takes a question off from where the page offers it (a cloze's unplaced tray). */
+  onRemoveQuestion?: (nodeId: string) => void;
   /** With `onMoveCollection`, a Remove on each part and section in the question list. */
   onRemoveCollection?: (collectionKey: string, kind: "part" | "section") => void;
   /** A new question in the page's section (or part), offered under its last question. */
@@ -227,6 +229,7 @@ export function RunnerEditor({
   onReorder,
   onMoveCollection,
   onRemoveCollection,
+  onRemoveQuestion,
   topicPrompts,
   audio,
   pendingIds,
@@ -350,6 +353,7 @@ export function RunnerEditor({
         />
       ),
       onQuestionsReorder: reorder,
+      onRemoveQuestion,
       // The passage card's title is typed into where it shows.
       onPassageTitleChange: onCollectionChange
         ? (collectionKey, title) => onCollectionChange(collectionKey, { passage_title: title.trim() ? title : null })
@@ -386,7 +390,7 @@ export function RunnerEditor({
         </>
       ),
     }),
-    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, onCollectionChange, onAddQuestion, page, collectionByNode, t],
+    [selectedId, onSelect, onNodeChange, onPassageChange, onBlanksMove, questionOptions, topicPrompts, reorder, onCollectionChange, onAddQuestion, page, collectionByNode, onRemoveQuestion, t],
   );
 
   if (!page) return null;

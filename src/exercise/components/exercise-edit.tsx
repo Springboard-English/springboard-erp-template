@@ -76,6 +76,8 @@ export interface ExerciseEditor {
    * tags), shown in its settings dialog under its type and marks.
    */
   questionDetails?: (node: ExerciseNode) => ReactNode;
+  /** Takes a question off (the import discards it; a saved test removes it on save). */
+  onRemoveQuestion?: (nodeId: string) => void;
   /** What of a question's type and marks may change here; see `QuestionMeta`. */
   questionMeta?: (node: ExerciseNode) => QuestionMeta;
   /**

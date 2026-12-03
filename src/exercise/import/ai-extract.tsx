@@ -1832,6 +1832,8 @@ export function AiExtract() {
                             ? undefined
                             : (move) => dispatch({ type: "moveCollection", move: draftMoveFromNav(move, paper.shown) })
                         }
+                        // A question taken off where the page offers it is discarded (Keep brings it back).
+                        onRemoveQuestion={(id) => (dropped.has(id) ? undefined : toggleDropped(id))}
                         // Remove in the question list: the part or section's questions
                         // are discarded (Keep on each brings one back).
                         onRemoveCollection={
