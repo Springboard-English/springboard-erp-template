@@ -1024,7 +1024,7 @@ export function AiExtract() {
           kind: "part",
           title: part.title ?? undefined,
           instruction: part.instruction ?? undefined,
-          passage_title: part.passage_title ?? undefined,
+          passage_title: part.passage_title?.trim() || undefined,
           passage: filledPassage(part.passage),
           position: part.position ?? undefined,
           source: "import",
@@ -1047,7 +1047,7 @@ export function AiExtract() {
           // silently dropped.
           title: section.title ?? undefined,
           instruction: section.instruction ?? undefined,
-          passage_title: section.passage_title ?? undefined,
+          passage_title: section.passage_title?.trim() || undefined,
           passage: filledPassage(keptPassage(section.ref, section.passage)),
           info: section.info ?? undefined,
           prompts: section.info?.layout === "topic-pool" ? cleanPrompts(section.prompts) ?? undefined : undefined,
