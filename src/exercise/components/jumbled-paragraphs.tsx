@@ -109,7 +109,7 @@ export function JumbledParagraphs({
                           onClear={() => onChange(node.id, null)}
                         />
                         {item ? (
-                          <span className="min-w-0 text-sm leading-6 text-foreground">
+                          <span className="min-w-0 text-justify text-sm leading-6 text-foreground">
                             {item.label}
                           </span>
                         ) : null}

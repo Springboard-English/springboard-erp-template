@@ -149,7 +149,7 @@ export function GappedTextSection({
           // Not `overflow-hidden`: a gap's settings menu hangs below its marker.
           <div className="rounded-2xl border bg-card shadow-sm">
             <PassageCardHeader title={title} owner={owner}>{headerAction}</PassageCardHeader>
-            <div className="p-5 text-base leading-8 text-foreground sm:p-6">
+            <div className="p-5 text-justify text-base leading-8 text-foreground sm:p-6">
             {chunks ? (
               chunks.map((chunk, index) => (
                 <span key={index}>
