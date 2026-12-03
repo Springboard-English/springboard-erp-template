@@ -8,7 +8,7 @@ import { useI18n } from "../../context/I18nContext";
 import { joinGapMarkerSplit, splitPassageOnGapMarkers } from "../lib/gap-token";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { optionLetters } from "../lib/option-letters";
-import { EditableText, QuestionMarker } from "./exercise-edit";
+import { EditableText, QuestionMarker, QuestionSettingsButton } from "./exercise-edit";
 import { PassageCardHeader, type PassageOwner } from "./passage-card-header";
 
 // A gapped-text section: a passage with whole paragraphs removed, refilled from
@@ -121,6 +121,8 @@ export function GappedTextSection({
         disabled={mode !== "practice"}
         onClear={() => onChange(nodes[index].id, null)}
       />
+      {/* The gap's question settings, after its slot. */}
+      <QuestionSettingsButton node={nodes[index]} number={numbers[index]} />
     </span>
   );
 
