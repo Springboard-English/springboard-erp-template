@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Input } from "../../components/ui/input";
 import { useI18n } from "../../context/I18nContext";
@@ -28,6 +28,7 @@ import {
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 import { ClickableSentence, type HighlightRun } from "./clickable-sentence";
 import { EditableText, QuestionMarker, useExerciseEditor } from "./exercise-edit";
+import { PassageCardHeader, type PassageOwner } from "./passage-card-header";
 import { Button } from "../../components/ui/button";
 
 // A paragraph-wide error hunt as the STUDENT sits it: "the passage below
@@ -56,7 +57,16 @@ export function ErrorHuntSection({
   answers,
   onChange,
   mode = "practice",
+  title = null,
+  owner,
+  headerAction,
 }: {
+  /** The passage's title, in its card's top bar like every passage's. */
+  title?: string | null;
+  /** The section the passage belongs to, for the editor's label and title edits. */
+  owner?: PassageOwner;
+  /** The card's own controls, such as the editor's "Edit passage". */
+  headerAction?: ReactNode;
   /** The section's passage — the paragraph the mistakes are hidden in. */
   passage: string[] | null;
   nodes: ErrorHuntNode[];
@@ -173,20 +183,23 @@ export function ErrorHuntSection({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border-2 bg-card p-4 shadow-sm sm:p-5">
-        {editing ? (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-extrabold text-muted-foreground">
-              {marking
-                ? t("exercise.edit.huntMarking", "Click the words of mistake {n} in the passage.", { n: numbers[activeIndex] })
-                : t("exercise.edit.huntInline", "Type in the passage to change it. Click a mistake to mark its words; its number below holds its settings.")}
-            </p>
-            {marking ? (
-              <Button type="button" size="sm" onClick={() => setMarking(false)}>
-                {t("exercise.edit.done", "Done")}
-              </Button>
-            ) : null}
-          </div>
+      {/* The same passage card as every passage: its title and controls in
+          the top bar, the clickable text inside. */}
+      <div className="rounded-2xl border bg-card shadow-sm">
+        <PassageCardHeader title={title} owner={owner}>
+          {marking ? (
+            <Button type="button" size="sm" onClick={() => setMarking(false)}>
+              {t("exercise.edit.done", "Done")}
+            </Button>
+          ) : (
+            headerAction
+          )}
+        </PassageCardHeader>
+        <div className="p-4 sm:p-5">
+        {marking ? (
+          <p className="mb-3 text-[11px] font-extrabold text-muted-foreground">
+            {t("exercise.edit.huntMarking", "Click the words of mistake {n} in the passage.", { n: numbers[activeIndex] })}
+          </p>
         ) : null}
         {/* Edit mode, not marking: the unmarked text typed in place, each
             mistake a chip that arms marking its row. */}
@@ -243,6 +256,7 @@ export function ErrorHuntSection({
             runs={runs}
           />
         )}
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -259,7 +273,7 @@ export function ErrorHuntSection({
                 isActive ? "border-lav-300 bg-lav-bg/40" : "border-border bg-card",
               )}
             >
-              {editing ? (
+              {editor && mode === "practice" ? (
                 // In edit mode the number is the question's marker: its type
                 // and marks, and marking its words in the passage.
                 <QuestionMarker
@@ -273,7 +287,10 @@ export function ErrorHuntSection({
                       size="sm"
                       onClick={() => {
                         close();
-                        markRow(index);
+                        // While its text is typed into, marking takes over the
+                        // passage; otherwise a click on a word answers the row.
+                        if (editing) markRow(index);
+                        else setActiveRowId(node.id);
                       }}
                     >
                       {t("exercise.edit.markWords", "Mark its words in the passage")}
