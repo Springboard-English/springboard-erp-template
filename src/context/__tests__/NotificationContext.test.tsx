@@ -109,6 +109,27 @@ describe("NotificationProvider", () => {
         expect(screen.getAllByTestId("notification-toast")).toHaveLength(1);
     });
 
+    it("fetches again after the running fetch when an event lands mid-fetch", async () => {
+        let release: (list: UserNotification[]) => void = () => {};
+        fetchMock.mockImplementationOnce(() => new Promise<UserNotification[]>((resolve) => (release = resolve)));
+        render(
+            <NotificationProvider>
+                <div />
+            </NotificationProvider>,
+        );
+        // The stream's `ready` and a notice both arrive before the first fetch returns.
+        fetchMock.mockResolvedValueOnce([notice("fresh"), notice("old")]);
+        await act(async () => {
+            liveState.onEvent?.({ type: "ready" });
+            liveState.onEvent?.({ type: "status", topic: "notification:u-1", status: "new" });
+        });
+        await act(async () => {
+            release([notice("old")]);
+        });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(screen.getAllByTestId("notification-toast")[0].textContent).toContain("Notice fresh");
+    });
+
     it("closes a toast on its button and leaves the notice in the centre", async () => {
         fetchMock.mockResolvedValueOnce([]);
         render(
