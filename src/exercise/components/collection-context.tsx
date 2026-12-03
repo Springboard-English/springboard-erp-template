@@ -334,6 +334,14 @@ export function CollectionContext({
           title={passageHolder.passage_title}
           owner={{ level: passageLevel, key: passageHolder.appsheet_key }}
         >
+            {/* The part's passage is showing, so the page's one Add passage
+                isn't: the section's own is offered here, and replaces it. */}
+            {editor && passageLevel === "part" && section && !preferPartPassage && !filled(section) ? (
+              <Button type="button" size="sm" variant="ghost" onClick={() => add(section.appsheet_key)}>
+                <Plus className="size-4" />
+                {t("exercise.edit.addSectionPassage", "Add section passage")}
+              </Button>
+            ) : null}
             {editor ? (
               <Button
                 type="button"

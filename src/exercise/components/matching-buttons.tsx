@@ -155,7 +155,10 @@ export function MatchingButtons({
                           : isWrongPick
                             ? "border-error bg-error-bg text-error line-through"
                             : picked
-                              ? "border-rose-400 bg-rose-600 text-white shadow-sm"
+                              ? // In the editor the pick is the answer key, so it reads as correct.
+                                editor
+                                ? "border-success bg-success text-white shadow-sm"
+                                : "border-rose-400 bg-rose-600 text-white shadow-sm"
                               : "border-border bg-card text-foreground hover:border-rose-300",
                       )}
                     >

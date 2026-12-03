@@ -160,7 +160,8 @@ export function MultiSelectSection({
                 mode === "practice" && "cursor-pointer",
                 mode === "practice" && !pictured && "hover:translate-x-1",
                 mode !== "result" && !isSelected && "border-border hover:border-rose-300",
-                mode !== "result" && isSelected && "border-rose-500 bg-rose-50",
+                // In the editor the picks are the answer key, so they read as correct.
+                mode !== "result" && isSelected && (editor ? "border-success bg-success-bg" : "border-rose-500 bg-rose-50"),
                 mode === "result" && isCorrect && "border-success bg-success-bg",
                 mode === "result" && isWrongPick && "border-error bg-error-bg",
                 mode === "result" && !isCorrect && !isWrongPick && "border-border",
@@ -169,7 +170,7 @@ export function MultiSelectSection({
               <span
                 className={cn(
                   "grid size-7 shrink-0 place-items-center rounded-[9px] bg-muted text-[13px] font-extrabold text-ink-700",
-                  mode !== "result" && isSelected && "bg-rose-600 text-white",
+                  mode !== "result" && isSelected && (editor ? "bg-success text-white" : "bg-rose-600 text-white"),
                   mode === "result" && isCorrect && "bg-success text-white",
                 )}
               >

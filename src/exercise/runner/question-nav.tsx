@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { GripVertical, LayoutGrid, PanelLeftClose } from "lucide-react";
+import { GripVertical, LayoutGrid, PanelLeftClose, Trash2 } from "lucide-react";
 import {
   DndContext,
   KeyboardSensor,
@@ -77,6 +77,11 @@ export interface QuestionNavPanelProps {
    * of `onReorder`; the host moves the collection and passes the new paper.
    */
   onMoveCollection?: (move: CollectionMove) => void;
+  /**
+   * With `onMoveCollection`, a Remove on each part and section heading in
+   * the movable list; the host confirms and takes it off.
+   */
+  onRemoveCollection?: (collectionKey: string, kind: "part" | "section") => void;
   /** Shows a Hide button in the docked column's header. */
   onHide?: () => void;
   /** A column in the layout from `md` up (hidden below it) instead of overlay content. */
@@ -221,6 +226,26 @@ function NavRun({
 type RunProps = Omit<Parameters<typeof NavRun>[0], "group">;
 
 /** A section's heading and chips in a card that drags by its grip within its part. */
+/** The host's Remove for a part or section in the movable list; null hides it. */
+const RemoveCollectionContext = createContext<QuestionNavPanelProps["onRemoveCollection"] | null>(null);
+
+/** A part's or section's Remove in the movable list, when the host offers one. */
+function RemoveCollectionButton({ collectionKey, kind }: { collectionKey: string | null | undefined; kind: "part" | "section" }) {
+  const { t } = useI18n();
+  const remove = useContext(RemoveCollectionContext);
+  if (!remove || !collectionKey) return null;
+  return (
+    <button
+      type="button"
+      className={cn(buttonTarget, "grid shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-error-bg hover:text-error")}
+      aria-label={kind === "part" ? t("exercise.questionNav.removePart", "Remove this part") : t("exercise.questionNav.removeSection", "Remove this section")}
+      onClick={() => remove(collectionKey, kind)}
+    >
+      <Trash2 className="size-4" />
+    </button>
+  );
+}
+
 function SectionCard({ id, group, run }: { id: string; group: NavGroup; run: RunProps }) {
   const { t } = useI18n();
   const drag = useSortable({ id });
@@ -250,6 +275,7 @@ function SectionCard({ id, group, run }: { id: string; group: NavGroup; run: Run
         <p className="line-clamp-2 min-w-0 flex-1 pt-2.5 text-xs font-bold text-muted-foreground md:pointer-fine:pt-2">
           {heading || t("exercise.questionNav.untitledSection", "Section")}
         </p>
+        <RemoveCollectionButton collectionKey={group.section?.appsheet_key} kind="section" />
       </div>
       <NavRun group={group} {...run} />
     </div>
@@ -335,6 +361,7 @@ function MovablePart({ unit, run, target }: { unit: NavPartUnit; run: RunProps; 
         <p className="min-w-0 flex-1 truncate text-[11px] font-extrabold text-rose-700">
           {collectionHeading(first.part, t).part || t("exercise.questionNav.untitledPart", "Part")}
         </p>
+        <RemoveCollectionButton collectionKey={unit.partKey} kind="part" />
       </div>
       <SortableContext items={unit.sections.map(sectionDragId)} strategy={verticalListSortingStrategy}>
         {unit.blocks.map((block) => (
@@ -454,6 +481,7 @@ export function QuestionNavPanel({
   states = "answers",
   onReorder,
   onMoveCollection,
+  onRemoveCollection,
   onHide,
   docked = false,
   untitled = false,
@@ -484,7 +512,9 @@ export function QuestionNavPanel({
           "Drag a part by its handle to reorder the parts. Drag a section card by its handle within its part or onto another part. Drag a question number to move it within its section.",
         )}
       </p>
-      <MovableCollections groups={groups} run={run} onMove={onMoveCollection} />
+      <RemoveCollectionContext.Provider value={onRemoveCollection ?? null}>
+        <MovableCollections groups={groups} run={run} onMove={onMoveCollection} />
+      </RemoveCollectionContext.Provider>
     </div>
   ) : onReorder ? (
     <div className="space-y-4">
@@ -603,6 +633,7 @@ export function QuestionNav({
   states = "answers",
   onReorder,
   onMoveCollection,
+  onRemoveCollection,
   dock,
 }: {
   /** Each question's part/section, so the numbers sit under their headings. */
@@ -620,6 +651,8 @@ export function QuestionNav({
   onReorder?: QuestionNavPanelProps["onReorder"];
   /** As on `QuestionNavPanel`. */
   onMoveCollection?: QuestionNavPanelProps["onMoveCollection"];
+  /** As on `QuestionNavPanel`. */
+  onRemoveCollection?: QuestionNavPanelProps["onRemoveCollection"];
   /**
    * The docked column's visibility from `md` up. Without `onShownChange` the
    * column can't be hidden and the toggle only reports the position there.
@@ -693,6 +726,7 @@ export function QuestionNav({
                   states={states}
                   onReorder={onReorder}
                   onMoveCollection={onMoveCollection}
+                  onRemoveCollection={onRemoveCollection}
                 />
               </div>
             </>,

@@ -3,7 +3,7 @@ import type { ExerciseNode } from "../lib/exercises";
 import { promptDensity, promptTextClass } from "../lib/prompt-scale";
 
 import { Frame, type SubProps } from "./frame";
-import { EditableText, useNodeEdit } from "./exercise-edit";
+import { EditableText, useExerciseEditor, useNodeEdit } from "./exercise-edit";
 import { useI18n } from "../../context/I18nContext";
 
 // true-false-not-given: one statement, three fixed choices. The passage the
@@ -18,6 +18,7 @@ const CHOICES = [
 ] as const;
 
 export function TrueFalse({ node, mode, value, onChange }: SubProps<TfngNode>) {
+  const editor = useExerciseEditor();
   const { t } = useI18n();
   const edit = useNodeEdit(node);
   const chosen = typeof value === "string" ? value : "";
@@ -53,7 +54,10 @@ export function TrueFalse({ node, mode, value, onChange }: SubProps<TfngNode>) {
               className={cn(
                 "rounded-sm border-2 px-4 py-3 text-[15px] font-bold transition-all duration-200 ease-bounce",
                 selected
-                  ? "border-rose-500 bg-rose-50 text-rose-700"
+                  ? // In the editor the pick is the answer key, so it reads as correct.
+                    editor
+                    ? "border-success bg-success-bg text-success"
+                    : "border-rose-500 bg-rose-50 text-rose-700"
                   : "border-border text-foreground hover:border-rose-300 hover:-translate-y-0.5",
                 showResult && isCorrect && "border-success bg-success-bg",
                 showResult && selected && !isCorrect && "border-error bg-error-bg",
