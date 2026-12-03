@@ -1,5 +1,5 @@
+import { X } from "lucide-react";
 import { useState } from "react";
-import { GripVertical } from "lucide-react";
 
 import { Input } from "../../components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
@@ -19,7 +19,8 @@ import { optionLetters } from "../lib/option-letters";
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 
 import { RootPick } from "./root-pick";
-import { EditableText, QuestionMenu, useExerciseEditor } from "./exercise-edit";
+import { EditableText, QuestionMarker, useExerciseEditor } from "./exercise-edit";
+import { PassageCardHeader } from "./passage-card-header";
 import { Button } from "../../components/ui/button";
 import { gapIntoWord, gapOntoWord, gapPieces, moveGap, piecesText } from "../lib/gap-move";
 import { countGapTokens } from "../lib/gap-token";
@@ -252,7 +253,10 @@ export function ClozeSection({
   mode = "practice",
   rootBank = null,
   editKey,
+  title = null,
 }: {
+  /** The passage's title, in the card's top bar like every passage's. */
+  title?: string | null;
   /**
    * The section's key in edit mode: its blanks then drag between words (or
    * move with the arrow keys), and a blank then a word makes that word its
@@ -279,7 +283,6 @@ export function ClozeSection({
   // The passage's text is typed into only after "Edit passage".
   const [textEditing, setTextEditing] = useState(false);
   // The blank whose settings are open, anchored to its number.
-  const [menuFor, setMenuFor] = useState<number | null>(null);
   const fullText = (passage ?? []).join("\n\n").trim();
   const tokenCount = countGapTokens(fullText);
   // A passage with no blanks yet is editable too when nothing else places its
@@ -294,7 +297,11 @@ export function ClozeSection({
   const words = pieces.map((piece, at) => (piece.kind === "word" ? at : -1)).filter((at) => at >= 0);
   // Tokens fill questions in order, so the questions past the last token have
   // no blank in the text yet: they wait above the passage to be placed.
-  const unplacedInText = editing ? nodes.map((_, index) => index).filter((index) => index >= tokenCount) : [];
+  const unplacedInText = editing
+    ? nodes
+        .map((_, index) => index)
+        .filter((index) => index >= tokenCount && !editor?.questionMeta?.(nodes[index]).discarded)
+    : [];
   // Every question goes in the order, the unplaced ones last, so a host that
   // sorts by it keeps them after the placed ones instead of shuffling them in.
   const ids = (order: number[]) =>
@@ -344,69 +351,58 @@ export function ClozeSection({
     const target = words[position + direction];
     if (target !== undefined) move(gap, target);
   };
-  /** A blank's number: a plain badge, or in edit mode the handle that moves it. */
+  /**
+   * A blank's number: its marker, which in edit mode also drags the blank to
+   * another word (or nudges it with the arrow keys) and opens its settings.
+   */
   const badge = (index: number, pieceAt?: number) =>
-    editing && pieceAt !== undefined ? (
-      <span className="relative inline-flex">
-      <button
-        type="button"
-        draggable
-        onDragStart={(event) => {
-          event.dataTransfer.setData("text/plain", String(index));
-          event.dataTransfer.effectAllowed = "move";
-          setDragging(index);
-        }}
-        onDragEnd={() => {
-          setDragging(null);
-          setOver(null);
-        }}
-        onClick={() => {
-          setArmed(null);
-          setMenuFor((current) => (current === index ? null : index));
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-            event.preventDefault();
-            nudge(pieceAt, index, event.key === "ArrowLeft" ? -1 : 1);
-          }
-        }}
-        aria-label={t("exercise.edit.blank", "Blank {n}, drag to move", { n: numbers[index] ?? index + 1 })}
-        aria-expanded={menuFor === index}
-        className={cn(
-          "mr-1 inline-flex h-6 shrink-0 cursor-grab items-center gap-0.5 rounded-full px-1.5 text-[10px] font-extrabold active:cursor-grabbing",
-          armed === index ? "bg-rose-600 text-white" : "bg-rose-100 text-rose-700 hover:bg-rose-200",
-        )}
-      >
-        <GripVertical className="size-3" aria-hidden />
-        {numbers[index]}
-      </button>
-      {menuFor === index && nodes[index] ? (
-        <QuestionMenu
-          node={nodes[index]}
-          onClose={() => setMenuFor(null)}
-          extra={
-            isChoice(nodes[index]) ? null : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setMenuFor(null);
-                  setArmed(index);
-                }}
-              >
-                {t("exercise.edit.pickWord.action", "Make another word this blank")}
-              </Button>
-            )
-          }
-        />
-      ) : null}
-      </span>
-    ) : (
-      <span className="mr-1 grid size-5 shrink-0 place-items-center rounded-full bg-rose-100 text-[10px] font-extrabold text-rose-700">
-        {numbers[index]}
-      </span>
-    );
+    nodes[index] ? (
+      <QuestionMarker
+        node={nodes[index]}
+        number={numbers[index] ?? index + 1}
+        className="mr-1"
+        active={armed === index}
+        move={
+          editing && pieceAt !== undefined
+            ? {
+                onDragStart: (event) => {
+                  event.dataTransfer.setData("text/plain", String(index));
+                  event.dataTransfer.effectAllowed = "move";
+                  setDragging(index);
+                },
+                onDragEnd: () => {
+                  setDragging(null);
+                  setOver(null);
+                },
+                onClick: () => setArmed(null),
+                onKeyDown: (event) => {
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    event.preventDefault();
+                    nudge(pieceAt, index, event.key === "ArrowLeft" ? -1 : 1);
+                  }
+                },
+              }
+            : undefined
+        }
+        extra={
+          isChoice(nodes[index])
+            ? null
+            : (close: () => void) => (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    close();
+                    setArmed(index);
+                  }}
+                >
+                  {t("exercise.edit.pickWord.action", "Make another word this blank")}
+                </Button>
+              )
+        }
+      />
+    ) : null;
   const blank = (index: number, pieceAt?: number) => {
     const node = nodes[index];
     const raw = answers[node.id];
@@ -508,11 +504,18 @@ export function ClozeSection({
 
   const text = (passage ?? []).join("\n\n").trim();
 
-  const wrapper = "rounded-2xl border bg-card p-5 text-base leading-[2.4] text-foreground shadow-sm sm:p-7";
+  // The passage is a card with the same top bar as every passage, which holds
+  // its title and, in the editor, Edit passage. Not `overflow-hidden`: a
+  // blank's settings menu hangs out of it.
+  const card = "rounded-2xl border bg-card shadow-sm";
+  const wrapper = "p-5 text-justify text-base leading-[2.4] text-foreground sm:p-7";
+  const owner = editKey ? { level: "section" as const, key: editKey } : undefined;
 
   // No passage: reconstruct the sentence from each gap's before/after.
   if (!text) {
     return (
+      <div className={card}>
+        {title?.trim() || owner ? <PassageCardHeader title={title} owner={owner} /> : null}
       <div className={wrapper}>
         {nodes.map((node, index) => (
           <span key={node.id}>
@@ -529,39 +532,79 @@ export function ClozeSection({
           </span>
         ))}
       </div>
+      </div>
     );
   }
 
   if (editing) {
     // Read-only by default: blanks drag between words, and a blank's number
-    // opens its settings. "Edit passage" makes the text between the blanks
-    // typed into in place; "Done" goes back.
+    // opens its settings. "Edit passage" shows the raw text with its `{gap}`
+    // tokens, typed into in place; "Done" goes back.
     const canonical = piecesText(pieces);
-    const runs = canonical.split("{gap}");
-    const changeRun = (run: number, value: string) => {
-      if (!editor || !editKey) return;
-      const next = runs.map((current, i) => (i === run ? value : current)).join("{gap}");
-      editor.onPassageChange(editKey, splitPassage(next) ?? [next]);
-    };
     const missing = (key: number) => (
       // A token with no question to fill it (more blanks than questions).
       <span key={key} className="rounded-sm border-2 border-dashed border-error px-2 text-xs font-bold text-error">{"{gap}"}</span>
     );
     return (
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Only what the teacher is in the middle of: no standing hint. */}
+        {textEditing || armed !== null ? (
           <p className="text-[11px] font-extrabold text-muted-foreground">
             {textEditing
-              ? t("exercise.edit.typePassage", "Type in the passage to change it. Enter starts a new paragraph.")
+              ? t("exercise.edit.typePassage", "Type in the passage to change it; each {gap} is a question's place. Enter starts a new paragraph.")
               : armed !== null && armed >= tokenCount
                 ? nodes[armed] && isChoice(nodes[armed])
                   ? t("exercise.edit.placeBefore", "Click the word that question {n}'s blank should go before.", { n: numbers[armed] ?? armed + 1 })
                   : t("exercise.edit.placeWord", "Click the word that question {n} should replace. That word becomes its answer.", { n: numbers[armed] ?? armed + 1 })
-                : armed !== null
-                  ? t("exercise.edit.pickWord", "Click the word that blank {n} should be. Its old answer goes back into the text.", { n: numbers[armed] ?? armed + 1 })
-                  : t("exercise.edit.dragBlanksMenu", "Drag a blank's number before another word to move it, or use the arrow keys. Click the number for its settings.")}
+                : t("exercise.edit.pickWord", "Click the word that blank {n} should be. Its old answer goes back into the text.", { n: numbers[armed ?? 0] ?? (armed ?? 0) + 1 })}
           </p>
-          <div className="flex items-center gap-2">
+        ) : null}
+        {unplacedInText.length ? (
+          // Questions with no blank in the text yet, such as one just added:
+          // pinned to the top of the scroll so it stays in view while the
+          // word is found further down.
+          <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50 px-3 py-2 shadow-md">
+            <p className="text-[11px] font-extrabold text-rose-700">
+              {unplacedInText.every((index) => isChoice(nodes[index]))
+                ? t("exercise.edit.notInTextChoice", "Not in the passage yet: click a question, then the word its blank goes before.")
+                : t("exercise.edit.notInText", "Not in the passage yet: click a question, then the word it should replace.")}
+            </p>
+            {unplacedInText.map((index) => (
+              <span key={nodes[index].id} className="inline-flex items-center gap-0.5">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={armed === index ? "default" : "outline"}
+                  aria-pressed={armed === index}
+                  aria-label={t("exercise.edit.placeQuestion", "Place question {n} in the passage", { n: numbers[index] ?? index + 1 })}
+                  onClick={() => {
+                    setTextEditing(false);
+                    setArmed((current) => (current === index ? null : index));
+                  }}
+                >
+                  {numbers[index] ?? index + 1}
+                </Button>
+                {editor?.onRemoveQuestion ? (
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-7 text-muted-foreground hover:text-error"
+                    aria-label={t("exercise.edit.removeQuestion", "Remove question {n}", { n: numbers[index] ?? index + 1 })}
+                    onClick={() => {
+                      if (armed === index) setArmed(null);
+                      editor.onRemoveQuestion?.(nodes[index].id);
+                    }}
+                  >
+                    <X className="size-4" />
+                  </Button>
+                ) : null}
+              </span>
+            ))}
+          </div>
+        ) : null}
+        <div className={card}>
+          <PassageCardHeader title={title} owner={owner}>
             {armed !== null ? (
               <Button type="button" size="sm" variant="ghost" onClick={() => setArmed(null)}>
                 {t("exercise.edit.cancel", "Cancel")}
@@ -570,51 +613,28 @@ export function ClozeSection({
             <Button type="button" size="sm" variant={textEditing ? "default" : "outline"} onClick={() => setTextEditing((value) => !value)}>
               {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
             </Button>
-          </div>
-        </div>
-        {unplacedInText.length ? (
-          // Questions with no blank in the text yet, such as one just added.
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border-2 border-dashed border-rose-300 bg-rose-50 px-3 py-2">
-            <p className="text-[11px] font-extrabold text-rose-700">
-              {unplacedInText.every((index) => isChoice(nodes[index]))
-                ? t("exercise.edit.notInTextChoice", "Not in the passage yet: click a question, then the word its blank goes before.")
-                : t("exercise.edit.notInText", "Not in the passage yet: click a question, then the word it should replace.")}
-            </p>
-            {unplacedInText.map((index) => (
-              <Button
-                key={nodes[index].id}
-                type="button"
-                size="sm"
-                variant={armed === index ? "default" : "outline"}
-                aria-pressed={armed === index}
-                aria-label={t("exercise.edit.placeQuestion", "Place question {n} in the passage", { n: numbers[index] ?? index + 1 })}
-                onClick={() => {
-                  setTextEditing(false);
-                  setMenuFor(null);
-                  setArmed((current) => (current === index ? null : index));
-                }}
-              >
-                {numbers[index] ?? index + 1}
-              </Button>
-            ))}
-          </div>
-        ) : null}
+          </PassageCardHeader>
         <div className={cn(wrapper, "whitespace-pre-wrap")}>
           {textEditing
-            ? runs.map((run, i) => (
-                <span key={i}>
-                  <EditableText
-                    value={run}
-                    multiline
-                    label={t("exercise.edit.passageText", "Passage text")}
-                    onChange={(value) => changeRun(i, value)}
-                  />
-                  {i < runs.length - 1 ? (nodes[i] ? <span>{blank(i)}</span> : missing(i)) : null}
-                </span>
-              ))
+            ? (
+                // The raw passage, each question's place a `{gap}` token: typed
+                // around, moved or deleted like any other text.
+                <EditableText
+                  value={canonical}
+                  multiline
+                  label={t("exercise.edit.passageText", "Passage text")}
+                  onChange={(value) => editor && editKey && editor.onPassageChange(editKey, splitPassage(value) ?? [value])}
+                />
+              )
             : pieces.map((piece, at) => {
                 if (piece.kind === "space") return <span key={at}>{piece.text}</span>;
-                if (piece.kind === "gap") return nodes[piece.index] ? <span key={at}>{blank(piece.index, at)}</span> : missing(at);
+                if (piece.kind === "gap") {
+                  const node = nodes[piece.index];
+                  if (!node) return missing(at);
+                  // A discarded or removed question's gap goes with it.
+                  if (editor?.questionMeta?.(node).discarded) return null;
+                  return <span key={at}>{blank(piece.index, at)}</span>;
+                }
                 return (
                   <span
                     key={at}
@@ -642,6 +662,7 @@ export function ClozeSection({
                 );
               })}
         </div>
+        </div>
       </div>
     );
   }
@@ -650,14 +671,17 @@ export function ClozeSection({
 
   return (
     <div className="space-y-4">
-      <div className={cn(wrapper, "whitespace-pre-wrap")}>
-        {segments.map((segment, k) =>
-          "text" in segment ? (
-            <span key={k}>{segment.text}</span>
-          ) : (
-            <span key={k}>{blank(segment.gap)}</span>
-          ),
-        )}
+      <div className={card}>
+        <PassageCardHeader title={title} owner={owner} />
+        <div className={cn(wrapper, "whitespace-pre-wrap")}>
+          {segments.map((segment, k) =>
+            "text" in segment ? (
+              <span key={k}>{segment.text}</span>
+            ) : (
+              <span key={k}>{blank(segment.gap)}</span>
+            ),
+          )}
+        </div>
       </div>
 
       {/* Gaps whose anchor wasn't found in the passage still need answering. */}

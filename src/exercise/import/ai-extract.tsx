@@ -63,7 +63,7 @@ import {
   IMPORT_NEW_TEST as NEW_TEST,
   IMPORT_NO_TEST as NO_TEST,
 } from "./save-import-dialog";
-import { Input, Label } from "../../exports";
+import { Input } from "../../exports";
 import { Textarea } from "../../exports";
 import { PartTimerFields } from "./part-timer-fields";
 import { EMPTY_PART_TIMERS, partTimersBody } from "./part-timers";
@@ -100,7 +100,7 @@ import { chainsBy } from "./save-chains";
 import { nodeToExercisePost } from "./exercise-import";
 
 import { blankNodeOfType, QUESTION_TYPE_LABELS } from "./exercise-draft";
-import { MARKS_STEP, marksFromInput } from "./marks";
+import { CollectionSettingsFields, SectionSettingsBar } from "./collection-settings";
 import { PassageEditor } from "./passage-editor";
 import { ExtractIssues, type LabelledIssue } from "./extract-issues";
 import { QuickKeyDialog } from "./quick-key-dialog";
@@ -589,7 +589,13 @@ export function AiExtract() {
     ),
   };
   const issuesBanner = issues.length ? (
-    <ExtractIssues issues={issues} retrying={retrying} onRetry={(ref) => void importDraft.retry(ref)} />
+    // In the runner's bottom bar: capped, so a long list scrolls instead of pushing the page up.
+    <ExtractIssues
+      issues={issues}
+      retrying={retrying}
+      onRetry={(ref) => void importDraft.retry(ref)}
+      className="max-h-48 overflow-y-auto"
+    />
   ) : null;
 
   /**
@@ -758,27 +764,6 @@ export function AiExtract() {
   // Verifying an extraction is exactly when a wrong prompt or key surfaces, so
   // the review lets the teacher fix the whole draft node in place (prompt,
   // options, answer). The saved question (nodeToExercisePost) carries it.
-  // What every question in the active section is worth, or null when they
-  // differ. A section is a single-type run and papers price them as one
-  // ("Questions 1-10, 1 mark each"), so the shared value is the useful reading;
-  // "mixed" is the honest answer to the rest and must not be shown as a number
-  // a teacher could unknowingly flatten the run with.
-  const sectionMarks = useMemo(() => {
-    const items = activeSection ? (units[activeSection.ref]?.items ?? []) : [];
-    if (!items.length) return null;
-    const first = items[0].node.points;
-    return items.every((item) => item.node.points === first) ? first : null;
-  }, [activeSection, units]);
-
-  const setSectionMarks = (ref: string, points: number) => dispatch({ type: "setSectionMarks", ref, points });
-  // Any section's shared mark, or null when its questions disagree (the heading drop-down's field).
-  const marksOf = (ref: string): number | null => {
-    const items = units[ref]?.items ?? [];
-    if (!items.length) return null;
-    const first = items[0].node.points;
-    return items.every((item) => item.node.points === first) ? first : null;
-  };
-
   const updateNode = (nodeId: string, node: ExerciseNode) => dispatch({ type: "updateNode", id: nodeId, node });
 
   // Add a question by hand, in the review. A paper almost always has one the
@@ -1045,8 +1030,8 @@ export function AiExtract() {
           kind: "part",
           title: part.title ?? undefined,
           instruction: part.instruction ?? undefined,
-          passage_title: part.passage_title ?? undefined,
-          passage: part.passage ?? undefined,
+          passage_title: part.passage_title?.trim() || undefined,
+          passage: filledPassage(part.passage),
           position: part.position ?? undefined,
           source: "import",
           ...libraryScope,
@@ -1068,8 +1053,8 @@ export function AiExtract() {
           // silently dropped.
           title: section.title ?? undefined,
           instruction: section.instruction ?? undefined,
-          passage_title: section.passage_title ?? undefined,
-          passage: keptPassage(section.ref, section.passage) ?? undefined,
+          passage_title: section.passage_title?.trim() || undefined,
+          passage: filledPassage(keptPassage(section.ref, section.passage)),
           info: section.info ?? undefined,
           prompts: section.info?.layout === "topic-pool" ? cleanPrompts(section.prompts) ?? undefined : undefined,
           position: section.position ?? undefined,
@@ -1754,24 +1739,35 @@ export function AiExtract() {
                           </Button>
                         }
                         onCollectionChange={(ref, patch) => updateCollection(ref, patch)}
-                        sectionSettings={(stub) => {
-                          if (!stub) return null;
-                          const section = stub.kind === "section" ? collections.find((c) => c.ref === stub.appsheet_key) : undefined;
-                          const partRef = stub.kind === "part" ? stub.appsheet_key : (stub.parent?.appsheet_key ?? null);
-                          // Everything the settings pane held, in the drop-down itself.
-                          const part = partRef ? collections.find((c) => c.ref === partRef) ?? null : null;
-                          return (
-                            <HeadingExtras
-                              part={part}
-                              section={section ?? null}
+                        // A part's or section's settings, from its gear in the heading or the question list.
+                        collectionSettings={(stub) => {
+                          const collection = collections.find((c) => c.ref === stub.appsheet_key);
+                          if (!collection) return null;
+                          return stub.kind === "part" ? (
+                            <CollectionSettingsFields part={collection} section={null} onChange={updateCollection} sectionTypes={[]} hunt={false} />
+                          ) : (
+                            <CollectionSettingsFields
+                              part={null}
+                              section={collection}
                               onChange={updateCollection}
-                              sectionTypes={section ? sectionTypesOf(section.ref) : []}
-                              hunt={section ? huntRefs.has(section.ref) : false}
+                              sectionTypes={sectionTypesOf(collection.ref)}
+                              hunt={huntRefs.has(collection.ref)}
                               onHuntChange={setHunt}
-                              marks={section ? marksOf(section.ref) : null}
-                              onMarksChange={setSectionMarks}
                             />
                           );
+                        }}
+                        sectionBar={(stub) => {
+                          const section =
+                            stub?.kind === "section" ? collections.find((c) => c.ref === stub.appsheet_key) : undefined;
+                          return section ? (
+                            <SectionSettingsBar
+                              section={section}
+                              onChange={updateCollection}
+                              sectionTypes={sectionTypesOf(section.ref)}
+                              hunt={huntRefs.has(section.ref)}
+                              onHuntChange={setHunt}
+                            />
+                          ) : null;
                         }}
                         topicPrompts={(ref) => {
                           const pool = collections.find((c) => c.ref === ref);
@@ -1836,6 +1832,21 @@ export function AiExtract() {
                             ? undefined
                             : (move) => dispatch({ type: "moveCollection", move: draftMoveFromNav(move, paper.shown) })
                         }
+                        // A question taken off where the page offers it is discarded (Keep brings it back).
+                        onRemoveQuestion={(id) => (dropped.has(id) ? undefined : toggleDropped(id))}
+                        // Remove in the question list: the part or section's questions
+                        // are discarded (Keep on each brings one back).
+                        onRemoveCollection={
+                          extracting
+                            ? undefined
+                            : (key) => {
+                                for (const node of paper.nodes) {
+                                  const stub = paper.collectionByNode.get(node.id);
+                                  const inIt = stub?.appsheet_key === key || stub?.parent?.appsheet_key === key;
+                                  if (inIt && !dropped.has(node.id)) toggleDropped(node.id);
+                                }
+                              }
+                        }
                         nodes={paper.nodes}
                         collectionByNode={paper.collectionByNode}
                         selectedId={activeEntry.id}
@@ -1881,8 +1892,6 @@ export function AiExtract() {
                         part={activePart}
                         section={activeSection}
                         onChange={updateCollection}
-                        sectionMarks={sectionMarks}
-                        onSectionMarksChange={setSectionMarks}
                         showWordBank={gapFamily}
                         sectionTypes={sectionTypesOf(activeSection?.ref)}
                         hunt={activeSection ? huntRefs.has(activeSection.ref) : false}
@@ -2069,8 +2078,6 @@ function ContextEditor({
   onChange,
   showWordBank,
   defaultOpen,
-  sectionMarks,
-  onSectionMarksChange,
   sectionTypes = [],
   hunt = false,
   onHuntChange,
@@ -2087,9 +2094,6 @@ function ContextEditor({
   showWordBank?: boolean;
   /** Start open — the collection pane exists to edit exactly this. */
   defaultOpen?: boolean;
-  /** The marks shared by every question in the section, or null when mixed. */
-  sectionMarks?: number | null;
-  onSectionMarksChange?: (ref: string, points: number) => void;
 }) {
   const { t } = useStableI18n();
   // CLOSED by default: five open textareas would push the question itself off
@@ -2192,11 +2196,6 @@ function ContextEditor({
                   onChange={(prompts) => onChange(section.ref, { prompts })}
                 />
               ) : null}
-              <SectionMarksField
-                section={section}
-                marks={sectionMarks}
-                onChange={onSectionMarksChange}
-              />
               {/* A section's title is optional (its instruction usually does the
                   naming) but it is a real field on the collection, and a
                   section added by hand has no other way to be given one. */}
@@ -2244,212 +2243,10 @@ function ContextEditor({
                 show={showWordBank}
                 onChange={(info) => onChange(section.ref, { info })}
               />
-
             </div>
           ) : null}
         </div>
       ) : null}
-    </div>
-  );
-}
-
-// What one question in this run is worth, set once for the whole run.
-//
-// The extractor reads a section's marks off the paper, and this is where a
-// misread gets corrected. Without it the only marks control on the review is the
-// per-question one on the card, so fixing a ten-question section the extractor
-// read as 1 mark would mean ten edits — and a section extracted at the wrong weight
-// would usually just be saved that way.
-//
-// It writes to every QUESTION in the run, not to the collection. Marks are what
-// a question is worth; a collection groups and displays and never grades, which
-// is what gives partial credit. So this is a bulk edit of N questions wearing a
-// section-level control, which is also why it reads back "Mixed" rather than a
-// number: a per-question override made on the card is a real answer, and showing
-// a single value here would invite flattening it by accident.
-/**
- * What the runner's heading drop-down adds for the page's section and part,
- * beyond the titles and instructions it types in place: the section's task,
- * title, marks and word bank, each one's passage title, a passage where none
- * was found, and the part's timers. Everything the old settings pane held,
- * where the teacher already looks.
- */
-function HeadingExtras({
-  part,
-  section,
-  onChange,
-  sectionTypes,
-  hunt,
-  onHuntChange,
-  marks,
-  onMarksChange,
-}: {
-  part: ExtractedCollection | null;
-  section: ExtractedCollection | null;
-  onChange: (ref: string, patch: Partial<ExtractedCollection>) => void;
-  sectionTypes: string[];
-  hunt: boolean;
-  onHuntChange: (ref: string, hunt: boolean) => void;
-  marks: number | null;
-  onMarksChange: (ref: string, points: number) => void;
-}) {
-  const { t } = useStableI18n();
-  // The group heading is the design system's caption (700 / 12); each field has a Label, as on the save page.
-  const label = "text-xs font-bold text-muted-foreground";
-  return (
-    <div className="space-y-4">
-      {section ? (
-        <div className="space-y-2.5">
-          <p className={label}>{t("exercise.import.aiExtract.section", "Section")}</p>
-          <SectionLayoutField
-            info={section.info}
-            questionTypes={sectionTypes}
-            hunt={hunt}
-            onHuntChange={(next) => onHuntChange(section.ref, next)}
-            onChange={(info) => onChange(section.ref, { info })}
-          />
-          <SectionMarksField section={section} marks={marks} onChange={onMarksChange} />
-          <div className="grid gap-1.5">
-            <Label htmlFor={`heading-section-title-${section.ref}`}>
-              {t("exercise.import.aiExtract.sectionTitle", "Section title (optional)")}
-            </Label>
-            <Input
-              id={`heading-section-title-${section.ref}`}
-              value={section.title ?? ""}
-              onChange={(e) => onChange(section.ref, { title: e.target.value || null })}
-            />
-          </div>
-          <PassageAdder
-            collection={section}
-            onChange={onChange}
-            titlePlaceholder={t("exercise.import.aiExtract.sectionPassageTitle", "Section passage title")}
-            passagePlaceholder={
-              hunt || sectionTask(section.info?.layout, sectionTypes) === ERROR_HUNT
-                ? t("exercise.import.aiExtract.sectionPassageHunt", "Section passage, with its mistakes still in it")
-                : t("exercise.import.aiExtract.sectionPassage", "Section passage")
-            }
-            blanks={usesBlanks(section.info?.layout)}
-            markup={!hunt && sectionTask(section.info?.layout, sectionTypes) !== ERROR_HUNT}
-          />
-          {/* Offered on any gap-family section, so a box the extractor missed can be added. */}
-          <SectionWordBankField
-            info={section.info}
-            show={sectionTypes.some((type) => type === "gap-filling" || type === "rewriting")}
-            onChange={(info) => onChange(section.ref, { info })}
-          />
-        </div>
-      ) : null}
-      {part ? (
-        <div className={cn("space-y-2.5", section && "border-t pt-3")}>
-          <p className={label}>{t("exercise.import.aiExtract.part", "Part")}</p>
-          {/* Set on the test when the import adds the part to one. */}
-          <PartTimerFields
-            value={part.timers ?? EMPTY_PART_TIMERS}
-            onChange={(timers) => onChange(part.ref, { timers })}
-            idPrefix={`heading-timer-${part.ref}`}
-          />
-          <PassageAdder
-            collection={part}
-            onChange={onChange}
-            titlePlaceholder={t("exercise.import.aiExtract.partPassageTitle", "Part passage title")}
-            passagePlaceholder={t("exercise.import.aiExtract.partPassage", "Part passage")}
-          />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * A part's or section's passage title, and its passage when none was found:
- * an "Add passage" button that opens the editor. A passage the page already
- * shows is edited there, with Edit passage.
- */
-function PassageAdder({
-  collection,
-  onChange,
-  titlePlaceholder,
-  passagePlaceholder,
-  blanks,
-  markup,
-}: {
-  collection: ExtractedCollection;
-  onChange: (ref: string, patch: Partial<ExtractedCollection>) => void;
-  titlePlaceholder: string;
-  passagePlaceholder: string;
-  blanks?: boolean;
-  markup?: boolean;
-}) {
-  const { t } = useStableI18n();
-  const hasPassage = Boolean(collection.passage?.some((p) => p.trim()));
-  const [adding, setAdding] = useState(false);
-  return (
-    <div className="space-y-2">
-      <div className="grid gap-1.5">
-        <Label htmlFor={`heading-passage-title-${collection.ref}`}>{titlePlaceholder}</Label>
-        <Input
-          id={`heading-passage-title-${collection.ref}`}
-          value={collection.passage_title ?? ""}
-          onChange={(e) => onChange(collection.ref, { passage_title: e.target.value || null })}
-        />
-      </div>
-      {hasPassage && !adding ? null : adding ? (
-        <PassageEditor
-          value={joinPassage(collection.passage)}
-          rows={5}
-          placeholder={passagePlaceholder}
-          blanks={blanks}
-          markup={markup}
-          onChange={(text) => onChange(collection.ref, { passage: splitPassage(text) })}
-        />
-      ) : (
-        <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
-          <Plus className="size-4" />
-          {t("exercise.import.aiExtract.addPassage", "Add passage")}
-        </Button>
-      )}
-    </div>
-  );
-}
-
-function SectionMarksField({
-  section,
-  marks,
-  onChange,
-}: {
-  section: ExtractedCollection;
-  marks?: number | null;
-  onChange?: (ref: string, points: number) => void;
-}) {
-  const { t } = useStableI18n();
-  if (!onChange) return null;
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <label
-        htmlFor={`section-marks-${section.ref}`}
-        className="text-sm font-medium text-foreground"
-      >
-        {t("exercise.import.aiExtract.marksEach", "Marks each")}
-      </label>
-      <Input
-        id={`section-marks-${section.ref}`}
-        type="number"
-        min={0}
-        step={MARKS_STEP}
-        // Empty (not 0) when the run's questions disagree — 0 is a real mark
-        // here, so it cannot double as "no shared value".
-        value={marks ?? ""}
-        placeholder={t("exercise.import.aiExtract.marksMixed", "Mixed")}
-        className="w-20"
-        onChange={(e) => {
-          const next = Number(e.target.value);
-          if (e.target.value === "" || !Number.isFinite(next) || next < 0) return;
-          onChange(section.ref, marksFromInput(e.target.value));
-        }}
-      />
-      <span className="text-xs text-muted-foreground">
-        {t("exercise.import.aiExtract.marksApply", "applies to every question in this run")}
-      </span>
     </div>
   );
 }
@@ -2597,4 +2394,10 @@ function DetectingScreen({ onCancel }: { onCancel?: () => void }) {
       ) : null}
     </StatusScreen>
   );
+}
+
+/** A passage without its blank paragraphs; an added passage left empty saves as none. */
+function filledPassage(passage: string[] | null | undefined): string[] | undefined {
+  const kept = (passage ?? []).filter((paragraph) => paragraph.trim());
+  return kept.length ? kept : undefined;
 }

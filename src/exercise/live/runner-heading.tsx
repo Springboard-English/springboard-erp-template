@@ -1,5 +1,7 @@
 import { useCallback, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Settings2 } from "lucide-react";
+
+import { Button } from "../../components/ui/button";
 
 import { EditableText } from "../components/exercise-edit";
 import { collectionHeading } from "../components/collection-context";
@@ -23,6 +25,8 @@ export interface HeadingEdit {
   onChange: (collectionKey: string, patch: { title?: string; instruction?: string }) => void;
   /** The host's further settings for the section (task, word bank). */
   extra?: ReactNode;
+  /** Opens a part's or section's settings (its gear in the panel). */
+  onConfigure?: (stub: CollectionStub) => void;
 }
 
 /** A press in an open dialog or alert dialog, which portal to the body. */
@@ -114,8 +118,14 @@ export function RunnerHeading({
           >
             {edit ? (
               <div className="space-y-3">
+                {/* One block for the part, one for the section, each with its
+                    settings gear at its top left. */}
                 {partObj ? (
                   <div className="space-y-1">
+                    <BlockHead
+                      label={t("exercise.live.runnerHeading.part", "Part")}
+                      onConfigure={edit.onConfigure ? () => edit.onConfigure?.(partObj) : undefined}
+                    />
                     <p className="text-[11px] font-extrabold text-rose-700">
                       <EditableText
                         value={partObj.title ?? ""}
@@ -133,13 +143,27 @@ export function RunnerHeading({
                   </div>
                 ) : null}
                 {sectionObj ? (
-                  <p className={cn("text-sm font-bold leading-6 text-foreground", partObj && "border-t pt-3")}>
-                    <EditableText
-                      value={sectionObj.instruction ?? ""}
-                      label={t("exercise.live.runnerHeading.sectionInstruction", "Section instruction")}
-                      onChange={(instruction) => edit.onChange(sectionObj.appsheet_key, { instruction })}
+                  <div className={cn("space-y-1", partObj && "border-t pt-3")}>
+                    <BlockHead
+                      label={t("exercise.live.runnerHeading.section", "Section")}
+                      onConfigure={edit.onConfigure ? () => edit.onConfigure?.(sectionObj) : undefined}
                     />
-                  </p>
+                    <p className="text-[11px] font-extrabold text-foreground">
+                      <EditableText
+                        value={sectionObj.title ?? ""}
+                        placeholder={t("exercise.live.runnerHeading.sectionTitlePlaceholder", "Section title (optional)")}
+                        label={t("exercise.live.runnerHeading.sectionTitle", "Section title")}
+                        onChange={(title) => edit.onChange(sectionObj.appsheet_key, { title })}
+                      />
+                    </p>
+                    <p className="text-sm font-bold leading-6 text-foreground">
+                      <EditableText
+                        value={sectionObj.instruction ?? ""}
+                        label={t("exercise.live.runnerHeading.sectionInstruction", "Section instruction")}
+                        onChange={(instruction) => edit.onChange(sectionObj.appsheet_key, { instruction })}
+                      />
+                    </p>
+                  </div>
                 ) : null}
                 {edit.extra ? <div className="border-t pt-3">{edit.extra}</div> : null}
               </div>
@@ -170,6 +194,28 @@ export function RunnerHeading({
           </div>
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** A block's caption in the editing panel, with its settings gear at the left. */
+function BlockHead({ label, onConfigure }: { label: string; onConfigure?: () => void }) {
+  const { t } = useStableI18n();
+  return (
+    <div className="flex items-center gap-1.5">
+      {onConfigure ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="-ml-2 size-8 text-muted-foreground"
+          aria-label={t("exercise.live.runnerHeading.settings", "{name} settings", { name: label })}
+          onClick={onConfigure}
+        >
+          <Settings2 className="size-4" />
+        </Button>
+      ) : null}
+      <p className="text-xs font-bold text-muted-foreground">{label}</p>
     </div>
   );
 }

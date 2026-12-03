@@ -9,7 +9,7 @@ import { formatMarks } from "../lib/grading";
 import { questionTypeLabel } from "../lib/section-type";
 import { CategoryPill } from "./category-pill";
 import { Explanation, explanationOf } from "./explanation";
-import { NoAnswerHint, QuestionMetaSummary, useExerciseEditor } from "./exercise-edit";
+import { NoAnswerHint, QuestionMarker, QuestionNumber, QuestionSettingsButton, useExerciseEditor, useQuestionNumber } from "./exercise-edit";
 import { answerFromKey } from "../lib/answer-key-bridge";
 import { cn } from "../../lib/utils";
 
@@ -30,17 +30,25 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
   // In edit mode the question is selectable and carries the host's controls.
   const selected = editor?.selectedId === node.id;
   const select = () => (editor && !selected ? editor.onSelect(node.id) : undefined);
+  // A rooted blank answers `{ root, word }`; only the word is its key.
+  const key = editor ? answerFromKey(node) : null;
+  const keyed = typeof key === "object" && key !== null && "word" in key ? Boolean(key.word) : Boolean(key);
+  const discarded = Boolean(editor?.questionMeta?.(node).discarded);
   const cardClass = cn(
     "gap-0 border bg-card pt-0 shadow-sm",
     // In edit mode the type, skill and marks menu hangs out of the card.
     editor ? "scroll-mt-4" : "overflow-hidden",
     // Quiet: rose is the page's one action (Next), not the card being edited.
     selected && "ring-2 ring-ink-300 ring-offset-2 ring-offset-background",
+    // A discarded question stays where it was, faded, until the import saves without it.
+    discarded && "opacity-50",
+    // A bar down its left edge says what it still needs: red, it comes off when
+    // the changes are saved; yellow, it has no answer yet (legend in the bottom bar).
+    editor && (discarded || !keyed) && "border-l-4",
+    editor && discarded && "border-l-error",
+    editor && !discarded && !keyed && "border-l-butter-300",
   );
-  const tools = editor?.questionTools?.(node) ?? null;
-  // A rooted blank answers `{ root, word }`; only the word is its key.
-  const key = editor ? answerFromKey(node) : null;
-  const keyed = typeof key === "object" && key !== null && "word" in key ? Boolean(key.word) : Boolean(key);
+  const number = useQuestionNumber();
   const hint = editor ? <NoAnswerHint node={node} keyed={keyed} /> : null;
   // Not while answering: a printed paper names no skill or task type, and the
   // instruction already says what to do.
@@ -51,26 +59,30 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
       {node.points === 1 ? t("exercise.renderer.pointOne", "1 point") : t("exercise.renderer.pointOther", "{n} points", { n: formatMarks(node.points) })}
     </Badge>
   );
-  // In edit mode the marks chip is the type, skill and marks, editable.
-  const points = editor ? (
-    // One line: what the question is, opening its fields, then the host's tools.
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:shrink-0">
-      <QuestionMetaSummary node={node} />
-      {tools}
-    </div>
-  ) : (
-    badge
-  );
+  // The question's number at the card's top left, as one chip everywhere: in
+  // edit mode it is also the button holding its type, skill, marks and the
+  // host's tools; a student sees the number alone.
+  const marker = editor ? (
+    <QuestionMarker node={node} number={number} />
+  ) : number !== undefined ? (
+    <QuestionNumber number={number} />
+  ) : null;
   // With no pill and no text the header would be a tinted band holding only
   // the marks, so the marks sit at the top of the question instead.
   if (!showPill && !hasText) {
     return (
       <Card data-question-id={node.id} onFocusCapture={select} onPointerDownCapture={select} className={cardClass}>
         <CardContent className="p-5 sm:p-7">
-          <div className={cn("mb-2", editor ? "mb-4 sm:float-right sm:mb-2 sm:ml-3" : "float-right ml-3")}>{points}</div>
-          {hint}
-          {children}
-          <Explanation text={explanationOf(node.content)} mode={mode} />
+          {/* Floated, so the prompt starts beside the number and the options
+              below it take the card's full width. */}
+          <div className="flow-root">
+            {marker ? <div className="float-left mr-3 mb-1">{marker}</div> : null}
+            {editor ? <QuestionSettingsButton node={node} number={number} className="float-right -mt-2 -mr-2 ml-2" /> : null}
+            {editor ? null : <div className="float-right mb-2 ml-3">{badge}</div>}
+            {hint}
+            {children}
+            <Explanation text={explanationOf(node.content)} mode={mode} />
+          </div>
         </CardContent>
       </Card>
     );
@@ -83,7 +95,9 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
       {/* `flex` spelled out: the template's CardHeader is a grid, where the
           row classes do nothing and the points badge stacks under the pills. */}
       <CardHeader className="flex flex-col gap-4 rounded-t-[inherit] border-b bg-muted/30 pt-5 pb-5 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-3">
+        <div className="flex min-w-0 items-start gap-3">
+        {marker}
+        <div className="min-w-0 space-y-3">
           {showPill ? (
             <CategoryPill skill={node.skillTag} type={valueLabel(t, questionTypeLabel(node.type))} />
           ) : null}
@@ -98,7 +112,8 @@ export function Frame({ node, children, mode }: { node: ExerciseNode; children: 
             </div>
           ) : null}
         </div>
-        {points}
+        </div>
+        {editor ? <QuestionSettingsButton node={node} number={number} /> : badge}
       </CardHeader>
       <CardContent className="p-5 sm:p-7">
         {hint}

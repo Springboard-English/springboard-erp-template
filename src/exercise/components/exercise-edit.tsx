@@ -1,11 +1,21 @@
-import { createContext, useContext, useEffect, useRef, useState, type HTMLAttributes, type ReactNode } from "react";
-import { ChevronDown, ImagePlus, Loader2, Pencil, Plus, X } from "lucide-react";
+import {
+  Fragment,
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
+import { ChevronDown, GripVertical, ImagePlus, Loader2, Pencil, Plus, Settings2, X } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { Textarea } from "../../components/ui/textarea";
 import { useI18n } from "../../context/I18nContext";
-import { fieldHeight } from "../../lib/touchTarget";
-import { useCloseOnOutsidePress } from "../lib/use-close-on-outside-press";
+import { fieldHeight, touchHitArea } from "../../lib/touchTarget";
 import { cn } from "../../lib/utils";
 import {
   QUESTION_TYPE_DESCRIPTIONS,
@@ -17,6 +27,7 @@ import {
   type QuestionType,
   type SkillTag,
 } from "../lib/exercises";
+import type { CollectionInfo } from "../types";
 import { SearchableSelect } from "../../components/ui/searchable-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
 import { valueLabel } from "../i18n";
@@ -41,6 +52,18 @@ export interface ExerciseEditor {
   onNodeChange: (nodeId: string, node: ExerciseNode) => void;
   /** A collection's passage changed: its key and every paragraph. */
   onPassageChange: (collectionKey: string, passage: string[]) => void;
+  /** A part's or section's passage title changed. Without it the title is read-only. */
+  onPassageTitleChange?: (collectionKey: string, title: string) => void;
+  /**
+   * A section's `info` changed where the page shows it (its word bank).
+   * Without it the bank is read-only.
+   */
+  onSectionInfoChange?: (collectionKey: string, info: CollectionInfo | null) => void;
+  /**
+   * What ends the page's question list in edit mode (the host's New
+   * question), inside the questions' own scroll rather than pinned below it.
+   */
+  questionsFooter?: ReactNode;
   /**
    * A cloze blank moved. The section's new passage, and its questions' ids in
    * their new order, which is the order of the `{gap}` tokens.
@@ -48,8 +71,21 @@ export interface ExerciseEditor {
   onBlanksMove: (collectionKey: string, passage: string[], order: string[]) => void;
   /** The host's controls beside a question's marks (its settings button). */
   questionTools?: (node: ExerciseNode) => ReactNode;
+  /**
+   * The rest of a question's settings (accepted answers, rules, explanation,
+   * tags), shown in its settings dialog under its type and marks.
+   */
+  questionDetails?: (node: ExerciseNode) => ReactNode;
+  /** Takes a question off (the import discards it; a saved test removes it on save). */
+  onRemoveQuestion?: (nodeId: string) => void;
   /** What of a question's type and marks may change here; see `QuestionMeta`. */
   questionMeta?: (node: ExerciseNode) => QuestionMeta;
+  /**
+   * A section's questions dragged into a new order by their markers: the
+   * section's key and its question ids in the new order. Without it the
+   * markers offer no drag.
+   */
+  onQuestionsReorder?: (collectionKey: string | null, orderedNodeIds: string[]) => void;
   /**
    * Stores a picture for an option and answers its key and a URL to show it.
    * Without it, options offer no picture controls.
@@ -76,6 +112,8 @@ export interface QuestionMeta {
   /** The marks shown on the question: a test's own, or the library default. */
   points: number | null;
   onPointsChange?: (points: number) => void;
+  /** Set aside (a discarded import question): drawn faded, its number struck. */
+  discarded?: boolean;
 }
 
 const EditContext = createContext<ExerciseEditor | null>(null);
@@ -261,21 +299,36 @@ export function usePoolEdit(): PoolEdit | null {
  * student, and in edit mode the label typed in place with its picture and
  * remove controls beside it.
  */
-export function PoolOptionLabel({ id, label, letter }: { id: string; label: string; letter: string }) {
+export function PoolOptionLabel({
+  id,
+  label,
+  letter,
+  row = false,
+}: {
+  id: string;
+  label: string;
+  letter: string;
+  /** A full-width option row: the text takes the line and the controls sit at its right end. */
+  row?: boolean;
+}) {
   const { t } = useI18n();
   const pool = usePoolEdit();
   if (!pool) return <>{label}</>;
   const option = pool.options.find((candidate) => candidate.id === id);
   if (!option) return <>{label}</>;
   const replace = (next: EditableOption) => pool.write(pool.options.map((other) => (other.id === id ? next : other)));
+  const text = (
+    <EditableText
+      value={option.label}
+      label={t("exercise.renderer.optionAria", "Option {letter}", { letter })}
+      onChange={(next) => replace({ ...option, label: next })}
+    />
+  );
+  const Wrap = row ? "span" : Fragment;
   return (
-    <>
-      <EditableText
-        value={option.label}
-        label={t("exercise.renderer.optionAria", "Option {letter}", { letter })}
-        onChange={(next) => replace({ ...option, label: next })}
-      />
-      <span className="ml-1 inline-flex align-middle">
+    <Wrap {...(row ? { className: "flex w-full items-start gap-2" } : {})}>
+      {row ? <span className="min-w-0 flex-1">{text}</span> : text}
+      <span className={cn("inline-flex align-middle", row ? "ml-auto shrink-0" : "ml-1")}>
         <OptionImageControls option={option} letter={letter} onChange={replace} />
         <Button
           type="button"
@@ -292,7 +345,7 @@ export function PoolOptionLabel({ id, label, letter }: { id: string; label: stri
           <X className="size-4" />
         </Button>
       </span>
-    </>
+    </Wrap>
   );
 }
 
@@ -562,13 +615,22 @@ const META_FIELD = cn(
  * host allows a retype, else the same field read-only), the skill a select, the
  * marks a number. All three use one field style.
  */
-export function QuestionMetaControls({ node, stacked = false }: { node: ExerciseNode; stacked?: boolean }) {
+export function QuestionMetaControls({
+  node,
+  stacked = false,
+  wide = false,
+}: {
+  node: ExerciseNode;
+  stacked?: boolean;
+  /** Fields at the full width of a dialog. */
+  wide?: boolean;
+}) {
   const { t } = useI18n();
   const editor = useExerciseEditor();
   if (!editor) return null;
   const meta = editor.questionMeta?.(node) ?? { points: node.points ?? null };
   const typeId = `question-type-${node.id}`;
-  const width = stacked ? "w-44" : "w-52";
+  const width = wide ? "w-full" : stacked ? "w-44" : "w-52";
   return (
     // Stacked in a menu, so the three take one narrow column.
     <span className={cn("inline-flex gap-1.5", stacked ? "flex-col items-stretch" : "flex-wrap items-center")}>
@@ -639,43 +701,50 @@ export function QuestionMetaControls({ node, stacked = false }: { node: Exercise
 }
 
 /**
- * A question's settings, anchored to its number on a section page where no
- * card holds them: type, skill and marks, the host's tools (its settings
- * button, keep or discard) and any action the caller adds. Closes on a press
- * outside or Escape.
+ * A question's settings in a dialog over the page: type, skill and marks, the
+ * host's tools (more settings, keep or discard) and any action the caller adds.
+ * A dialog rather than a menu hanging off the number, so a faded (discarded)
+ * card or a clipping container never touches it.
  */
 export function QuestionMenu({
   node,
+  number,
   onClose,
   extra,
   tools = true,
-  align = "start",
 }: {
   node: ExerciseNode;
+  /** The question's number, for the dialog's title. */
+  number?: number;
   onClose: () => void;
   extra?: ReactNode;
-  /** False where the host's tools already sit beside the menu's opener. */
+  /** False where the host's tools already sit beside the opener. */
   tools?: boolean;
-  /** Which edge of its opener the menu hangs from. */
+  /** Kept for callers; the dialog is centred. */
   align?: "start" | "end";
 }) {
+  const { t } = useI18n();
   const editor = useExerciseEditor();
-  const onPointerDownCapture = useCloseOnOutsidePress(true, onClose);
   if (!editor) return null;
   return (
-    <div
-      role="dialog"
-      onPointerDownCapture={onPointerDownCapture}
-      onClick={(event) => event.stopPropagation()}
-      className={cn(
-        "absolute top-full z-30 mt-2 flex w-60 flex-col gap-2 rounded-2xl border bg-card p-3 text-left text-sm leading-normal shadow-xl",
-        align === "end" ? "right-0" : "left-0",
-      )}
-    >
-      <QuestionMetaControls node={node} stacked />
-      {tools ? <div className="flex flex-wrap items-center gap-1.5">{editor.questionTools?.(node)}</div> : null}
-      {extra}
-    </div>
+    <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
+      <DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {number !== undefined
+              ? t("exercise.edit.questionSettings", "Question {n} settings", { n: number })
+              : t("exercise.edit.metaOpen", "Type, skill and marks")}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col gap-3 text-sm">
+          <QuestionMetaControls node={node} stacked wide />
+          {tools ? <div className="flex flex-wrap items-center gap-2">{editor.questionTools?.(node)}</div> : null}
+          {extra}
+          {/* `min-w-0`: the dialog is a grid, whose track would otherwise grow to a field's longest line. */}
+          {editor.questionDetails ? <div className="min-w-0 space-y-5 border-t pt-4">{editor.questionDetails(node)}</div> : null}
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -716,5 +785,218 @@ export function QuestionMetaSummary({ node }: { node: ExerciseNode }) {
       </button>
       {open ? <QuestionMenu node={node} tools={false} align="end" onClose={() => setOpen(false)} /> : null}
     </span>
+  );
+}
+
+/** What a question marker's button does to move its question; see `QuestionMarker`. */
+export type MarkerMove = Pick<ButtonHTMLAttributes<HTMLButtonElement>, "onDragStart" | "onDragEnd" | "onKeyDown" | "onClick">;
+
+// The one numbered chip every question shows, in a row, a card or a line of a
+// passage. `leading-none`: inside a passage the line height is 32px, and an
+// inherited one pushes the number below the chip's middle.
+const NUMBER_CHIP =
+  "inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-0.5 rounded-xl bg-muted px-1.5 align-middle text-xs leading-none font-extrabold text-ink-700";
+
+/** A question's number as students see it: the grey chip rows, cards, blanks and gaps all share. */
+export function QuestionNumber({ number, className }: { number: number; className?: string }) {
+  return <span className={cn(NUMBER_CHIP, className)}>{number}</span>;
+}
+
+/** A card's question number, for the `Frame` that draws its marker. */
+const QuestionNumberContext = createContext<number | undefined>(undefined);
+
+/** Give the question card below its number, which its marker shows. */
+export function QuestionNumberProvider({ number, children }: { number: number; children: ReactNode }) {
+  return <QuestionNumberContext.Provider value={number}>{children}</QuestionNumberContext.Provider>;
+}
+
+/** The number given by `QuestionNumberProvider`, if any. */
+export function useQuestionNumber(): number | undefined {
+  return useContext(QuestionNumberContext);
+}
+
+/**
+ * A question's number, and in edit mode the one button that holds all its
+ * settings: a press opens its type, skill and marks with the host's tools
+ * (discard, more settings) and any `extra`. A movable question shows a grip
+ * and drags (`move`, or the section's `MarkerReorderProvider`); any other
+ * shows a pencil. `active` marks the question the page is waiting on.
+ */
+export function QuestionMarker({
+  node,
+  number,
+  move,
+  active = false,
+  extra,
+  className,
+}: {
+  node: ExerciseNode;
+  number?: number;
+  move?: MarkerMove;
+  active?: boolean;
+  extra?: ReactNode | ((close: () => void) => ReactNode);
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const editor = useExerciseEditor();
+  const reorder = useContext(MarkerReorderContext);
+  const [open, setOpen] = useState(false);
+  if (!editor) return number === undefined ? null : <QuestionNumber number={number} className={className} />;
+  const drag = move ?? reorder?.move(node.id);
+  const discarded = Boolean(editor.questionMeta?.(node).discarded);
+  const Icon = drag ? GripVertical : Pencil;
+  const close = () => setOpen(false);
+  const n = number ?? "";
+  return (
+    <span className={cn("relative inline-flex shrink-0 align-middle", className)}>
+      <button
+        type="button"
+        draggable={Boolean(drag?.onDragStart)}
+        onDragStart={drag?.onDragStart}
+        onDragEnd={drag?.onDragEnd}
+        onKeyDown={drag?.onKeyDown}
+        onClick={(event) => {
+          drag?.onClick?.(event);
+          setOpen((current) => !current);
+        }}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={
+          drag
+            ? t("exercise.edit.markerMove", "Question {n}: drag to move, press for its settings", { n })
+            : t("exercise.edit.questionSettings", "Question {n} settings", { n })
+        }
+        className={cn(
+          NUMBER_CHIP,
+          touchHitArea,
+          "relative transition-colors",
+          drag ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+          active ? "bg-ink-700 text-white" : "hover:bg-ink-300/60",
+          open && "ring-2 ring-ink-300 ring-offset-1 ring-offset-background",
+        )}
+      >
+        <Icon className="size-3 shrink-0 opacity-60" aria-hidden />
+        <span className={cn(discarded && "line-through")}>{number}</span>
+      </button>
+      {open ? (
+        <QuestionMenu node={node} number={number} onClose={close} extra={typeof extra === "function" ? extra(close) : extra} />
+      ) : null}
+    </span>
+  );
+}
+
+/** A section's drag-to-reorder for its question markers; see `useMarkerReorder`. */
+export interface MarkerReorder {
+  /** The drag props for a question's marker, or undefined when it can't move. */
+  move: (nodeId: string) => MarkerMove | undefined;
+  /** The props that make a question's row or card a place to drop on. */
+  target: (nodeId: string) => HTMLAttributes<HTMLElement>;
+  /** The question a marker is being dragged over. */
+  over: string | null;
+}
+
+const MarkerReorderContext = createContext<MarkerReorder | null>(null);
+
+/** Let the question markers below drag their questions into a new order. */
+export function MarkerReorderProvider({ reorder, children }: { reorder: MarkerReorder | null; children: ReactNode }) {
+  return <MarkerReorderContext.Provider value={reorder}>{children}</MarkerReorderContext.Provider>;
+}
+
+/** The section's reorder, for a row or card to take drops; null where nothing moves. */
+export function useMarkerReorderTarget(): MarkerReorder | null {
+  return useContext(MarkerReorderContext);
+}
+
+/**
+ * Drag-to-reorder for one section's questions, by their markers: drop a
+ * marker on another question to take its place, or press Up/Down on it. The
+ * new order goes to the editor's `onQuestionsReorder`. Null outside edit mode,
+ * without that callback, or with one question.
+ */
+export function useMarkerReorder(ids: string[], collectionKey: string | null): MarkerReorder | null {
+  const editor = useExerciseEditor();
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const onReorder = editor?.onQuestionsReorder;
+  if (!onReorder || ids.length < 2) return null;
+  const place = (id: string, to: number) => {
+    const from = ids.indexOf(id);
+    if (from < 0 || to < 0 || to >= ids.length || from === to) return;
+    const next = ids.filter((other) => other !== id);
+    next.splice(to, 0, id);
+    onReorder(collectionKey, next);
+  };
+  const end = () => {
+    setDragging(null);
+    setOver(null);
+  };
+  return {
+    over,
+    move: (nodeId) => ({
+      onDragStart: (event) => {
+        event.dataTransfer.setData("text/plain", nodeId);
+        event.dataTransfer.effectAllowed = "move";
+        setDragging(nodeId);
+      },
+      onDragEnd: end,
+      onKeyDown: (event) => {
+        if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+        event.preventDefault();
+        place(nodeId, ids.indexOf(nodeId) + (event.key === "ArrowUp" ? -1 : 1));
+      },
+    }),
+    target: (nodeId) => ({
+      onDragOver: (event) => {
+        if (!dragging) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        if (over !== nodeId) setOver(nodeId);
+      },
+      onDrop: (event) => {
+        if (!dragging) return;
+        event.preventDefault();
+        place(dragging, ids.indexOf(nodeId));
+        end();
+      },
+    }),
+  };
+}
+
+/**
+ * A question's settings as a gear at the end of its line (a card's top
+ * right, a row's last control): opens the same dialog as its marker.
+ */
+export function QuestionSettingsButton({
+  node,
+  number,
+  extra,
+  className,
+}: {
+  node: ExerciseNode;
+  number?: number;
+  extra?: ReactNode | ((close: () => void) => ReactNode);
+  className?: string;
+}) {
+  const { t } = useI18n();
+  const editor = useExerciseEditor();
+  const [open, setOpen] = useState(false);
+  if (!editor) return null;
+  const close = () => setOpen(false);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className={cn("shrink-0 text-muted-foreground", className)}
+        aria-label={t("exercise.edit.questionSettings", "Question {n} settings", { n: number ?? "" })}
+        onClick={() => setOpen(true)}
+      >
+        <Settings2 className="size-4" />
+      </Button>
+      {open ? (
+        <QuestionMenu node={node} number={number} onClose={close} extra={typeof extra === "function" ? extra(close) : extra} />
+      ) : null}
+    </>
   );
 }

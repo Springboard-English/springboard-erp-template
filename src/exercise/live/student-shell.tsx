@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Clock3, Leaf } from "lucide-react";
 
@@ -42,6 +42,7 @@ export function StudentShell({
   timeLeft,
   onExit,
   footer,
+  footerAside,
   wide,
   heading,
   scrollKey,
@@ -76,6 +77,11 @@ export function StudentShell({
   timeLeft?: string;
   onExit?: () => void;
   footer?: ReactNode;
+  /**
+   * Extra for the bottom bar's empty left side, beside the page controls
+   * rather than among them (an editor's legend). Wide screens only.
+   */
+  footerAside?: ReactNode;
   wide?: boolean;
   // The part/section context, shown in the top bar. The progress bar and the
   // footer's palette carry position, so the header is free to name where the
@@ -102,7 +108,15 @@ export function StudentShell({
   signature?: { line: string; aiNotice: string };
 }) {
   const { t } = useStableI18n();
-  const container = wide ? "max-w-7xl" : "max-w-5xl";
+  // Side by side, the content takes what the window gives it, up to two
+  // single-column widths and the gap between them (`lg:gap-8`), so the
+  // question column grows until it is as wide as a single-column page's.
+  // A page can ask for the side-by-side width itself (a passage the editor
+  // just added, which the host's `wide` doesn't know of yet).
+  const [widened, setWidened] = useState(false);
+  const [gutter, setGutter] = useState<HTMLDivElement | null>(null);
+  const isWide = Boolean(wide) || widened;
+  const container = isWide ? "max-w-[130rem]" : "max-w-5xl";
   // The chrome (top bar, bottom bar) keeps a CONSTANT width regardless of the
   // content layout, so the heading, Exit and — the point here — the Prev/Next
   // buttons stay in the same place whether a page is side-by-side or single
@@ -184,7 +198,7 @@ export function StudentShell({
           positioned inside — the sr-only radio of every option. Without it those
           escape the pane to the page, and the document grows by the content's
           full height: blank space scrolls in below the bottom bar. */}
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
         {aside}
         <main
           ref={mainRef}
@@ -192,11 +206,21 @@ export function StudentShell({
           className={cn(
             "relative mx-auto w-full min-w-0 min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8",
             container,
-            wide && "runner-content-pane",
+            isWide && "runner-content-pane",
           )}
         >
-          {children}
+          <ShellWidenContext.Provider value={setWidened}>
+            <ShellGutterContext.Provider value={isWide || aside ? null : gutter}>{children}</ShellGutterContext.Provider>
+          </ShellWidenContext.Provider>
         </main>
+        {/* The empty space left of a single-column page, where a page can put
+            extra controls without moving its content (`useShellGutter`). */}
+        {aside ? null : (
+          <div
+            ref={setGutter}
+            className="pointer-events-none absolute inset-y-0 left-0 hidden w-[calc((100%-64rem)/2)] justify-end px-6 py-8 min-[1500px]:flex"
+          />
+        )}
       </div>
       {footer || strip ? (
         // `relative`, so the z-index applies at all: this bar is a static flex
@@ -204,6 +228,11 @@ export function StudentShell({
         // would leave the question palette and the notes pad, both of which open
         // upward out of it, competing on paint order with the content they cover.
         <div className="relative z-20 shrink-0 border-t bg-background/95 backdrop-blur">
+          {footerAside ? (
+            <div className="absolute inset-y-0 left-0 hidden w-[calc((100%-64rem)/2)] items-center justify-end px-6 min-[1500px]:flex">
+              {footerAside}
+            </div>
+          ) : null}
           <div className={cn("mx-auto px-5 py-3 sm:px-8", chrome)}>
             {strip}
             {footer}
@@ -212,4 +241,36 @@ export function StudentShell({
       ) : null}
     </div>
   );
+}/** Lets a page ask the runner shell for the side-by-side width; see `useShellWiden`. */
+const ShellWidenContext = createContext<((wide: boolean) => void) | null>(null);
+
+/** The left gutter of a single-column page, to portal into; null where there is none. */
+const ShellGutterContext = createContext<HTMLElement | null>(null);
+
+/**
+ * The element left of a single-column runner page that a page may portal a
+ * control into, so it sits beside the content without moving it. Null on a
+ * narrow screen (the element is hidden there too), side by side, or outside
+ * a shell: render the control inline then.
+ */
+export function useShellGutter(): HTMLElement | null {
+  const gutter = useContext(ShellGutterContext);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!gutter) return;
+    // Hidden below 1500px by CSS; follow it so the inline fallback shows instead.
+    const query = window.matchMedia("(min-width: 1500px)");
+    const sync = () => setShown(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, [gutter]);
+  return gutter && shown ? gutter : null;
 }
+
+/** The shell's setter for its side-by-side width, or null outside one. */
+export function useShellWiden(): ((wide: boolean) => void) | null {
+  return useContext(ShellWidenContext);
+}
+
+

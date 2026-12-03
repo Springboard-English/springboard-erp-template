@@ -1,6 +1,14 @@
-import { useState } from "react";
 import { useI18n } from "../../context/I18nContext";
-import { EditableText, PoolAddOption, PoolOptionLabel, QuestionMenu, useExerciseEditor, usePoolEdit } from "./exercise-edit";
+import {
+  EditableText,
+  PoolAddOption,
+  PoolOptionLabel,
+  QuestionMarker,
+  QuestionSettingsButton,
+  useExerciseEditor,
+  useMarkerReorderTarget,
+  usePoolEdit,
+} from "./exercise-edit";
 import { cn } from "../../lib/utils";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { optionLetters } from "../lib/option-letters";
@@ -52,7 +60,7 @@ export function MatchingButtons({
   const { t } = useI18n();
   const editor = useExerciseEditor();
   const pool = usePoolEdit();
-  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const reorder = useMarkerReorderTarget();
   // The options are shared; take them from the first item. Letters are the
   // paper's own where the ids carry them ("E for Emma"), else by position.
   const options = nodes[0]?.content.options ?? [];
@@ -73,8 +81,8 @@ export function MatchingButtons({
                 <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-rose-100 text-xs font-extrabold text-rose-700">
                   {letterOf(index)}
                 </span>
-                <span className="min-w-0 text-foreground">
-                  <PoolOptionLabel id={option.id} label={option.label} letter={letterOf(index)} />
+                <span className="min-w-0 flex-1 text-foreground">
+                  <PoolOptionLabel id={option.id} label={option.label} letter={letterOf(index)} row />
                 </span>
               </div>
             ))}
@@ -83,7 +91,8 @@ export function MatchingButtons({
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      {/* In edit mode a row's settings menu hangs out of the list, so nothing clips it. */}
+      <div className={cn("rounded-2xl border bg-card shadow-sm", !editor && "overflow-hidden")}>
         {nodes.map((node, index) => {
           const raw = answers[node.id];
           const value = typeof raw === "string" ? raw : "";
@@ -91,26 +100,16 @@ export function MatchingButtons({
           return (
             <div
               key={node.id}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3 last:border-0"
-            >
-              {editor ? (
-                <span className="relative inline-flex">
-                  <button
-                    type="button"
-                    aria-expanded={menuFor === node.id}
-                    aria-label={t("exercise.edit.questionSettings", "Question {n} settings", { n: numbers[index] })}
-                    onClick={() => setMenuFor((current) => (current === node.id ? null : node.id))}
-                    className="grid size-7 shrink-0 place-items-center rounded-xl bg-muted text-sm font-extrabold text-ink-700 hover:bg-rose-100"
-                  >
-                    {numbers[index]}
-                  </button>
-                  {menuFor === node.id ? <QuestionMenu node={node} onClose={() => setMenuFor(null)} /> : null}
-                </span>
-              ) : (
-                <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-muted text-sm font-extrabold text-ink-700">
-                  {numbers[index]}
-                </span>
+              {...reorder?.target(node.id)}
+              className={cn(
+                "flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-3 last:border-0",
+                reorder?.over === node.id && "bg-muted/60 first:rounded-t-2xl last:rounded-b-2xl",
+                // The same bars as a question card: red to be removed, yellow no answer yet.
+                editor && editor.questionMeta?.(node).discarded && "border-l-4 border-l-error",
+                editor && !editor.questionMeta?.(node).discarded && !correct && "border-l-4 border-l-butter-300",
               )}
+            >
+              <QuestionMarker node={node} number={numbers[index]} />
               <span className={cn("min-w-0 flex-1 text-sm font-semibold text-foreground", narrow && "min-w-24")}>
                 <EditableText
                   value={node.content.prompt}
@@ -160,7 +159,10 @@ export function MatchingButtons({
                           : isWrongPick
                             ? "border-error bg-error-bg text-error line-through"
                             : picked
-                              ? "border-rose-400 bg-rose-600 text-white shadow-sm"
+                              ? // In the editor the pick is the answer key, so it reads as correct.
+                                editor
+                                ? "border-success bg-success text-white shadow-sm"
+                                : "border-rose-400 bg-rose-600 text-white shadow-sm"
                               : "border-border bg-card text-foreground hover:border-rose-300",
                       )}
                     >
@@ -169,6 +171,8 @@ export function MatchingButtons({
                   );
                 })}
               </div>
+              {/* The question's settings, at the end of its row. */}
+              <QuestionSettingsButton node={node} number={numbers[index]} />
             </div>
           );
         })}

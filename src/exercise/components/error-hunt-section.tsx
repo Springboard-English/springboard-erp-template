@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Input } from "../../components/ui/input";
 import { useI18n } from "../../context/I18nContext";
@@ -27,7 +27,8 @@ import {
 } from "../lib/exercises";
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 import { ClickableSentence, type HighlightRun } from "./clickable-sentence";
-import { EditableText, useExerciseEditor } from "./exercise-edit";
+import { EditableText, QuestionMarker, QuestionSettingsButton, useExerciseEditor } from "./exercise-edit";
+import { PassageCardHeader, type PassageOwner } from "./passage-card-header";
 import { Button } from "../../components/ui/button";
 
 // A paragraph-wide error hunt as the STUDENT sits it: "the passage below
@@ -56,7 +57,16 @@ export function ErrorHuntSection({
   answers,
   onChange,
   mode = "practice",
+  title = null,
+  owner,
+  headerAction,
 }: {
+  /** The passage's title, in its card's top bar like every passage's. */
+  title?: string | null;
+  /** The section the passage belongs to, for the editor's label and title edits. */
+  owner?: PassageOwner;
+  /** The card's own controls, such as the editor's "Edit passage". */
+  headerAction?: ReactNode;
   /** The section's passage — the paragraph the mistakes are hidden in. */
   passage: string[] | null;
   nodes: ErrorHuntNode[];
@@ -173,25 +183,28 @@ export function ErrorHuntSection({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border-2 bg-card p-4 shadow-sm sm:p-5">
-        {editing ? (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-extrabold text-muted-foreground">
-              {marking
-                ? t("exercise.edit.huntMarking", "Click the words of mistake {n} in the passage.", { n: numbers[activeIndex] })
-                : t("exercise.edit.huntInline", "Type in the passage to change it. Click a mistake, or its number below, to mark its words.")}
-            </p>
-            {marking ? (
-              <Button type="button" size="sm" onClick={() => setMarking(false)}>
-                {t("exercise.edit.done", "Done")}
-              </Button>
-            ) : null}
-          </div>
+      {/* The same passage card as every passage: its title and controls in
+          the top bar, the clickable text inside. */}
+      <div className="rounded-2xl border bg-card shadow-sm">
+        <PassageCardHeader title={title} owner={owner}>
+          {marking ? (
+            <Button type="button" size="sm" onClick={() => setMarking(false)}>
+              {t("exercise.edit.done", "Done")}
+            </Button>
+          ) : (
+            headerAction
+          )}
+        </PassageCardHeader>
+        <div className="p-4 sm:p-5">
+        {marking ? (
+          <p className="mb-3 text-[11px] font-extrabold text-muted-foreground">
+            {t("exercise.edit.huntMarking", "Click the words of mistake {n} in the passage.", { n: numbers[activeIndex] })}
+          </p>
         ) : null}
         {/* Edit mode, not marking: the unmarked text typed in place, each
             mistake a chip that arms marking its row. */}
         {runsToType ? (
-          <p className="whitespace-pre-wrap text-base leading-8 text-foreground">
+          <p className="whitespace-pre-wrap text-justify text-base leading-8 text-foreground">
             {runsToType.map((run, i) =>
               run.kind === "text" ? (
                 <EditableText
@@ -238,11 +251,12 @@ export function ErrorHuntSection({
             selected={null}
             disabled={mode !== "practice"}
             onSelect={pickWord}
-            className="text-base leading-8"
+            className="text-justify text-base leading-8"
             wordBadge={(paragraphOffset) => labels.get(paragraphOffset)}
             runs={runs}
           />
         )}
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -259,13 +273,37 @@ export function ErrorHuntSection({
                 isActive ? "border-lav-300 bg-lav-bg/40" : "border-border bg-card",
               )}
             >
+              {editor && mode === "practice" ? (
+                // In edit mode the number is the question's marker: its type
+                // and marks, and marking its words in the passage.
+                <QuestionMarker
+                  node={node}
+                  number={numbers[index]}
+                  active={isActive && marking}
+                  extra={(close: () => void) => (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        close();
+                        // While its text is typed into, marking takes over the
+                        // passage; otherwise a click on a word answers the row.
+                        if (editing) markRow(index);
+                        else setActiveRowId(node.id);
+                      }}
+                    >
+                      {t("exercise.edit.markWords", "Mark its words in the passage")}
+                    </Button>
+                  )}
+                />
+              ) : (
               <button
                 type="button"
                 disabled={mode !== "practice"}
                 aria-pressed={isActive}
                 aria-label={t("exercise.renderer.mistakeNo", "Mistake {n}", { n: numbers[index] })}
-                // In edit mode the number arms marking that row's words.
-                onClick={() => (editing ? markRow(index) : setActiveRowId(node.id))}
+                onClick={() => setActiveRowId(node.id)}
                 className={cn(
                   "grid size-11 shrink-0 place-items-center rounded-lg text-[13px] font-extrabold transition-colors md:pointer-fine:size-9",
                   isActive
@@ -275,6 +313,7 @@ export function ErrorHuntSection({
               >
                 {numbers[index]}
               </button>
+              )}
               <span
                 className={cn(
                   "min-w-[6rem] shrink-0 rounded-lg px-2 py-1 text-sm font-extrabold",
@@ -304,6 +343,8 @@ export function ErrorHuntSection({
                 }
                 className="h-11 flex-1"
               />
+              {/* The question's settings, before the row's clear. */}
+              {editor && mode === "practice" ? <QuestionSettingsButton node={node} number={numbers[index]} /> : null}
               {mode === "practice" && (
                 // Clears the whole row, word and correction, and leaves it active
                 // for the next click. Hidden (not removed) on an empty row so the

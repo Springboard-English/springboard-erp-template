@@ -7,6 +7,7 @@ import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { optionLetters } from "../lib/option-letters";
+import { QuestionMarker, QuestionSettingsButton } from "./exercise-edit";
 
 // Jumbled paragraphs: a text cut into pieces and shuffled, which the student
 // drags back into order.
@@ -68,7 +69,7 @@ export function JumbledParagraphs({
       assignment={assignment}
       onAssign={assign}
       disabled={mode !== "practice"}
-      poolLabel={t("exercise.renderer.poolDragOrder", "Paragraphs · drag them into the right order")}
+      poolLabel={t("exercise.renderer.poolDragOrder", "Paragraphs · drag them into order, or tap one then its place")}
       selectPoolLabel={t("exercise.renderer.poolChoosePosition", "Paragraphs · choose one at each position")}
       renderSlots={(slot, dropMode) => {
         // Only where a select is genuinely rendered — a read-only review is
@@ -83,9 +84,7 @@ export function JumbledParagraphs({
                 {slot(
                   node.id,
                   <div className="flex items-start gap-3 rounded-2xl border-2 border-border bg-card p-3">
-                    <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-muted text-sm font-extrabold text-ink-700">
-                      {numbers[index]}
-                    </span>
+                    <QuestionMarker node={node} number={numbers[index]} />
                     {item || picking ? (
                       // Filled positions show the paragraph in full: the order
                       // only reads as right or wrong if you can read the text.
@@ -110,7 +109,7 @@ export function JumbledParagraphs({
                           onClear={() => onChange(node.id, null)}
                         />
                         {item ? (
-                          <span className="min-w-0 text-sm leading-6 text-foreground">
+                          <span className="min-w-0 text-justify text-sm leading-6 text-foreground">
                             {item.label}
                           </span>
                         ) : null}
@@ -120,6 +119,8 @@ export function JumbledParagraphs({
                         {t("exercise.renderer.dropHere", "drop the paragraph that goes here")}
                       </span>
                     )}
+                    {/* The position's question settings, at the end of its row. */}
+                    <QuestionSettingsButton node={node} number={numbers[index]} />
                   </div>,
                 )}
               </li>

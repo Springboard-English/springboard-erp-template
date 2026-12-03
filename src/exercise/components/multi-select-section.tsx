@@ -1,7 +1,7 @@
 import { Check, CircleAlert } from "lucide-react";
 
 import { useI18n } from "../../context/I18nContext";
-import { EditableText, PoolAddOption, PoolOptionLabel, useExerciseEditor, usePoolEdit } from "./exercise-edit";
+import { EditableText, PoolAddOption, PoolOptionLabel, QuestionMarker, useExerciseEditor, usePoolEdit } from "./exercise-edit";
 import { cn } from "../../lib/utils";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { hasOptionImages } from "../lib/option-images";
@@ -38,11 +38,14 @@ export type MultiSelectNode = Extract<ExerciseNode, { type: "mcq" }>;
 
 export function MultiSelectSection({
   nodes,
+  numbers = [],
   answers,
   onChange,
   mode = "practice",
 }: {
   nodes: MultiSelectNode[];
+  /** The questions' numbers on the paper, for their markers in edit mode. */
+  numbers?: number[];
   answers: Record<string, ExerciseAnswer>;
   onChange: (nodeId: string, value: ExerciseAnswer) => void;
   mode?: "practice" | "result";
@@ -94,6 +97,14 @@ export function MultiSelectSection({
 
   return (
     <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+      <div className="flow-root">
+      {/* Each question the group counts as shows its number on the prompt's
+          line, as a card's does; in edit mode that is its marker. */}
+      <div className="float-left mr-3 mb-1 flex gap-1.5">
+        {nodes.map((node, index) => (
+          <QuestionMarker key={node.id} node={node} number={numbers[index] ?? index + 1} />
+        ))}
+      </div>
       <p className={cn(promptTextClass(promptDensity(prompt)), "text-foreground")}>
         {/* The group's one stem: every question in it stores a copy. */}
         <EditableText
@@ -107,6 +118,7 @@ export function MultiSelectSection({
           }
         />
       </p>
+      </div>
       {mode !== "result" ? (
         <p className="mt-1.5 text-xs font-bold text-muted-foreground">
           {t("exercise.renderer.chooseSelected", "Choose {n} · {selected} selected", { n: nodes.length, selected: chosen.size })}
@@ -148,7 +160,8 @@ export function MultiSelectSection({
                 mode === "practice" && "cursor-pointer",
                 mode === "practice" && !pictured && "hover:translate-x-1",
                 mode !== "result" && !isSelected && "border-border hover:border-rose-300",
-                mode !== "result" && isSelected && "border-rose-500 bg-rose-50",
+                // In the editor the picks are the answer key, so they read as correct.
+                mode !== "result" && isSelected && (editor ? "border-success bg-success-bg" : "border-rose-500 bg-rose-50"),
                 mode === "result" && isCorrect && "border-success bg-success-bg",
                 mode === "result" && isWrongPick && "border-error bg-error-bg",
                 mode === "result" && !isCorrect && !isWrongPick && "border-border",
@@ -157,7 +170,7 @@ export function MultiSelectSection({
               <span
                 className={cn(
                   "grid size-7 shrink-0 place-items-center rounded-[9px] bg-muted text-[13px] font-extrabold text-ink-700",
-                  mode !== "result" && isSelected && "bg-rose-600 text-white",
+                  mode !== "result" && isSelected && (editor ? "bg-success text-white" : "bg-rose-600 text-white"),
                   mode === "result" && isCorrect && "bg-success text-white",
                 )}
               >
@@ -168,8 +181,8 @@ export function MultiSelectSection({
                   <OptionImage url={option.image_url} alt={option.label || t("exercise.renderer.optionPicture", "Picture for option {letter}", { letter: letters[index] })} />
                 ) : null}
                 {pool ? (
-                  <span>
-                    <PoolOptionLabel id={option.id} label={option.label} letter={letters[index]} />
+                  <span className="w-full">
+                    <PoolOptionLabel id={option.id} label={option.label} letter={letters[index]} row />
                   </span>
                 ) : option.label ? (
                   <span>{option.label}</span>

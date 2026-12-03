@@ -147,4 +147,14 @@ export * from "./live/waiting-room";
 // a test (or, in Leap, as library questions). The app sets its routes and save
 // target with `configureImport` and mounts `AiExtract` on its own route.
 export { AiExtract } from "./import/ai-extract";
+// The editor the import reviews in, for an app's own question editors too, so
+// every place a teacher edits questions is the same screen.
+export {
+  RunnerEditor,
+  type RunnerChanges,
+  type RunnerEditorProps,
+  type RunnerQuestionOptions,
+} from "./import/runner-editor";
+export { CollectionSettingsFields, SectionSettingsBar, SectionTitleField } from "./import/collection-settings";
+export type { SettingsCollection } from "./import/settings-collection";
 export { configureImport, importOptions, type ImportMode, type ImportOptions } from "./import/config";

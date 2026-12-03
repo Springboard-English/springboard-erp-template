@@ -1,6 +1,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -31,6 +32,7 @@ import { touchHitArea } from "../../lib/touchTarget";
 const NO_PICK = "__none__";
 import { cn } from "../../lib/utils";
 import { PoolAddOption, PoolOptionLabel, useExerciseEditor } from "./exercise-edit";
+import { useShellWiden } from "../live/student-shell";
 import type { Translate } from "../i18n";
 
 // Assign N paragraphs to N slots, with the pool DEPLETING — a paragraph fills
@@ -104,6 +106,12 @@ const PickerContext = createContext<{
   disabled?: boolean;
 } | null>(null);
 
+/**
+ * Tap to place, beside dragging: the paragraph tapped in the pool, and where a
+ * tapped slot sends it. Long paragraphs are awkward to drag across a passage.
+ */
+const TapContext = createContext<{ armed: string | null; place: (slotId: string) => void } | null>(null);
+
 /** The slot the surrounding `slot()` call is drawing. */
 const SlotIdContext = createContext<string | null>(null);
 
@@ -113,17 +121,21 @@ function ItemCard({
   compact,
   disabled,
   dragging,
+  armed = false,
 }: {
   item: DropItem;
   compact?: boolean;
   disabled?: boolean;
   dragging?: boolean;
+  /** Tapped, waiting for a slot to be tapped. */
+  armed?: boolean;
 }) {
   return (
     <div
       className={cn(
         "flex items-start gap-2 rounded-xl border-2 bg-card p-2.5 text-left text-sm leading-6 shadow-sm",
-        dragging ? "border-rose-400 shadow-lg" : "border-border",
+        dragging || armed ? "border-rose-400 shadow-lg" : "border-border",
+        armed && "ring-2 ring-rose-200",
         // The overlay copy asks for `grabbing` outright rather than via
         // `active:`. `:active` is the element the pointer went DOWN on — the
         // original card, still sitting in the pool at 40% — while the copy that
@@ -140,8 +152,8 @@ function ItemCard({
       <span className="grid size-6 shrink-0 place-items-center rounded-lg bg-rose-100 text-xs font-extrabold text-rose-700">
         {item.letter}
       </span>
-      <span className={cn("min-w-0 text-foreground", compact && "line-clamp-2")}>
-        <PoolOptionLabel id={item.id} label={item.label} letter={item.letter} />
+      <span className={cn("min-w-0 flex-1 text-justify text-foreground", compact && "line-clamp-2")}>
+        <PoolOptionLabel id={item.id} label={item.label} letter={item.letter} row />
       </span>
     </div>
   );
@@ -151,10 +163,15 @@ function Draggable({
   item,
   compact,
   disabled,
+  armed = false,
+  onTap,
 }: {
   item: DropItem;
   compact?: boolean;
   disabled?: boolean;
+  armed?: boolean;
+  /** A tap without a drag: arm this paragraph (or disarm it). */
+  onTap?: () => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: item.id,
@@ -168,8 +185,12 @@ function Draggable({
       // The original stays in place while a DragOverlay copy follows the cursor,
       // so the pool doesn't reflow under the pointer mid-drag.
       className={cn("touch-none", isDragging && "opacity-40")}
+      // The pointer sensor starts a drag only after 4px of movement, so a tap
+      // arrives here as a click.
+      onClick={disabled ? undefined : onTap}
+      aria-pressed={onTap ? armed : undefined}
     >
-      <ItemCard item={item} compact={compact} disabled={disabled} />
+      <ItemCard item={item} compact={compact} disabled={disabled} armed={armed} />
     </div>
   );
 }
@@ -184,13 +205,18 @@ function Slot({
   className?: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id });
+  const tap = useContext(TapContext);
+  const waiting = Boolean(tap?.armed);
   return (
     <SlotIdContext.Provider value={id}>
       <span
         ref={setNodeRef}
+        onClick={waiting ? () => tap?.place(id) : undefined}
         className={cn(
           "transition-colors",
           isOver && "rounded-xl outline-2 outline-offset-2 outline-rose-400",
+          // A paragraph is tapped: every slot offers itself.
+          waiting && "cursor-pointer rounded-xl outline-2 outline-offset-2 outline-dashed outline-rose-300 hover:outline-rose-500",
           className,
         )}
       >
@@ -274,6 +300,21 @@ export function ParagraphDrop({
   const { t } = useI18n();
   // `offsetY` places the two-line copy under the pointer — see OVERLAY_GRAB_Y.
   const [dragging, setDragging] = useState<{ item: DropItem; offsetY: number } | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+  // Text and pool side by side want the runner's wide width, as a passage
+  // page has: the passage column grows to a single-column page's width.
+  const widen = useShellWiden();
+  useEffect(() => {
+    if (!widen) return;
+    widen(true);
+    return () => widen(false);
+  }, [widen]);
+  useEffect(() => {
+    if (!armed) return;
+    const onKey = (event: KeyboardEvent) => (event.key === "Escape" ? setArmed(null) : undefined);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [armed]);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const mode = useDropMode(wrapperRef);
   const sensors = useSensors(
@@ -310,8 +351,19 @@ export function ParagraphDrop({
     onAssign(slotId, itemId, from);
   }
 
+  /** A tapped slot takes the tapped paragraph, as a drop there would. */
+  function place(slotId: string) {
+    const itemId = armed;
+    setArmed(null);
+    if (!itemId || disabled) return;
+    const from = slotOf.get(itemId);
+    if (from === slotId) return;
+    onAssign(slotId, itemId, from);
+  }
+
   function handleDragEnd(event: DragEndEvent) {
     setDragging(null);
+    setArmed(null);
     const { active, over } = event;
     if (!over) return;
     const itemId = String(active.id);
@@ -360,6 +412,7 @@ export function ParagraphDrop({
           </div>
         </PickerContext.Provider>
       ) : (
+        <TapContext.Provider value={{ armed, place }}>
         <DndContext
           sensors={sensors}
           collisionDetection={pointerWithin}
@@ -392,7 +445,7 @@ export function ParagraphDrop({
               reading passage too, and a viewport `lg:` would split that column
               again into two unreadable slivers. There is no stacked form of
               this — narrower than `@3xl` is select mode. */}
-          <div className="grid items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] @3xl:gap-6">
+          <div className="mx-auto grid max-w-[98rem] items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] @3xl:gap-6 @7xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
             <div className="min-w-0">
               {renderSlots(
                 (slotId, content) => (
@@ -413,7 +466,13 @@ export function ParagraphDrop({
             <div className="runner-pool-column">
               <PoolArea label={poolLabel} empty={pool.length === 0}>
                 {pool.map((item) => (
-                  <Draggable key={item.id} item={item} disabled={disabled} />
+                  <Draggable
+                    key={item.id}
+                    item={item}
+                    disabled={disabled}
+                    armed={armed === item.id}
+                    onTap={() => setArmed((current) => (current === item.id ? null : item.id))}
+                  />
                 ))}
               </PoolArea>
             </div>
@@ -434,6 +493,7 @@ export function ParagraphDrop({
             document.body,
           )}
         </DndContext>
+        </TapContext.Provider>
       )}
     </div>
   );
@@ -516,7 +576,7 @@ function ReferenceList({
             >
               {item.letter}
             </span>
-            <span className="min-w-0 text-foreground">
+            <span className="min-w-0 text-justify text-foreground">
               <PoolOptionLabel id={item.id} label={item.label} letter={item.letter} />
               {/* Its own line, not trailing the prose: run into the end of a
                   paragraph it reads as part of the sentence. */}
@@ -625,7 +685,9 @@ export function SlotContent({
   }
   return (
     <span className="inline-flex min-h-9 items-center gap-2 rounded-xl border-2 border-mint-500 bg-mint-bg px-2 py-1">
-      <span className="grid size-5 shrink-0 place-items-center rounded bg-mint-500 text-[10px] font-extrabold text-white">
+      {/* `leading-none`: in a gapped text this sits in a 32px line, whose
+          height would push the letter below the chip's middle. */}
+      <span className="grid size-5 shrink-0 place-items-center rounded bg-mint-500 text-[10px] leading-none font-extrabold text-white">
         {item.letter}
       </span>
       {onClear && !disabled ? (
