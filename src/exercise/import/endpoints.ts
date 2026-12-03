@@ -8,12 +8,15 @@
 // AI extraction posts the worksheet to POST /v2/exercises/extract, which
 // returns unsaved drafts for review.
 
-import { PRODUCTION_API_BASE_URL, resolveApiBaseUrl } from "../../exports";
+import { API_CONFIG as TEMPLATE_API_CONFIG } from "../../config/api";
 
-const API_BASE_URL = resolveApiBaseUrl(import.meta.env);
-
+// On the base URL the app gave `configureApi`, read per call: this package's
+// own `import.meta.env` is frozen at ITS build, so reading it here would send
+// every app's import to whatever base the template was built with.
 export const API_CONFIG = {
-    baseURL: API_BASE_URL,
+    get baseURL() {
+        return TEMPLATE_API_CONFIG.baseURL;
+    },
     endpoints: {
         currentUser: "/v2/users/me",
         // Testing-platform collection endpoints (v2). Item/sub-resource URLs are
@@ -52,9 +55,6 @@ export const FORMBRICKS_CONFIG: { appUrl: string; workspaceId: string } | null =
               workspaceId: import.meta.env.VITE_FORMBRICKS_WORKSPACE_ID,
           }
         : null;
-
-/** True when this build talks to the production API, so real surveys may fire. */
-export const IS_PRODUCTION_API = API_BASE_URL === PRODUCTION_API_BASE_URL;
 
 export function getEndpoint(
     endpoint: keyof typeof API_CONFIG.endpoints,

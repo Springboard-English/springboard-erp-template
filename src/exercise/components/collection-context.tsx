@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BookOpen, ChevronDown, Eye, EyeOff, Plus } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
@@ -8,6 +8,7 @@ import type { Translate } from "../i18n";
 import { useExerciseTourAnchor } from "../lib/tour-anchors";
 import { useScrollPane } from "../lib/use-scroll-pane";
 import type { CollectionStub } from "../types";
+import { useShellWiden } from "../live/student-shell";
 import { AnnotatablePassage } from "./annotatable-passage";
 import { EditableText, useExerciseEditor } from "./exercise-edit";
 import { PassageCardHeader } from "./passage-card-header";
@@ -94,6 +95,15 @@ export function CollectionContext({
       ? shown(part)
       : (section?.passage?.length ? section : null) ?? pending(section) ?? shown(part);
   const passageLevel = passageHolder && passageHolder.appsheet_key === part?.appsheet_key ? "part" : "section";
+  // A passage just added isn't on the host's stubs yet, so the shell doesn't
+  // know to go side by side: ask it to while that empty card shows.
+  const widen = useShellWiden();
+  const pendingShown = Boolean(passageHolder && passageHolder !== section && passageHolder !== part);
+  useEffect(() => {
+    if (!pendingShown || !widen) return;
+    widen(true);
+    return () => widen(false);
+  }, [pendingShown, widen]);
 
   const hasHeader =
     !hideHeader && Boolean(part?.title || part?.instruction || section?.instruction);

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Clock3, Leaf } from "lucide-react";
 
@@ -105,7 +105,11 @@ export function StudentShell({
   // Side by side, the content takes what the window gives it, up to two
   // single-column widths and the gap between them (`lg:gap-8`), so the
   // question column grows until it is as wide as a single-column page's.
-  const container = wide ? "max-w-[130rem]" : "max-w-5xl";
+  // A page can ask for the side-by-side width itself (a passage the editor
+  // just added, which the host's `wide` doesn't know of yet).
+  const [widened, setWidened] = useState(false);
+  const isWide = Boolean(wide) || widened;
+  const container = isWide ? "max-w-[130rem]" : "max-w-5xl";
   // The chrome (top bar, bottom bar) keeps a CONSTANT width regardless of the
   // content layout, so the heading, Exit and — the point here — the Prev/Next
   // buttons stay in the same place whether a page is side-by-side or single
@@ -195,10 +199,10 @@ export function StudentShell({
           className={cn(
             "relative mx-auto w-full min-w-0 min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8",
             container,
-            wide && "runner-content-pane",
+            isWide && "runner-content-pane",
           )}
         >
-          {children}
+          <ShellWidenContext.Provider value={setWidened}>{children}</ShellWidenContext.Provider>
         </main>
       </div>
       {footer || strip ? (
@@ -215,4 +219,12 @@ export function StudentShell({
       ) : null}
     </div>
   );
+}/** Lets a page ask the runner shell for the side-by-side width; see `useShellWiden`. */
+const ShellWidenContext = createContext<((wide: boolean) => void) | null>(null);
+
+/** The shell's setter for its side-by-side width, or null outside one. */
+export function useShellWiden(): ((wide: boolean) => void) | null {
+  return useContext(ShellWidenContext);
 }
+
+
