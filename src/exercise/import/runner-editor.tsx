@@ -651,7 +651,8 @@ function QuestionDetailsFields({
 }) {
   return (
     <>
-      {node.type === "gap-filling" || node.type === "rewriting" || node.type === "short-answer" ? (
+      {node.type === "gap-filling" || node.type === "rewriting" || node.type === "short-answer" || node.type === "error-correction" ? (
+        // An error correction's alternatives too: any one counts as the fix.
         <AcceptedAnswers node={node} onChange={onChange} rootBank={rootBank(sectionOf(stub)?.info)} />
       ) : null}
       {node.type === "reading-full-test" ? <SplitPassageFields node={node} onChange={onChange} /> : null}

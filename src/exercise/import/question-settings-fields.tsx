@@ -47,7 +47,7 @@ export function AcceptedAnswers({
   onChange,
   rootBank = null,
 }: {
-  node: Extract<ExerciseNode, { type: "gap-filling" | "rewriting" | "short-answer" }>;
+  node: Extract<ExerciseNode, { type: "gap-filling" | "rewriting" | "short-answer" | "error-correction" }>;
   onChange: (node: ExerciseNode) => void;
   rootBank?: string[] | null;
 }) {
@@ -59,7 +59,7 @@ export function AcceptedAnswers({
     <div className="mt-4 space-y-2">
       {/* A banked word-formation: the student picks the bank word the blank is
           formed from, and that pick is graded against this. */}
-      {rootBank && node.type !== "short-answer" ? (
+      {rootBank && (node.type === "gap-filling" || node.type === "rewriting") ? (
         <div className="mb-3 space-y-2">
           <label className="text-[11px] font-extrabold text-mint-700">
             {t("exercise.import.extractCard.rootLabel", "Root (from the word bank)")}
