@@ -272,7 +272,7 @@ function EditPageBody(props: ExercisePageProps) {
       <TextEditing.Provider value={ownText && textEditing}>
       <ToggleTextEditing.Provider value={ownText ? () => setTextEditing((value) => !value) : null}>
         {/* A gapped text's passage card carries its own toggle. */}
-        {ownText && layout.kind !== "gapped-text" ? (
+        {ownText && layout.kind !== "gapped-text" && layout.kind !== "error-hunt" ? (
           <div className="mb-3 flex justify-end">
             <Button
               type="button"
@@ -386,9 +386,23 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
       >
         {scoped(
           <>
-            <SectionLead stub={page.stub} ownsText />
+            {/* The hunt's card carries its passage title and Edit passage. */}
             <ErrorHuntSection
               editKey={textKey}
+              title={page.stub?.kind === "section" ? page.stub.passage_title : null}
+              owner={editKey ? { level: "section", key: editKey } : undefined}
+              headerAction={
+                toggleTextEditing ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={textEditing ? "default" : "outline"}
+                    onClick={toggleTextEditing}
+                  >
+                    {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
+                  </Button>
+                ) : null
+              }
               passage={page.stub?.passage ?? null}
               nodes={pageNodes as ErrorHuntNode[]}
               numbers={numbers}
