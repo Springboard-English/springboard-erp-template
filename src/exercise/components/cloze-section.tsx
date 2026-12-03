@@ -509,7 +509,9 @@ export function ClozeSection({
   // No passage: reconstruct the sentence from each gap's before/after.
   if (!text) {
     return (
-      <div className={cn(card, wrapper)}>
+      <div className={card}>
+        {title?.trim() || owner ? <PassageCardHeader title={title} owner={owner} /> : null}
+      <div className={wrapper}>
         {nodes.map((node, index) => (
           <span key={node.id}>
             {/* A run of separate sentences can print one to transform above an
@@ -524,6 +526,7 @@ export function ClozeSection({
             {afterOf(node) ? <> {afterOf(node)}</> : null}{" "}
           </span>
         ))}
+      </div>
       </div>
     );
   }

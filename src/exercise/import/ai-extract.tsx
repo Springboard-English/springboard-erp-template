@@ -1736,7 +1736,6 @@ export function AiExtract() {
                         sectionSettings={(stub) => {
                           if (!stub) return null;
                           const partRef = stub.kind === "part" ? stub.appsheet_key : (stub.parent?.appsheet_key ?? null);
-                          // Everything the settings pane held, in the drop-down itself.
                           const part = partRef ? collections.find((c) => c.ref === partRef) ?? null : null;
                           // The section's own settings are the bar on the page; the part's stay here.
                           return part ? (
@@ -2221,7 +2220,6 @@ function ContextEditor({
                 show={showWordBank}
                 onChange={(info) => onChange(section.ref, { info })}
               />
-
             </div>
           ) : null}
         </div>
@@ -2230,20 +2228,6 @@ function ContextEditor({
   );
 }
 
-// What one question in this run is worth, set once for the whole run.
-//
-// The extractor reads a section's marks off the paper, and this is where a
-// misread gets corrected. Without it the only marks control on the review is the
-// per-question one on the card, so fixing a ten-question section the extractor
-// read as 1 mark would mean ten edits — and a section extracted at the wrong weight
-// would usually just be saved that way.
-//
-// It writes to every QUESTION in the run, not to the collection. Marks are what
-// a question is worth; a collection groups and displays and never grades, which
-// is what gives partial credit. So this is a bulk edit of N questions wearing a
-// section-level control, which is also why it reads back "Mixed" rather than a
-// number: a per-question override made on the card is a real answer, and showing
-// a single value here would invite flattening it by accident.
 /**
  * What this import is for, chosen on the source step.
  *

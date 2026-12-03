@@ -153,7 +153,6 @@ export type ImportDraftAction =
   | { type: "progressBump" }
   | { type: "updateNode"; id: string; node: ExerciseNode }
   | { type: "updateCollection"; ref: string; patch: Partial<ExtractedCollection> }
-  | { type: "setSectionMarks"; ref: string; points: number }
   | { type: "toggleDropped"; id: string }
   | { type: "moveBlanks"; ref: string; passage: string[]; order: string[] }
   | { type: "setOrder"; order: string[] | null }
@@ -328,18 +327,6 @@ export function importDraftReducer(draft: ImportDraft, action: ImportDraftAction
 
     case "updateCollection":
       return { ...draft, collections: draft.collections.map((c) => (c.ref === action.ref ? { ...c, ...action.patch } : c)) };
-
-    case "setSectionMarks": {
-      const unit = draft.units[action.ref];
-      if (!unit) return draft;
-      return {
-        ...draft,
-        units: {
-          ...draft.units,
-          [action.ref]: { ...unit, items: unit.items.map((item) => ({ ...item, node: { ...item.node, points: action.points } })) },
-        },
-      };
-    }
 
     case "toggleDropped":
       return { ...draft, dropped: toggled(draft.dropped, action.id, !draft.dropped.has(action.id)) };
