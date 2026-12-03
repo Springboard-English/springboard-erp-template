@@ -102,7 +102,10 @@ export function StudentShell({
   signature?: { line: string; aiNotice: string };
 }) {
   const { t } = useStableI18n();
-  const container = wide ? "max-w-7xl" : "max-w-5xl";
+  // Side by side, the content takes what the window gives it, up to two
+  // single-column widths and the gap between them (`lg:gap-8`), so the
+  // question column grows until it is as wide as a single-column page's.
+  const container = wide ? "max-w-[130rem]" : "max-w-5xl";
   // The chrome (top bar, bottom bar) keeps a CONSTANT width regardless of the
   // content layout, so the heading, Exit and — the point here — the Prev/Next
   // buttons stay in the same place whether a page is side-by-side or single
