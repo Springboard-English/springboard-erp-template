@@ -537,14 +537,8 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
                 {...reorder?.target(node.id)}
                 className={cn(reorder?.over === node.id && "rounded-xl outline-2 outline-offset-4 outline-ink-300")}
               >
-                {/* A section shows many questions at once, so each carries its
-                    own number; a single-question page needs no label. In the
-                    editor the number is the card's marker instead. */}
-                {pageNodes.length > 1 && !editor ? (
-                  <p className="mb-2 text-xs font-extrabold text-muted-foreground">
-                    {t("exercise.renderer.questionNo", "Question {n}", { n: numbers[k] })}
-                  </p>
-                ) : null}
+                {/* Each question carries its number as the chip at its card's
+                    top left (in the editor, its marker). */}
                 <QuestionNumberProvider number={numbers[k]}>
                   <ExerciseRenderer
                     node={node}

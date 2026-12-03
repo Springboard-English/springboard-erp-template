@@ -112,13 +112,11 @@ export function MultiSelectSection({
       </p>
       {mode !== "result" ? (
         <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs font-bold text-muted-foreground">
-          {/* In edit mode each question the group counts as has its marker:
-              its type and marks are set there, one question at a time. */}
-          {editor
-            ? nodes.map((node, index) => (
-                <QuestionMarker key={node.id} node={node} number={numbers[index] ?? index + 1} />
-              ))
-            : null}
+          {/* Each question the group counts as shows its number; in edit mode
+              that is its marker, where its type and marks are set. */}
+          {nodes.map((node, index) => (
+            <QuestionMarker key={node.id} node={node} number={numbers[index] ?? index + 1} />
+          ))}
           <span>
             {t("exercise.renderer.chooseSelected", "Choose {n} · {selected} selected", { n: nodes.length, selected: chosen.size })}
           </span>
