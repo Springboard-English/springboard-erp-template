@@ -71,6 +71,11 @@ export interface ExerciseEditor {
   onBlanksMove: (collectionKey: string, passage: string[], order: string[]) => void;
   /** The host's controls beside a question's marks (its settings button). */
   questionTools?: (node: ExerciseNode) => ReactNode;
+  /**
+   * The rest of a question's settings (accepted answers, rules, explanation,
+   * tags), shown in its settings dialog under its type and marks.
+   */
+  questionDetails?: (node: ExerciseNode) => ReactNode;
   /** What of a question's type and marks may change here; see `QuestionMeta`. */
   questionMeta?: (node: ExerciseNode) => QuestionMeta;
   /**
@@ -721,7 +726,7 @@ export function QuestionMenu({
   if (!editor) return null;
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
+      <DialogContent aria-describedby={undefined} className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {number !== undefined
@@ -733,6 +738,8 @@ export function QuestionMenu({
           <QuestionMetaControls node={node} stacked wide />
           {tools ? <div className="flex flex-wrap items-center gap-2">{editor.questionTools?.(node)}</div> : null}
           {extra}
+          {/* `min-w-0`: the dialog is a grid, whose track would otherwise grow to a field's longest line. */}
+          {editor.questionDetails ? <div className="min-w-0 space-y-5 border-t pt-4">{editor.questionDetails(node)}</div> : null}
         </div>
       </DialogContent>
     </Dialog>
