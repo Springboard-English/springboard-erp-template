@@ -86,19 +86,36 @@ export function NotificationProvider({ children, toasts = true }: NotificationPr
     const [readKeys, setReadKeys] = useState<Set<string>>(new Set());
     const [isLoading, setIsLoading] = useState(false);
     const fetchingRef = useRef(false);
-    // A fetch has landed since sign-in; before it, an empty list is not "nothing new".
-    const loadedRef = useRef(false);
+    // Toasts go to notices not in `seen`. It is set from the first fetch since
+    // sign-in (not from a render: two fetches can land in one), so opening the
+    // app toasts nothing it already held.
+    const seenRef = useRef<Set<string> | null>(null);
+
+    // Asked for while a fetch was running: that fetch may predate the change, so
+    // one more runs after it (several asks still make one).
+    const againRef = useRef(false);
 
     const doFetch = useCallback(async () => {
-        if (fetchingRef.current) return;
+        if (fetchingRef.current) {
+            againRef.current = true;
+            return;
+        }
         fetchingRef.current = true;
         setIsLoading(true);
         try {
-            const data = await fetchUserNotifications();
-            loadedRef.current = true;
-            setAllNotifications(data);
-        } catch {
-            // swallow — don't surface notification fetch errors to UI
+            do {
+                againRef.current = false;
+                try {
+                    const data = await fetchUserNotifications();
+                    if (seenRef.current === null) {
+                        const at = Date.now();
+                        seenRef.current = new Set(data.filter((n) => isActive(n, at)).map((n) => n.appsheet_key));
+                    }
+                    setAllNotifications(data);
+                } catch {
+                    // swallow — don't surface notification fetch errors to UI
+                }
+            } while (againRef.current);
         } finally {
             fetchingRef.current = false;
             setIsLoading(false);
@@ -124,9 +141,7 @@ export function NotificationProvider({ children, toasts = true }: NotificationPr
         return () => window.clearTimeout(timer);
     }, [allNotifications, now]);
 
-    // Toasts: the notices that turned up after the first fetch. `seen` starts
-    // as everything the first fetch held, so opening the app toasts nothing.
-    const seenRef = useRef<Set<string> | null>(null);
+    // Toasts: the notices that turned up after the first fetch.
     const [arrived, setArrived] = useState<UserNotification[]>([]);
     useEffect(() => {
         if (!isAuthenticated) {
@@ -135,13 +150,8 @@ export function NotificationProvider({ children, toasts = true }: NotificationPr
         }
     }, [isAuthenticated]);
     useEffect(() => {
-        if (!loadedRef.current) return;
-        const current = Date.now();
-        if (seenRef.current === null) {
-            seenRef.current = new Set(allNotifications.filter((n) => isActive(n, current)).map((n) => n.appsheet_key));
-            return;
-        }
-        const fresh = arrivedNotices(allNotifications, seenRef.current, current);
+        if (seenRef.current === null) return;
+        const fresh = arrivedNotices(allNotifications, seenRef.current, Date.now());
         if (fresh.length === 0) return;
         for (const n of fresh) seenRef.current.add(n.appsheet_key);
         setArrived((prev) => [...prev, ...fresh]);
@@ -152,7 +162,6 @@ export function NotificationProvider({ children, toasts = true }: NotificationPr
 
     useEffect(() => {
         if (!isAuthenticated) {
-            loadedRef.current = false;
             setAllNotifications([]);
             setDismissedKeys(new Set());
             setReadKeys(new Set());
