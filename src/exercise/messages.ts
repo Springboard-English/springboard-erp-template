@@ -169,6 +169,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.edit.sectionPassage": "Đoạn văn của mục",
   "exercise.edit.passageTitle": "Tiêu đề đoạn văn",
   "exercise.edit.passageTitlePlaceholder": "Thêm tiêu đề",
+  "exercise.edit.addPassage": "Thêm đoạn văn",
   "exercise.edit.addSectionPassage": "Thêm đoạn văn của mục",
   "exercise.edit.addPartPassage": "Thêm đoạn văn của phần",
   "exercise.edit.passagePlaceholder": "Gõ hoặc dán đoạn văn",

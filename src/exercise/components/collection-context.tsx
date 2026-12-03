@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { BookOpen, ChevronDown, Eye, EyeOff } from "lucide-react";
+import { BookOpen, ChevronDown, Eye, EyeOff, Plus } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
 import { useI18n } from "../../context/I18nContext";
@@ -9,7 +9,7 @@ import { useExerciseTourAnchor } from "../lib/tour-anchors";
 import { useScrollPane } from "../lib/use-scroll-pane";
 import type { CollectionStub } from "../types";
 import { AnnotatablePassage } from "./annotatable-passage";
-import { AddRow, EditableText, useExerciseEditor } from "./exercise-edit";
+import { EditableText, useExerciseEditor } from "./exercise-edit";
 import { PassageCardHeader } from "./passage-card-header";
 import { PassageText } from "./passage-text";
 
@@ -82,6 +82,7 @@ export function CollectionContext({
   // A passage the teacher just chose to add: shown empty, ready to type, until
   // the first words reach the host (a host may drop an empty passage).
   const [adding, setAdding] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const filled = (holder: CollectionStub | null | undefined) => Boolean(holder?.passage?.some((p) => p.trim()));
   const pending = (holder: CollectionStub | null | undefined): CollectionStub | null =>
     holder && editor && adding === holder.appsheet_key ? { ...holder, passage: [""] } : null;
@@ -103,29 +104,46 @@ export function CollectionContext({
   const addSection = Boolean(editor && section && !hidePassage && !preferPartPassage && !filled(section) && !passageHolder);
   // A part's passage shows only where no section passage takes its place.
   const addPart = Boolean(editor && part && !hidePassage && !filled(part) && !passageHolder);
-  const adders =
-    addSection || addPart ? (
-      <div className="mb-4 flex shrink-0 flex-col gap-2 sm:flex-row">
-        {addSection && section ? (
-          <AddRow
-            label={t("exercise.edit.addSectionPassage", "Add a section passage")}
-            onClick={() => {
-              setPassageEditing(true);
-              setAdding(section.appsheet_key);
-            }}
-          />
-        ) : null}
-        {addPart && part ? (
-          <AddRow
-            label={t("exercise.edit.addPartPassage", "Add a part passage")}
-            onClick={() => {
-              setPassageEditing(true);
-              setAdding(part.appsheet_key);
-            }}
-          />
-        ) : null}
-      </div>
-    ) : null;
+  const add = (key: string) => {
+    setPassageEditing(true);
+    setAdding(key);
+    setChoosing(false);
+  };
+  const options = [
+    addSection && section ? { key: section.appsheet_key, label: t("exercise.edit.sectionPassage", "Section passage") } : null,
+    addPart && part ? { key: part.appsheet_key, label: t("exercise.edit.partPassage", "Part passage") } : null,
+  ].filter((option): option is { key: string; label: string } => option !== null);
+  // One small button; with both levels open, a press asks which.
+  const adders = options.length ? (
+    <div className="mb-3 flex shrink-0 flex-wrap items-center justify-end gap-2">
+      {choosing && options.length > 1 ? (
+        <>
+          {options.map((option) => (
+            <Button key={option.key} type="button" size="sm" variant="outline" onClick={() => add(option.key)}>
+              {option.label}
+            </Button>
+          ))}
+          <Button type="button" size="sm" variant="ghost" onClick={() => setChoosing(false)}>
+            {t("exercise.edit.cancel", "Cancel")}
+          </Button>
+        </>
+      ) : (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => (options.length > 1 ? setChoosing(true) : add(options[0].key))}
+        >
+          <Plus className="size-4" />
+          {options.length > 1
+            ? t("exercise.edit.addPassage", "Add passage")
+            : options[0].key === part?.appsheet_key
+              ? t("exercise.edit.addPartPassage", "Add part passage")
+              : t("exercise.edit.addSectionPassage", "Add section passage")}
+        </Button>
+      )}
+    </div>
+  ) : null;
 
   // A word-formation section's shared word box, shown once for the whole run of
   // blank questions. Reference only — the student types the word (each blank is
