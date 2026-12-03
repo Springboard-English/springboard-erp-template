@@ -486,6 +486,22 @@ export function RunnerEditor({
             </div>
           ) : undefined
         }
+        // What the bars down a question's left edge mean, in the bottom bar's
+        // free space beside the page controls, one line per bar.
+        footerAside={
+          mode === "edit" ? (
+            <span className="flex flex-col gap-1 text-[11px] font-bold whitespace-nowrap text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-3 w-1 rounded-full bg-butter-300" />
+                {t("exercise.import.runnerEditor.legendNoAnswer", "No answer yet")}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden className="h-3 w-1 rounded-full bg-error" />
+                {t("exercise.import.runnerEditor.legendRemoved", "Comes off when saved")}
+              </span>
+            </span>
+          ) : undefined
+        }
         footer={
           <PaginationBar
             index={pageIndex}
@@ -540,21 +556,7 @@ export function RunnerEditor({
                   <span className="font-mono tabular-nums text-muted-foreground">{audio.count}</span>
                 </button>
               ) : null}
-              {mode === "edit" ? (
-                <>
-                {/* What the bars down a question's left edge mean. */}
-                <span className="hidden items-center gap-3 text-[11px] font-bold text-muted-foreground lg:flex">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-1 rounded-full bg-butter-300" />
-                    {t("exercise.import.runnerEditor.legendNoAnswer", "No answer yet")}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-3 w-1 rounded-full bg-error" />
-                    {t("exercise.import.runnerEditor.legendRemoved", "Comes off when saved")}
-                  </span>
-                </span>
-                </>
-              ) : null}
+
               </div>
             }
           />

@@ -42,6 +42,7 @@ export function StudentShell({
   timeLeft,
   onExit,
   footer,
+  footerAside,
   wide,
   heading,
   scrollKey,
@@ -76,6 +77,11 @@ export function StudentShell({
   timeLeft?: string;
   onExit?: () => void;
   footer?: ReactNode;
+  /**
+   * Extra for the bottom bar's empty left side, beside the page controls
+   * rather than among them (an editor's legend). Wide screens only.
+   */
+  footerAside?: ReactNode;
   wide?: boolean;
   // The part/section context, shown in the top bar. The progress bar and the
   // footer's palette carry position, so the header is free to name where the
@@ -222,6 +228,11 @@ export function StudentShell({
         // would leave the question palette and the notes pad, both of which open
         // upward out of it, competing on paint order with the content they cover.
         <div className="relative z-20 shrink-0 border-t bg-background/95 backdrop-blur">
+          {footerAside ? (
+            <div className="absolute inset-y-0 left-0 hidden w-[calc((100%-64rem)/2)] items-center justify-end px-6 min-[1500px]:flex">
+              {footerAside}
+            </div>
+          ) : null}
           <div className={cn("mx-auto px-5 py-3 sm:px-8", chrome)}>
             {strip}
             {footer}
