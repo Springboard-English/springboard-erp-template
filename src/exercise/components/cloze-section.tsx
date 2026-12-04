@@ -672,18 +672,42 @@ export function ClozeSection({
   }
 
   const { segments, unplaced } = buildCloze(text, nodes, numbers);
+  // A passage whose blanks are printed ("(36) ____") or found from each
+  // question's before/after has no tokens to drag, but its text is still the
+  // section's and is typed into as written.
+  const rawEditable = Boolean(editor && editKey);
 
   return (
     <div className="space-y-4">
+      {textEditing && rawEditable ? (
+        <p className={SECTION_MARKER}>
+          {t("exercise.edit.typePrintedPassage", "Type in the passage to change it. Keep each numbered blank, such as (36) ____, where its question goes.")}
+        </p>
+      ) : null}
       <div className={card}>
-        <PassageCardHeader title={title} owner={owner} />
+        <PassageCardHeader title={title} owner={owner}>
+          {rawEditable ? (
+            <Button type="button" size="sm" variant={textEditing ? "default" : "outline"} onClick={() => setTextEditing((value) => !value)}>
+              {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
+            </Button>
+          ) : null}
+        </PassageCardHeader>
         <div className={cn(wrapper, "whitespace-pre-wrap")}>
-          {segments.map((segment, k) =>
-            "text" in segment ? (
-              <span key={k}>{segment.text}</span>
-            ) : (
-              <span key={k}>{blank(segment.gap)}</span>
-            ),
+          {textEditing && rawEditable ? (
+            <EditableText
+              value={text}
+              multiline
+              label={t("exercise.edit.passageText", "Passage text")}
+              onChange={(value) => editor && editKey && editor.onPassageChange(editKey, splitPassage(value) ?? [value])}
+            />
+          ) : (
+            segments.map((segment, k) =>
+              "text" in segment ? (
+                <span key={k}>{segment.text}</span>
+              ) : (
+                <span key={k}>{blank(segment.gap)}</span>
+              ),
+            )
           )}
         </div>
       </div>

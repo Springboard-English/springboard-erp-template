@@ -127,6 +127,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.edit.done": "Xong",
   "exercise.edit.editPassage": "Sửa đoạn văn",
   "exercise.edit.typePassage": "Gõ trực tiếp vào đoạn văn để sửa. Enter để sang đoạn mới.",
+  "exercise.edit.typePrintedPassage": "Gõ trực tiếp vào đoạn văn để sửa. Giữ nguyên từng chỗ trống có số, ví dụ (36) ____, ở vị trí câu hỏi của nó.",
   "exercise.edit.editText": "Sửa văn bản",
   "exercise.edit.editParagraph": "Sửa đoạn {n}",
   "exercise.edit.addParagraph": "Thêm đoạn",
