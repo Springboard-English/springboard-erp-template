@@ -112,7 +112,7 @@ function SectionLead({
               owner={section ? { level: "section", key: section.appsheet_key } : undefined}
             />
           ) : null}
-          {paragraphs.length && editText ? (
+          {(paragraphs.length || showPassage) && editText ? (
             <p className={cn("whitespace-pre-wrap p-5", PASSAGE_TEXT)}>
               <EditableText
                 value={joinPassage(paragraphs)}
@@ -235,9 +235,10 @@ function EditPageBody(props: ExercisePageProps) {
   const pooled = layout.kind === "multi-select";
   const [textEditing, setTextEditing] = useState(false);
   // Error hunts, gapped text and jumbled paragraphs print the section's own
-  // text in the task: read-only until "Edit text".
+  // text in the task: read-only until "Edit text". Offered with no text yet
+  // too, or a section imported or made without one could never get one.
   const ownText =
-    !!section?.passage?.length &&
+    !!section &&
     (layout.kind === "error-hunt" || layout.kind === "gapped-text" || layout.kind === "jumbled-paragraph");
   const { t } = useI18n();
   if (!editor) return null;
