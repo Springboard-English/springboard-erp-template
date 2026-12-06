@@ -3,7 +3,7 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 
 import { useI18n } from "../../context/I18nContext";
 import { rootBank } from "../lib/collection-info";
-import { pageLayout, type PageTask, type RunPage } from "../lib/exercise-pages";
+import { pageLayout, taskStub, type PageTask, type RunPage } from "../lib/exercise-pages";
 import type { ExerciseAnswer, ExerciseNode } from "../lib/exercises";
 import { showMatchingLegend } from "../lib/matching-legend";
 import type { CollectionStub } from "../types";
@@ -88,7 +88,7 @@ function SectionLead({
   const { t } = useI18n();
   const editor = useExerciseEditor();
   const textEditing = useContext(TextEditing);
-  const section = stub?.kind === "section" ? stub : null;
+  const section = taskStub(stub);
   const title = ownsText ? (section?.passage_title?.trim() ?? "") : "";
   const paragraphs = showPassage ? (section?.passage ?? []) : [];
   // The section's instruction is not repeated here: it is read (and, in the
@@ -109,7 +109,7 @@ function SectionLead({
           {title || named ? (
             <PassageCardHeader
               title={title}
-              owner={section ? { level: "section", key: section.appsheet_key } : undefined}
+              owner={section ? { level: section.kind === "part" ? "part" : "section", key: section.appsheet_key } : undefined}
             />
           ) : null}
           {(paragraphs.length || showPassage) && editText ? (
@@ -230,7 +230,7 @@ function EditPageBody(props: ExercisePageProps) {
   const { page, nodes } = props;
   const pageNodes = page.nodeIndices.map((i) => nodes[i]).filter(Boolean);
   const layout = pageLayout(page, nodes);
-  const section = page.stub?.kind === "section" ? page.stub : null;
+  const section = taskStub(page.stub);
   const huntText = layout.kind === "error-hunt" ? joinPassage(section?.passage ?? []) : null;
   const pooled = layout.kind === "multi-select";
   const [textEditing, setTextEditing] = useState(false);
@@ -302,7 +302,7 @@ function AnswerPageBody(props: ExercisePageProps) {
   const { page, nodes } = props;
   const pageNodes = page.nodeIndices.map((i) => nodes[i]).filter(Boolean);
   const layout = pageLayout(page, nodes);
-  const editKey = editor && page.stub?.kind === "section" ? page.stub.appsheet_key : undefined;
+  const editKey = editor ? taskStub(page.stub)?.appsheet_key : undefined;
   // A section's question cards and matching rows reorder by dragging their
   // markers. Blanks, gaps, marked mistakes and jumbled pieces stay where the
   // passage puts them.
@@ -331,7 +331,10 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
   const layout = pageLayout(page, nodes);
   // In the editor, the section's key. The cloze has its own Edit passage
   // toggle; the hunt and gapped text are typed into only after "Edit text".
-  const editKey = editor && page.stub?.kind === "section" ? page.stub.appsheet_key : undefined;
+  const editKey = editor ? taskStub(page.stub)?.appsheet_key : undefined;
+  // A part that holds its task itself: its passage IS the task's text, so no
+  // reading passage sits beside a cloze or hunt drawn from it.
+  const partTask = page.stub?.kind === "part" && taskStub(page.stub) !== null;
   const textEditing = useContext(TextEditing);
   const toggleTextEditing = useContext(ToggleTextEditing);
   const textKey = textEditing ? editKey : undefined;
@@ -353,15 +356,17 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
       <CollectionContext
         stub={page.stub}
         hideHeader
-        preferPartPassage
+        preferPartPassage={!partTask}
+        hidePassage={partTask}
         enableAnnotations={enableAnnotations}
       >
         {scoped(
           <>
             {/* The cloze's card carries its passage title in its own top bar. */}
             <ClozeSection
-              title={page.stub?.kind === "section" ? page.stub.passage_title : null}
+              title={taskStub(page.stub)?.passage_title ?? null}
               editKey={editKey}
+              editLevel={partTask ? "part" : "section"}
               passage={page.stub?.passage ?? null}
               nodes={pageNodes as ClozeNode[]}
               numbers={numbers}
@@ -383,7 +388,8 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
       <CollectionContext
         stub={page.stub}
         hideHeader
-        preferPartPassage
+        preferPartPassage={!partTask}
+        hidePassage={partTask}
         enableAnnotations={enableAnnotations}
       >
         {scoped(
@@ -391,8 +397,8 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
             {/* The hunt's card carries its passage title and Edit passage. */}
             <ErrorHuntSection
               editKey={textKey}
-              title={page.stub?.kind === "section" ? page.stub.passage_title : null}
-              owner={editKey ? { level: "section", key: editKey } : undefined}
+              title={taskStub(page.stub)?.passage_title ?? null}
+              owner={editKey ? { level: page.stub?.kind === "part" ? "part" : "section", key: editKey } : undefined}
               headerAction={
                 toggleTextEditing ? (
                   <Button
@@ -427,8 +433,8 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
           <>
             {/* The passage title is in the passage card's own header. */}
             <GappedTextSection
-              title={page.stub?.kind === "section" ? page.stub.passage_title : null}
-              owner={page.stub?.kind === "section" ? { level: "section", key: page.stub.appsheet_key } : undefined}
+              title={taskStub(page.stub)?.passage_title ?? null}
+              owner={editKey ? { level: page.stub?.kind === "part" ? "part" : "section", key: editKey } : undefined}
               headerAction={
                 toggleTextEditing ? (
                   <Button

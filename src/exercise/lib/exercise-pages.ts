@@ -53,7 +53,19 @@ export function buildPages(
   return pairMatching ? pairMatchingTasks(pages, nodes) : pages;
 }
 
-/** One page per section run, one per other question: the grouping rule above. */
+/**
+ * The collection that owns a page's task: a section, or a part whose questions
+ * sit on it directly and which carries a task of its own (a layout or a
+ * passage). Null for a loose question, e.g. one in a test's "Questions" part.
+ */
+export function taskStub(stub: CollectionStub | null | undefined): CollectionStub | null {
+  if (!stub) return null;
+  if (stub.kind === "section") return stub;
+  // A part with neither a layout nor a text is a holder of loose questions.
+  return stub.info?.layout || stub.passage?.length ? stub : null;
+}
+
+/** One page per task run, one per other question: the grouping rule above. */
 function sectionPages(
   nodes: ExerciseNode[],
   collectionByNode: Map<string, CollectionStub | null>,
@@ -61,12 +73,11 @@ function sectionPages(
   const pages: RunPage[] = [];
   nodes.forEach((node, index) => {
     const stub = collectionByNode.get(node.id) ?? null;
-    // Only a section groups; a standalone question (no collection, or one that
-    // sits directly under a part) is its own page.
-    const sectionKey = stub?.kind === "section" ? stub.appsheet_key : null;
+    // Only a task groups (a section, or a part that owns its task); a loose
+    // question is its own page.
+    const sectionKey = taskStub(stub)?.appsheet_key ?? null;
     const last = pages[pages.length - 1];
-    const lastKey =
-      last && last.stub?.kind === "section" ? last.stub.appsheet_key : null;
+    const lastKey = last ? (taskStub(last.stub)?.appsheet_key ?? null) : null;
     if (sectionKey && sectionKey === lastKey) {
       last.nodeIndices.push(index);
     } else {
@@ -181,7 +192,11 @@ export interface PageLayout {
 export function pageLayout(page: RunPage, nodes: ExerciseNode[]): PageLayout {
   const stub = page.stub;
   const pageNodes = page.nodeIndices.map((i) => nodes[i]).filter(Boolean);
-  const isSection = stub?.kind === "section";
+  // The page's task holder: a section, or a part that owns its task. A part's
+  // passage is then the task's own text, not a reading passage beside it.
+  const task = taskStub(stub);
+  const isSection = task !== null;
+  const isPartTask = isSection && stub?.kind === "part";
 
   const allChoice = pageNodes.length > 0 && pageNodes.every((n) => n.type === "mcq");
 
@@ -198,7 +213,7 @@ export function pageLayout(page: RunPage, nodes: ExerciseNode[]): PageLayout {
   // the review, like every other section task. The passage check stays as the
   // safety net: a section CLAIMING to be a cloze with nothing to weave into
   // still falls back to a readable stack rather than a paragraph of fragments.
-  const sectionPassage = isSection ? stub.passage : null;
+  const sectionPassage = task?.passage ?? null;
   const hasOwnPassage = Boolean(sectionPassage?.length);
   // A guided cloze is a run of mcq INSIDE one passage — each blank prints its
   // own options. It draws as a cloze (the blanks are selects) rather than as a
@@ -212,7 +227,7 @@ export function pageLayout(page: RunPage, nodes: ExerciseNode[]): PageLayout {
   // holding exactly one `{gap}` per question is a guided cloze by construction,
   // so that counts too. Only with NO layout: every other mcq layout names its
   // own presentation (a gapped text carries `{gap}` tokens as well).
-  const sectionLayout = isSection ? stub.info?.layout : undefined;
+  const sectionLayout = task?.info?.layout;
   const gapCount =
     (sectionPassage ?? []).join("\n").match(new RegExp(GAP_TOKEN_SOURCE, "g"))?.length ?? 0;
   const isGuidedCloze =
@@ -227,31 +242,33 @@ export function pageLayout(page: RunPage, nodes: ExerciseNode[]): PageLayout {
       hasOwnPassage &&
       pageNodes.length > 0 &&
       pageNodes.every((n) => GAP_FAMILY.has(n.type)));
-  const isGappedText = isSection && stub.info?.layout === "gapped-text" && allChoice;
+  const isGappedText = isSection && task?.info?.layout === "gapped-text" && allChoice;
   const isJumbled =
-    isSection && stub.info?.layout === "jumbled-paragraph" && allChoice;
+    isSection && task?.info?.layout === "jumbled-paragraph" && allChoice;
   const isMatching =
-    isSection && stub.info?.layout === "multiple-matching" && allChoice;
+    isSection && task?.info?.layout === "multiple-matching" && allChoice;
   // Only `buildPages` sets `tasks`, and only on matching sections.
   const isPaired = isMatching && (page.tasks?.length ?? 0) > 1;
   const isMultiSelect =
-    isSection && stub.info?.layout === "multi-select" && allChoice;
+    isSection && task?.info?.layout === "multi-select" && allChoice;
   // Needs the passage: without one there is nothing to hunt in, and the
   // per-question cards are the only thing that can be drawn.
   const isErrorHunt =
     isSection &&
-    Boolean(stub.passage?.length) &&
+    Boolean(task?.passage?.length) &&
     pageNodes.length > 0 &&
     pageNodes.every((n) => n.type === "error-correction");
 
   // The reading passage the section hangs off (on the part). For a cloze section
   // this stays in the side-by-side column while the cloze owns the section
   // summary; for other pages it's the usual passage, on the section or its part.
-  const partPassage = isSection
-    ? stub.parent?.passage
-    : stub?.kind === "part"
-      ? stub.passage
-      : null;
+  const partPassage = isPartTask
+    ? null
+    : isSection
+      ? stub?.parent?.passage
+      : stub?.kind === "part"
+        ? stub.passage
+        : null;
   const hasPassage = isCloze
     ? Boolean(partPassage?.length)
     : Boolean(stub && (stub.passage?.length || stub.parent?.passage?.length));
@@ -283,7 +300,7 @@ export function pageLayout(page: RunPage, nodes: ExerciseNode[]): PageLayout {
       : isJumbled
         ? false
         : isErrorHunt
-        ? Boolean(stub.parent?.passage?.length)
+        ? !isPartTask && Boolean(stub?.parent?.passage?.length)
         : hasPassage,
   };
 }

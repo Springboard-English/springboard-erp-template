@@ -85,9 +85,13 @@ describe("huntParagraph", () => {
     );
   });
 
-  it("is null for a part, an empty passage, or no collection", () => {
-    // A standalone question's offset is into its own sentence.
-    expect(huntParagraph({ kind: "part", passage: ["One."] })).toBeNull();
+  it("reads a part that holds its hunt itself", () => {
+    expect(huntParagraph({ kind: "part", passage: ["One.", "Two."] })).toBe("One.\n\nTwo.");
+  });
+
+  it("is null for an empty passage, or no collection", () => {
+    // A question with no passage to click in is measured in its own sentence.
+    expect(huntParagraph({ kind: "part", passage: [] })).toBeNull();
     expect(huntParagraph({ kind: "section", passage: [] })).toBeNull();
     expect(huntParagraph({ kind: "section", passage: null })).toBeNull();
     expect(huntParagraph(null)).toBeNull();

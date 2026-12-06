@@ -49,14 +49,15 @@ export interface HuntMark {
  * mistake of a hunt — its section's joined passage — or null when it stands on
  * its own and they measure its sentence.
  *
- * A SECTION with a passage, which is the rule `pageLayout` draws a hunt by and
- * the API's `hunt_paragraph` validates by. A part's passage is a reading text
- * beside its questions, not one the student clicks in.
+ * The collection the question sits in, with a passage: a section, or a part
+ * that holds its task itself. The rule `pageLayout` draws a hunt by and the
+ * API's `hunt_paragraph` validates by. A question in a section is measured
+ * against the section, never its part's reading text.
  */
 export function huntParagraph(
   collection: { kind: string; passage: string[] | null } | null | undefined,
 ): string | null {
-  if (collection?.kind !== "section" || !collection.passage?.length) return null;
+  if ((collection?.kind !== "section" && collection?.kind !== "part") || !collection.passage?.length) return null;
   return joinPassage(collection.passage);
 }
 

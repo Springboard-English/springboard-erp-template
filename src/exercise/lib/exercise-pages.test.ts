@@ -414,3 +414,34 @@ describe("pageLayout", () => {
     });
   });
 });
+
+describe("a part that holds its task itself", () => {
+  const map = (stubs: Record<string, CollectionStub | null>) => new Map(Object.entries(stubs));
+
+  it("pages its questions together, and loose part questions one by one", () => {
+    const cloze = stub({ appsheet_key: "part-1", kind: "part", passage: ["A {gap} b {gap}."], info: { layout: "cloze" } });
+    const loose = stub({ appsheet_key: "questions", kind: "part" });
+    const nodes = [gap("q1"), gap("q2"), mcq("q3"), mcq("q4")];
+    const pages = buildPages(nodes, map({ q1: cloze, q2: cloze, q3: loose, q4: loose }));
+    expect(pages.map((p) => p.nodeIndices)).toEqual([[0, 1], [2], [3]]);
+  });
+
+  it("draws a cloze from the part's own passage, with no reading column beside it", () => {
+    const part = stub({ appsheet_key: "part-1", kind: "part", passage: ["A {gap} b {gap}."], info: { layout: "cloze" } });
+    const layout = pageLayout({ stub: part, nodeIndices: [0, 1] }, [gap("q1"), gap("q2")]);
+    expect(layout).toEqual({ kind: "cloze", hasPassage: false });
+  });
+
+  it("draws a gapped text from the part's passage", () => {
+    const part = stub({ appsheet_key: "part-4", kind: "part", passage: ["One.", "{gap}", "Two."], info: { layout: "gapped-text" } });
+    expect(pageLayout({ stub: part, nodeIndices: [0] }, [mcq("q1")]).kind).toBe("gapped-text");
+  });
+
+  it("keeps a reading part's article beside its questions", () => {
+    const part = stub({ appsheet_key: "part-3", kind: "part", passage: ["An article."] });
+    expect(pageLayout({ stub: part, nodeIndices: [0, 1] }, [mcq("q1"), mcq("q2")])).toEqual({
+      kind: "questions",
+      hasPassage: true,
+    });
+  });
+});
