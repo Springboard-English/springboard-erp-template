@@ -48,6 +48,36 @@ describe("refreshSession", () => {
         expect(client.hasOidcSession()).toBe(false);
     });
 
+    it("announces the expiry when the renewal timer meets a refusal", async () => {
+        const { client, fetchMock } = await signedIn();
+        const expired = vi.fn();
+        window.addEventListener("auth:session-expired", expired);
+        fetchMock.mockResolvedValueOnce(json(400, { error: "invalid_grant" }));
+
+        // The timer renews a minute before the 900s token expires; no request is involved.
+        await vi.advanceTimersByTimeAsync(840_000);
+
+        expect(client.hasOidcSession()).toBe(false);
+        expect(expired).toHaveBeenCalledOnce();
+        window.removeEventListener("auth:session-expired", expired);
+    });
+
+    it("announces a refusal met by a request once, not twice", async () => {
+        const { fetchMock } = await signedIn();
+        const { fetchWithRefresh } = await import("../../../api_calls/fetchWithRefresh");
+        const expired = vi.fn();
+        window.addEventListener("auth:session-expired", expired);
+        fetchMock
+            .mockResolvedValueOnce(new Response(null, { status: 401 }))
+            .mockResolvedValueOnce(json(400, { error: "invalid_grant" }));
+
+        const response = await fetchWithRefresh("https://api.test/v2/thing");
+
+        expect(response.status).toBe(401);
+        expect(expired).toHaveBeenCalledOnce();
+        window.removeEventListener("auth:session-expired", expired);
+    });
+
     it("keeps the session and retries when Hydra never answers", async () => {
         const { client, fetchMock } = await signedIn();
         fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));

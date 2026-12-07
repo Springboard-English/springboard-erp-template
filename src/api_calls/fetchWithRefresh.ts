@@ -20,6 +20,9 @@
 import { NetworkError } from "./apiErrors";
 import { clearAccessToken, getAccessToken } from "../auth/accessToken";
 import { hasOidcSession, refreshSession } from "../auth/oidc/client";
+import { AUTH_SESSION_EXPIRED_EVENT, announceSessionExpired } from "../auth/sessionExpired";
+
+export { AUTH_SESSION_EXPIRED_EVENT };
 
 export interface FetchWithRefreshOptions extends RequestInit {
   skipRefresh?: boolean;
@@ -28,8 +31,6 @@ export interface FetchWithRefreshOptions extends RequestInit {
 let sessionRenewal: (() => Promise<boolean>) | null = null;
 const RATE_LIMIT_STATUS = 429;
 const MAX_RETRY_AFTER_RETRIES = 1;
-
-export const AUTH_SESSION_EXPIRED_EVENT = "auth:session-expired";
 
 function parseRetryAfterMs(retryAfter: string | null): number | null {
   if (!retryAfter) {
@@ -186,6 +187,7 @@ export async function fetchWithRefresh(
 
   // Whether we were signed in a moment ago decides what a failed refresh means.
   const hadToken = getAccessToken() !== null;
+  const hadOidcSession = hasOidcSession();
   const refreshed = await refreshAccessToken();
   if (!refreshed) {
     // A refresh Hydra never answered keeps the session (`refreshSession`
@@ -195,9 +197,10 @@ export async function fetchWithRefresh(
     clearAccessToken();
     // Only tear down a session that existed. A first visit has no token, so its
     // 401 is simply "not signed in" — and treating that as an expiry would
-    // notify on every cold load of the sign-in page.
-    if (hadToken) {
-      window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+    // notify on every cold load of the sign-in page. An OIDC session Hydra
+    // refused was already announced by `refreshSession`.
+    if (hadToken && !hadOidcSession) {
+      announceSessionExpired();
     }
     return response;
   }

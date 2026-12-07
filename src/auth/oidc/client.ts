@@ -16,6 +16,7 @@
  */
 
 import { clearAccessToken, setAccessToken } from "../accessToken";
+import { announceSessionExpired } from "../sessionExpired";
 import { OIDC_CONFIG } from "./config";
 
 const VERIFIER_KEY = "oidc.verifier";
@@ -348,8 +349,11 @@ export function refreshSession(): Promise<boolean> {
         } catch (error) {
             if (isRefusal(error)) {
                 // Hydra says the refresh token is spent or revoked. Drop
-                // everything and let the caller start a fresh authorization.
+                // everything and announce it here, not in the caller: the
+                // renewal timer is a caller too, and a refusal it met left the
+                // tab sending tokenless requests that nothing ever answered.
                 endSession();
+                announceSessionExpired();
                 return false;
             }
             // Hydra never answered (asleep, offline, a 5xx): the refresh token
