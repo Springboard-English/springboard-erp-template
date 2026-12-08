@@ -8,10 +8,10 @@
  * add it there.
  */
 
-/** The production API; `${PRODUCTION_API_BASE_URL}/dev` is the dev API. */
+/** The production API. */
 export const PRODUCTION_API_BASE_URL = "https://api.springboard.vn";
 /** The dev API, which a dev server talks to when no base URL is set. */
-export const DEV_API_BASE_URL = `${PRODUCTION_API_BASE_URL}/dev`;
+export const DEV_API_BASE_URL = "https://api.dev.springboard.vn";
 
 /** The two `import.meta.env` fields `resolveApiBaseUrl` reads. */
 export interface ApiBaseUrlEnv {

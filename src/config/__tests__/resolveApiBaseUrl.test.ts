@@ -12,7 +12,7 @@ describe("resolveApiBaseUrl", () => {
 
   it("falls back to the dev API under a dev server, never to localhost", () => {
     expect(resolveApiBaseUrl({ DEV: true })).toBe(DEV_API_BASE_URL);
-    expect(resolveApiBaseUrl({ VITE_BASE_URL: "", DEV: true })).toBe("https://api.springboard.vn/dev");
+    expect(resolveApiBaseUrl({ VITE_BASE_URL: "", DEV: true })).toBe("https://api.dev.springboard.vn");
   });
 
   it("falls back to the production API in a build", () => {
