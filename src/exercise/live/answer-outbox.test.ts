@@ -34,13 +34,15 @@ describe("AnswerOutbox", () => {
     expect(new AnswerOutbox().isSaved("q1")).toBe(true);
   });
 
-  it("makes a resend send a saved answer again", () => {
+  it("offers nothing once every answer is confirmed", () => {
+    // The final send is a drain of this, so a saved answer is never sent again.
     const outbox = new AnswerOutbox();
     outbox.change("q1");
+    outbox.change("q2");
     outbox.settle("q1", outbox.start("q1"), true);
-    expect(outbox.isSaved("q1")).toBe(true);
-    outbox.resend(["q1", "q2"]);
-    expect(outbox.unsaved()).toEqual(["q1", "q2"]);
+    expect(outbox.unsaved()).toEqual(["q2"]);
+    outbox.settle("q2", outbox.start("q2"), true);
+    expect(outbox.next()).toBeNull();
   });
 });
 
