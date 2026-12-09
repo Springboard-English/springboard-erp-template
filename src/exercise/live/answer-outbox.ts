@@ -23,15 +23,6 @@ export class AnswerOutbox {
   }
 
   /**
-   * Send these again even though the server may already have them — the final
-   * send's precaution. An answer the server confirmed is marked unsaved until
-   * it confirms it again.
-   */
-  resend(ids: Iterable<string>): void {
-    for (const id of ids) this.change(id);
-  }
-
-  /**
    * The next answer to send: changed since the server last confirmed it, not
    * already on its way, and not in `skip` (the ones that failed this run).
    */
@@ -93,10 +84,11 @@ export interface DrainResult {
  *
  * Bounded, and the bound is per student: at a class deadline every student in
  * the room flushes at the same second, so this is multiplied by thirty against
- * the busiest endpoint the API has. Four is enough to put a forty-question
- * hand-in inside the server's ten-second answer grace with room to spare.
+ * the busiest endpoint the API has, which handles that load. Ten keeps a
+ * backlog of unsaved answers inside the server's ten-second answer grace on a
+ * slow connection.
  */
-export const SEND_CONCURRENCY = 4;
+export const SEND_CONCURRENCY = 10;
 
 /**
  * How long a send may hold up the run before it is moved to the slow lane.

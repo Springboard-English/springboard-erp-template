@@ -78,17 +78,19 @@ function detailViewModesEqual(
     );
 }
 
+/**
+ * The address a record's view mode is kept under: the record itself, so its
+ * sections share one mode. Works with or without a leading `/management`.
+ */
 function getDetailViewModeScopePath(pathname: string): string {
     const normalized = normalizePathname(pathname);
-    const segments = normalized.split("/").filter(Boolean);
+    const all = normalized.split("/").filter(Boolean);
+    const prefix = all[0] === "management" ? "/management" : "";
+    const segments = prefix ? all.slice(1) : all;
 
-    if (segments[0] !== "management") {
-        return normalized;
-    }
-
-    if (segments[1] === "classes" && segments[2]) {
-        const classChildType = segments[3];
-        const classChildKey = segments[4];
+    if (segments[0] === "classes" && segments[1]) {
+        const classChildType = segments[2];
+        const classChildKey = segments[3];
         if (
             classChildKey &&
             (classChildType === "schedules" ||
@@ -96,20 +98,20 @@ function getDetailViewModeScopePath(pathname: string): string {
                 classChildType === "tests" ||
                 classChildType === "feedbacks")
         ) {
-            return `/management/classes/${segments[2]}/${classChildType}/${classChildKey}`;
+            return `${prefix}/classes/${segments[1]}/${classChildType}/${classChildKey}`;
         }
 
-        return `/management/classes/${segments[2]}`;
+        return `${prefix}/classes/${segments[1]}`;
     }
 
     if (
-        (segments[1] === "schedules" ||
-            segments[1] === "sessions" ||
-            segments[1] === "tests" ||
-            segments[1] === "feedbacks") &&
-        segments[2]
+        (segments[0] === "schedules" ||
+            segments[0] === "sessions" ||
+            segments[0] === "tests" ||
+            segments[0] === "feedbacks") &&
+        segments[1]
     ) {
-        return `/management/${segments[1]}/${segments[2]}`;
+        return `${prefix}/${segments[0]}/${segments[1]}`;
     }
 
     return normalized;
