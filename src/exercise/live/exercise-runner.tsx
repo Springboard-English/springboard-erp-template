@@ -1013,10 +1013,10 @@ export function ExerciseRunner({
     setAnswers((current) => ({ ...current, [nodeId]: value }));
   };
 
-  // Submit and time-up. Guarded and flagged: the final send walks the whole
-  // paper, so on a slow connection it can run for seconds with no sign anything
-  // happened, and a second click (or the timer's auto-submit landing on a
-  // manual one) must not start a second pass racing two `finish` calls.
+  // Submit and time-up. Guarded and flagged: the final send can run for
+  // seconds on a slow connection with no sign anything happened, and a second
+  // click (or the timer's auto-submit landing on a manual one) must not start a
+  // second pass racing two `finish` calls.
   async function submitAll(reason: FinishReason = "submit") {
     if (submittingRef.current) return;
     submittingRef.current = true;
@@ -1025,16 +1025,10 @@ export function ExerciseRunner({
     handInPendingRef.current = false;
     setHandInPending(false);
     try {
-      // THE FINAL SEND. Every answer the student gave goes again, whatever the
-      // queue believes the server holds, and each is tried even past a failure
-      // — a precaution: this is the last write the attempt gets, and an answer
-      // wrongly thought saved is an answer missing from the marked paper. The
-      // server makes an unchanged answer a read, so this costs little.
-      // Not a Doc or a recording: the API stored those itself, and one handed
-      // in after the deadline would be refused as an answer write.
-      outboxRef.current.resend(
-        Object.keys(answersRef.current).filter((nodeId) => fileAnswerKey(answersRef.current[nodeId]) === null),
-      );
+      // THE FINAL SEND: only what the server has not confirmed, each tried even
+      // past a failure. Re-sending the whole paper made every student in a room
+      // fire ~100 requests at the bell, and the tail landed past the server's
+      // answer grace and was refused, while the server already held all of it.
       const { saved } = await saveAnswers({ keepGoing: true });
       // Not handed in over an answer the server does not have. A Submit stays
       // in its dialog and keeps retrying (`saveAnswers` finishes it once all are
