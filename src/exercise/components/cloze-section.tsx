@@ -255,10 +255,13 @@ export function ClozeSection({
   mode = "practice",
   rootBank = null,
   editKey,
+  editLevel = "section",
   title = null,
 }: {
   /** The passage's title, in the card's top bar like every passage's. */
   title?: string | null;
+  /** Whether `editKey` is a section's or a part that holds the cloze itself. */
+  editLevel?: "part" | "section";
   /**
    * The section's key in edit mode: its blanks then drag between words (or
    * move with the arrow keys), and a blank then a word makes that word its
@@ -513,7 +516,7 @@ export function ClozeSection({
   // blank's settings menu hangs out of it.
   const card = "rounded-2xl border bg-card shadow-sm";
   const wrapper = cn("p-5 sm:p-7", PASSAGE_TEXT_INLINE);
-  const owner = editKey ? { level: "section" as const, key: editKey } : undefined;
+  const owner = editKey ? { level: editLevel, key: editKey } : undefined;
 
   // No passage: reconstruct the sentence from each gap's before/after.
   if (!text) {

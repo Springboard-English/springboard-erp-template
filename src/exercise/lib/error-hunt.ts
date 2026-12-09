@@ -46,18 +46,13 @@ export interface HuntMark {
 
 /**
  * The text an error-correction question's offsets measure when it is one
- * mistake of a hunt — its section's joined passage — or null when it stands on
- * its own and they measure its sentence.
- *
- * A SECTION with a passage, which is the rule `pageLayout` draws a hunt by and
- * the API's `hunt_paragraph` validates by. A part's passage is a reading text
- * beside its questions, not one the student clicks in.
+ * mistake of a hunt: the joined passage of the collection it sits in, part or
+ * section. Null when that collection has none, so the question stands on its
+ * own and its offsets measure its sentence. The API's `hunt_paragraph` is the
+ * same rule.
  */
-export function huntParagraph(
-  collection: { kind: string; passage: string[] | null } | null | undefined,
-): string | null {
-  if (collection?.kind !== "section" || !collection.passage?.length) return null;
-  return joinPassage(collection.passage);
+export function huntParagraph(collection: { passage: string[] | null } | null | undefined): string | null {
+  return collection?.passage?.length ? joinPassage(collection.passage) : null;
 }
 
 // A sentence ends at . ! ? (or their runs), optionally followed by a closing

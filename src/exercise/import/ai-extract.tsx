@@ -67,6 +67,7 @@ import { Input } from "../../exports";
 import { Textarea } from "../../exports";
 import { PartTimerFields } from "./part-timer-fields";
 import { EMPTY_PART_TIMERS, partTimersBody } from "./part-timers";
+import { foldLoneSections } from "./lone-section";
 import { QUESTIONS_PART_TITLE } from "./questions-part";
 import {
   cleanPrompts,
@@ -1006,8 +1007,24 @@ export function AiExtract() {
       const partsToCreate = collections.filter(
         (c) => c.kind === "part" && keptRefs.has(c.ref),
       );
+      // One task, one part: a part holding a single section saves that
+      // section's task (passage, layout, questions) on itself.
+      const loosePartRefs = new Set(
+        keep.flatMap((item) =>
+          item.collectionRef && collections.some((c) => c.kind === "part" && c.ref === item.collectionRef)
+            ? [item.collectionRef]
+            : [],
+        ),
+      );
+      const folds = foldLoneSections(
+        collections.map((c) => (c.kind === "section" ? { ...c, passage: keptPassage(c.ref, c.passage) ?? null } : c)),
+        keptRefs,
+        loosePartRefs,
+      );
+      const foldedPart = new Map(folds.map((fold) => [fold.part.ref, fold]));
+      const foldedSections = new Set(folds.map((fold) => fold.sectionRef));
       const sectionsToCreate = collections.filter(
-        (c) => c.kind === "section" && keptRefs.has(c.ref),
+        (c) => c.kind === "section" && keptRefs.has(c.ref) && !foldedSections.has(c.ref),
       );
       trackStep({
         label: t("exercise.import.aiExtract.stepCollections", "Saving parts & sections"),
@@ -1026,17 +1043,22 @@ export function AiExtract() {
           stepDone();
           continue;
         }
+        const fold = foldedPart.get(part.ref);
+        const asSaved = fold?.part ?? part;
         const created = await createCollection({
           kind: "part",
-          title: part.title ?? undefined,
-          instruction: part.instruction ?? undefined,
-          passage_title: part.passage_title?.trim() || undefined,
-          passage: filledPassage(part.passage),
-          position: part.position ?? undefined,
+          title: asSaved.title ?? undefined,
+          instruction: asSaved.instruction ?? undefined,
+          passage_title: asSaved.passage_title?.trim() || undefined,
+          passage: filledPassage(asSaved.passage),
+          info: fold ? (asSaved.info ?? undefined) : undefined,
+          position: asSaved.position ?? undefined,
           source: "import",
           ...libraryScope,
         });
         refToKey.set(part.ref, created.appsheet_key);
+        // The folded section's questions are saved on the part.
+        if (fold) refToKey.set(fold.sectionRef, created.appsheet_key);
         stepDone();
       }
       for (const section of sectionsToCreate) {
