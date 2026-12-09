@@ -79,21 +79,14 @@ describe("locateSentence", () => {
 });
 
 describe("huntParagraph", () => {
-  it("is the joined passage of a section that has one", () => {
-    expect(huntParagraph({ kind: "section", passage: ["One.", "Two."] })).toBe(
-      "One.\n\nTwo.",
-    );
-  });
-
-  it("reads a part that holds its hunt itself", () => {
-    expect(huntParagraph({ kind: "part", passage: ["One.", "Two."] })).toBe("One.\n\nTwo.");
+  it("is the joined passage of whatever collection the question sits in", () => {
+    expect(huntParagraph({ passage: ["One.", "Two."] })).toBe("One.\n\nTwo.");
   });
 
   it("is null for an empty passage, or no collection", () => {
     // A question with no passage to click in is measured in its own sentence.
-    expect(huntParagraph({ kind: "part", passage: [] })).toBeNull();
-    expect(huntParagraph({ kind: "section", passage: [] })).toBeNull();
-    expect(huntParagraph({ kind: "section", passage: null })).toBeNull();
+    expect(huntParagraph({ passage: [] })).toBeNull();
+    expect(huntParagraph({ passage: null })).toBeNull();
     expect(huntParagraph(null)).toBeNull();
   });
 });
