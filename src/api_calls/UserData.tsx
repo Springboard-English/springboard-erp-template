@@ -31,24 +31,20 @@ function toUserInfo(raw: unknown): UserInfo | null {
     }
 
     const item = raw as Record<string, unknown>;
-    const name = item.name;
-    const username = item.username;
     const sub = item.sub;
     const accountType = item.account_type;
 
-    if (
-        typeof name !== "string" ||
-        typeof username !== "string" ||
-        typeof sub !== "string" ||
-        typeof accountType !== "string"
-    ) {
+    // Only who it is and what kind of account. A new account may not have a
+    // name or username yet (onboarding asks for the name), and is still a
+    // signed-in user: those two read as "" until they are filled in.
+    if (typeof sub !== "string" || typeof accountType !== "string") {
         return null;
     }
 
     return {
         ...item,
-        name,
-        username,
+        name: typeof item.name === "string" ? item.name : "",
+        username: typeof item.username === "string" ? item.username : "",
         sub,
         account_type: accountType,
     };
