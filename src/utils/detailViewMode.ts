@@ -78,17 +78,19 @@ function detailViewModesEqual(
     );
 }
 
+/**
+ * The address a record's view mode is kept under: the record itself, so its
+ * sections share one mode. Works with or without a leading `/management`.
+ */
 function getDetailViewModeScopePath(pathname: string): string {
     const normalized = normalizePathname(pathname);
-    const segments = normalized.split("/").filter(Boolean);
+    const all = normalized.split("/").filter(Boolean);
+    const prefix = all[0] === "management" ? "/management" : "";
+    const segments = prefix ? all.slice(1) : all;
 
-    if (segments[0] !== "management") {
-        return normalized;
-    }
-
-    if (segments[1] === "classes" && segments[2]) {
-        const classChildType = segments[3];
-        const classChildKey = segments[4];
+    if (segments[0] === "classes" && segments[1]) {
+        const classChildType = segments[2];
+        const classChildKey = segments[3];
         if (
             classChildKey &&
             (classChildType === "schedules" ||
@@ -96,20 +98,20 @@ function getDetailViewModeScopePath(pathname: string): string {
                 classChildType === "tests" ||
                 classChildType === "feedbacks")
         ) {
-            return `/management/classes/${segments[2]}/${classChildType}/${classChildKey}`;
+            return `${prefix}/classes/${segments[1]}/${classChildType}/${classChildKey}`;
         }
 
-        return `/management/classes/${segments[2]}`;
+        return `${prefix}/classes/${segments[1]}`;
     }
 
     if (
-        (segments[1] === "schedules" ||
-            segments[1] === "sessions" ||
-            segments[1] === "tests" ||
-            segments[1] === "feedbacks") &&
-        segments[2]
+        (segments[0] === "schedules" ||
+            segments[0] === "sessions" ||
+            segments[0] === "tests" ||
+            segments[0] === "feedbacks") &&
+        segments[1]
     ) {
-        return `/management/${segments[1]}/${segments[2]}`;
+        return `${prefix}/${segments[0]}/${segments[1]}`;
     }
 
     return normalized;
@@ -233,6 +235,49 @@ export function getDetailReturnLocation(
         search: parsed.search,
         hash: parsed.hash,
     };
+}
+
+/**
+ * `path` with `returnUrl` set in its query, keeping its other parameters and
+ * its hash; `path` unchanged when `returnUrl` is empty. For a list's link to
+ * a record, so closing the record lands back on the list as it was.
+ */
+export function withReturnUrl(path: string, returnUrl?: string | null): string {
+    const target = returnUrl?.trim();
+    if (!target) {
+        return path;
+    }
+
+    const hashAt = path.indexOf("#");
+    const hash = hashAt >= 0 ? path.slice(hashAt) : "";
+    const beforeHash = hashAt >= 0 ? path.slice(0, hashAt) : path;
+    const queryAt = beforeHash.indexOf("?");
+    const pathname = queryAt >= 0 ? beforeHash.slice(0, queryAt) : beforeHash;
+    const params = new URLSearchParams(queryAt >= 0 ? beforeHash.slice(queryAt + 1) : "");
+    params.set(RETURN_URL_QUERY_KEY, target);
+    return `${pathname}?${params.toString()}${hash}`;
+}
+
+/** The trimmed `returnUrl` of a location's search, or null when it has none. */
+export function readReturnUrl(search: string): string | null {
+    return new URLSearchParams(search).get(RETURN_URL_QUERY_KEY)?.trim() || null;
+}
+
+/**
+ * Where closing a record goes: its `returnUrl` without the detail view mode,
+ * else `fallbackPath` (the record's list). Navigate there with
+ * `{ replace: true }`, so Back does not reopen the record.
+ */
+export function getDetailClosePath(search: string, fallbackPath: string): string {
+    const returnUrl = readReturnUrl(search);
+    if (!returnUrl) {
+        return fallbackPath;
+    }
+
+    const location = getDetailReturnLocation(returnUrl);
+    return location
+        ? `${location.pathname}${location.search}${location.hash}`
+        : stripDetailViewModeFromPath(returnUrl);
 }
 
 export function useResolvedDetailViewMode(

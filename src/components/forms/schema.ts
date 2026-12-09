@@ -1,6 +1,8 @@
 // A form described as plain JSON: a template row can store it, a dialog can
 // declare it in code, and `useSchemaForm` renders and validates either.
 
+import type { DetailChipTone } from "../layout/DetailLayout";
+
 export type FormFieldType =
     | "text"
     | "longText"
@@ -39,6 +41,8 @@ export interface FormFieldOption {
     value: string;
     /** Shown instead of the value; the value is what is sent. */
     label?: string;
+    /** choice with `display: "tags"`: the chip's tone. */
+    tone?: DetailChipTone;
 }
 
 /** A list's footer total: the sum of `column`, also written to the value `into`. */
@@ -70,12 +74,19 @@ export interface FormField {
     step?: number;
     /** longText: visible rows. */
     rows?: number;
+    /** text, longText: the most characters the input takes. */
+    maxLength?: number;
     /** checkbox: the text beside the box; the label when absent. */
     text?: string;
     /** choice: the allowed values. */
     options?: FormFieldOption[];
-    /** choice: segmented buttons (default up to 4 options) or a select. */
-    display?: "buttons" | "select";
+    /** choice: pick any number; the value is the picked options' values, in option order. */
+    multiple?: boolean;
+    /**
+     * choice: segmented buttons (default up to 4 options) or a select. A
+     * `multiple` choice with "tags" shows each pick as a chip inside the select.
+     */
+    display?: "buttons" | "select" | "tags";
     /** lookup: the name of a source the app passes to `useSchemaForm`. */
     source?: string;
     /** lookup: value name → dotted path in the picked record, filled on pick. */
@@ -160,8 +171,10 @@ function parseField(raw: unknown, inList: boolean): FormField | null {
     if (asNumber(raw.max) !== undefined) field.max = raw.max as number;
     if (asNumber(raw.step) !== undefined) field.step = raw.step as number;
     if (asNumber(raw.rows) !== undefined) field.rows = raw.rows as number;
+    if (asNumber(raw.maxLength) !== undefined) field.maxLength = raw.maxLength as number;
     if (asString(raw.text)) field.text = raw.text as string;
-    if (raw.display === "buttons" || raw.display === "select") field.display = raw.display;
+    if (raw.display === "buttons" || raw.display === "select" || raw.display === "tags") field.display = raw.display;
+    if (raw.multiple === true) field.multiple = true;
     if (asString(raw.source)) field.source = raw.source as string;
     if (raw.send === false) field.send = false;
     if (asString(raw.expr)) field.expr = raw.expr as string;

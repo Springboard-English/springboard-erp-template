@@ -7,6 +7,9 @@ import {
     normaliseLayout,
     removeEntry,
     unstack,
+    widgetMinRows,
+    widgetRowSpan,
+    boardMinRows,
 } from "../layout";
 import type { WidgetDefinition, WidgetLayoutEntry, WidgetRegistry } from "../types";
 
@@ -24,7 +27,7 @@ const REGISTRY: WidgetRegistry = [
     def("wide", { sizes: ["XL"], defaultSize: "XL" }),
 ];
 
-const employee: UserInfo = { name: "E", username: "e", sub: "e1", account_type: "employee", scope: "tasks_get" };
+const employee: UserInfo = { name: "E", username: "e", sub: "e1", account_type: "employee", roles: "tasks_get" };
 
 const stored = (items: unknown[]) => ({ v: 1, items });
 
@@ -117,5 +120,61 @@ describe("edits", () => {
         const stacked = addToStack(base, "1", def("b"));
         const childId = (stacked[0] as { stack: { id: string }[] }).stack[1].id;
         expect(removeEntry(stacked, childId)[0]).toMatchObject({ id: "1", widget: "a", size: "M" });
+    });
+});
+
+describe("widgetRowSpan", () => {
+    // 136px rows with 16px gaps: one row 136, two 288, three 440.
+    it("takes the fewest rows that hold the content", () => {
+        expect(widgetRowSpan(100, 136, 16, 1)).toBe(1);
+        expect(widgetRowSpan(136, 136, 16, 1)).toBe(1);
+        // Within two pixels of a fit is a fit: zoom rounding, not real content.
+        expect(widgetRowSpan(137.5, 136, 16, 1)).toBe(1);
+        expect(widgetRowSpan(139, 136, 16, 1)).toBe(2);
+        expect(widgetRowSpan(288, 136, 16, 1)).toBe(2);
+        expect(widgetRowSpan(410, 136, 16, 1)).toBe(3);
+    });
+
+    it("never goes below the size's minimum, and falls back to it before measuring", () => {
+        expect(widgetRowSpan(100, 136, 16, 2)).toBe(2);
+        expect(widgetRowSpan(0, 136, 16, 2)).toBe(2);
+        expect(widgetRowSpan(500, 0, 16, 1)).toBe(1);
+    });
+});
+
+describe("widgetMinRows", () => {
+    const registry: WidgetRegistry = [
+        def("plain", { sizes: ["L", "XL"] }),
+        def("short", { sizes: ["L", "XL"], rows: { XL: 3 } }),
+        def("tall", { sizes: ["L", "XL"], rows: { XL: 4, L: 2 } }),
+    ];
+
+    it("uses the size's minimum unless the widget sets its own rows", () => {
+        expect(widgetMinRows({ id: "1", widget: "plain", size: "XL" }, registry)).toBe(1);
+        expect(widgetMinRows({ id: "1", widget: "short", size: "XL" }, registry)).toBe(3);
+        // Never below the size's minimum: L stays three tall.
+        expect(widgetMinRows({ id: "1", widget: "tall", size: "L" }, registry)).toBe(3);
+    });
+
+    it("gives a stack the most rows any of its tabs asks for", () => {
+        const stack: WidgetLayoutEntry = {
+            id: "s",
+            size: "XL",
+            stack: [
+                { id: "x", widget: "plain" },
+                { id: "y", widget: "short" },
+                { id: "z", widget: "tall" },
+            ],
+        };
+        expect(widgetMinRows(stack, registry)).toBe(4);
+    });
+});
+
+describe("boardMinRows", () => {
+    // 8px rows; a cell is 136px and each card keeps its gap below it.
+    it("counts the cells, the gaps between them and the gap below", () => {
+        expect(boardMinRows(1, 16)).toBe(19);
+        expect(boardMinRows(3, 16)).toBe(57);
+        expect(boardMinRows(1, 12)).toBe(19);
     });
 });

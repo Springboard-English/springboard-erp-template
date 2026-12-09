@@ -2,6 +2,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
+import { MultiSelect } from "../ui/multi-select";
 import { SearchableSelect } from "../ui/searchable-select";
 import { TagInput } from "../ui/tag-input";
 import { Textarea } from "../ui/textarea";
@@ -59,6 +60,7 @@ function FieldControl({ field, value, onChange, form, invalid, compact = false, 
                 <Textarea
                     {...common}
                     rows={field.rows ?? 3}
+                    maxLength={field.maxLength}
                     value={typeof value === "string" ? value : ""}
                     onChange={(event) => onChange(event.target.value)}
                 />
@@ -101,7 +103,7 @@ function FieldControl({ field, value, onChange, form, invalid, compact = false, 
             );
         case "checkbox":
             return (
-                <label className="inline-flex min-h-11 items-center gap-2 text-sm md:min-h-9">
+                <label className="inline-flex min-h-11 items-center gap-2 text-sm md:pointer-fine:min-h-9">
                     <Checkbox
                         aria-label={label}
                         checked={value === true}
@@ -112,22 +114,36 @@ function FieldControl({ field, value, onChange, form, invalid, compact = false, 
             );
         case "choice": {
             const options = field.options ?? [];
+            if (field.multiple) {
+                return (
+                    <MultiSelect
+                        ariaLabel={label}
+                        value={Array.isArray(value) ? (value as string[]) : []}
+                        options={options.map((option) => ({
+                            value: option.value,
+                            label: option.label ?? option.value,
+                            tone: option.tone,
+                        }))}
+                        chips={field.display === "tags"}
+                        placeholder={field.placeholder}
+                        onValueChange={(next) => onChange(next)}
+                    />
+                );
+            }
             const selected = typeof value === "string" ? value : "";
             if ((field.display ?? (options.length <= 4 ? "buttons" : "select")) === "select" || compact) {
+                // The kit's searchable picker, as PatchRecordDialog uses, not a native select.
+                // The placeholder doubles as the blank entry that clears an optional field.
+                const placeholder = field.placeholder ?? t("schemaForm.choose", "Choose...");
+                const choices = options.map((option) => ({ value: option.value, label: option.label ?? option.value }));
                 return (
-                    <select
-                        {...common}
+                    <SearchableSelect
+                        ariaLabel={label}
                         value={selected}
-                        onChange={(event) => onChange(event.target.value)}
-                        className="h-11 w-full rounded-md border border-input bg-transparent px-3 text-base md:h-9 md:text-sm"
-                    >
-                        <option value="">{t("schemaForm.choose", "Choose...")}</option>
-                        {options.map((option) => (
-                            <option key={option.value} value={option.value}>
-                                {option.label ?? option.value}
-                            </option>
-                        ))}
-                    </select>
+                        options={field.required ? choices : [{ value: "", label: placeholder }, ...choices]}
+                        placeholder={placeholder}
+                        onValueChange={(next) => onChange(next)}
+                    />
                 );
             }
             return (
@@ -152,6 +168,7 @@ function FieldControl({ field, value, onChange, form, invalid, compact = false, 
             const source = field.source ? form.lookups[field.source] : undefined;
             return (
                 <SearchableSelect
+                    ariaLabel={label}
                     value={typeof value === "string" ? value : ""}
                     onValueChange={() => undefined}
                     onOptionSelect={(option) => form.pick(field, option)}
@@ -186,6 +203,7 @@ function FieldControl({ field, value, onChange, form, invalid, compact = false, 
             return (
                 <Input
                     {...common}
+                    maxLength={field.maxLength}
                     className={compact ? "h-9 md:h-9" : undefined}
                     value={typeof value === "string" ? value : ""}
                     onChange={(event) => onChange(event.target.value)}
@@ -324,7 +342,7 @@ function ListControl({ field, form, invalid }: { field: FormField; form: SchemaF
 
             <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => form.addRow(field.name)}>
                 <Plus />
-                {t("schemaForm.addRow", "Add row")}
+                {t("schemaForm.addRow", "Add Row")}
             </Button>
         </div>
     );
@@ -385,7 +403,7 @@ export function SchemaFields({ form, sections, className }: SchemaFieldsProps) {
                 return (
                     <section key={section.id} className="grid gap-3">
                         {section.title ? (
-                            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                            <h3 className="text-xs font-semibold text-muted-foreground">
                                 {section.title}
                             </h3>
                         ) : null}

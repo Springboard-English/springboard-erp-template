@@ -4,9 +4,10 @@ import type { UserInfo } from "../../api_calls/UserData";
 
 /**
  * A widget's footprint on the board, phone-home-screen style. S is one cell,
- * M two cells wide, L two by two, XL the full row at whatever height its
- * content needs. Below `md` the board has two columns, so M, L and XL all span
- * the full width and S takes half.
+ * M two cells wide, L two wide and at least two tall, XL the full width. The
+ * board's rows are fixed; a widget whose content needs more takes whole extra
+ * rows. Below `md` the board has two columns, so M, L and XL all span the full
+ * width and S takes half.
  */
 export type WidgetSize = "S" | "M" | "L" | "XL";
 
@@ -34,6 +35,12 @@ export interface WidgetDefinition<C = unknown> {
     icon?: LucideIcon;
     sizes: readonly WidgetSize[];
     defaultSize: WidgetSize;
+    /**
+     * Board rows the card takes at each size, overriding `WIDGET_MIN_ROWS`. A list
+     * fitted with `useFitRows` pages to this box, so the card holds this height
+     * whatever the data. A stack takes the most any of its tabs asks for.
+     */
+    rows?: Partial<Record<WidgetSize, number>>;
     /** Every scope listed is required. */
     scopes?: readonly string[];
     accountTypes?: readonly string[];

@@ -1,26 +1,49 @@
 import {
+    Fragment,
     createContext,
     useCallback,
     useContext,
     useEffect,
+    useId,
     useLayoutEffect,
     useRef,
+    useState,
     type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { animated, useSpring } from "@react-spring/web";
 
-import { ArrowLeft, ChevronLeft, ChevronRight, Expand, MoreHorizontal, PanelRight } from "lucide-react";
+import { ChevronRight, Expand, MoreHorizontal, PanelRight } from "lucide-react";
+import {
+    PageHeaderActions,
+    PageHeaderBack,
+    PageHeaderRoot,
+    PageHeaderSummary,
+    PageHeaderTitle,
+    useInPageHeaderGrid,
+} from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
+import { touchTargetHeight } from "@/lib/touchTarget";
 import { useI18n } from "@/context/I18nContext";
+import { RecordLink } from "@/components/RecordLink";
+import {
+    DetailSectionShell,
+    type DetailSectionGroup,
+    type DetailSectionItem,
+} from "./DetailSectionShell";
+import { pageFrameClassName, type PageFrameScroll, type PageFrameVariant } from "./PageFrame";
 import useIsMobile from "@/hooks/useIsMobile";
 import {
     DETAIL_HIDDEN_COLLAPSED_VALUE,
@@ -28,35 +51,9 @@ import {
     type DetailViewCollapsedState,
 } from "@/utils/detailViewMode";
 
-export const DETAIL_LAYOUT_MOTION_DEFAULTS = {
-    tabPillSpring: {
-        tension: 300,
-        friction: 26,
-    },
-    tabContentFadeOutMs: 100,
-    tabContentFadeInMs: 200,
-} as const;
+// The active tab's underline spring.
+const TAB_PILL_SPRING = { tension: 300, friction: 26 } as const;
 
-export type DetailLayoutMotionConfig = {
-    tabPillSpring: {
-        tension: number;
-        friction: number;
-    };
-    tabContentFadeOutMs: number;
-    tabContentFadeInMs: number;
-};
-
-export type DetailLayoutMotionConfigInput = Partial<{
-    tabPillSpring: Partial<DetailLayoutMotionConfig["tabPillSpring"]>;
-    tabContentFadeOutMs: number;
-    tabContentFadeInMs: number;
-}>;
-
-let detailLayoutMotionConfig: DetailLayoutMotionConfig = {
-    tabPillSpring: { ...DETAIL_LAYOUT_MOTION_DEFAULTS.tabPillSpring },
-    tabContentFadeOutMs: DETAIL_LAYOUT_MOTION_DEFAULTS.tabContentFadeOutMs,
-    tabContentFadeInMs: DETAIL_LAYOUT_MOTION_DEFAULTS.tabContentFadeInMs,
-};
 let detailTabsDebugInstanceCounter = 0;
 
 function shouldDebugDetailTabs(): boolean {
@@ -92,48 +89,7 @@ function logDetailTabsDebug(
     });
 }
 
-export function getDetailLayoutMotionConfig(): DetailLayoutMotionConfig {
-    return {
-        tabPillSpring: { ...detailLayoutMotionConfig.tabPillSpring },
-        tabContentFadeOutMs: detailLayoutMotionConfig.tabContentFadeOutMs,
-        tabContentFadeInMs: detailLayoutMotionConfig.tabContentFadeInMs,
-    };
-}
-
-export function setDetailLayoutMotionConfig(
-    nextConfig: DetailLayoutMotionConfigInput,
-): DetailLayoutMotionConfig {
-    detailLayoutMotionConfig = {
-        tabPillSpring: {
-            tension:
-                nextConfig.tabPillSpring?.tension ??
-                detailLayoutMotionConfig.tabPillSpring.tension,
-            friction:
-                nextConfig.tabPillSpring?.friction ??
-                detailLayoutMotionConfig.tabPillSpring.friction,
-        },
-        tabContentFadeOutMs:
-            nextConfig.tabContentFadeOutMs ??
-            detailLayoutMotionConfig.tabContentFadeOutMs,
-        tabContentFadeInMs:
-            nextConfig.tabContentFadeInMs ??
-            detailLayoutMotionConfig.tabContentFadeInMs,
-    };
-
-    return getDetailLayoutMotionConfig();
-}
-
-export function resetDetailLayoutMotionConfig(): DetailLayoutMotionConfig {
-    detailLayoutMotionConfig = {
-        tabPillSpring: { ...DETAIL_LAYOUT_MOTION_DEFAULTS.tabPillSpring },
-        tabContentFadeOutMs: DETAIL_LAYOUT_MOTION_DEFAULTS.tabContentFadeOutMs,
-        tabContentFadeInMs: DETAIL_LAYOUT_MOTION_DEFAULTS.tabContentFadeInMs,
-    };
-
-    return getDetailLayoutMotionConfig();
-}
-
-type BreadcrumbItem = {
+export type BreadcrumbItem = {
     label: string;
     onClick?: () => void;
 };
@@ -145,28 +101,89 @@ type DetailStat = {
 
 const DetailViewContext = createContext<{
     floating: boolean;
+    /** False when the page offers no floating view (`DetailView floatable={false}`). */
+    floatable: boolean;
     collapsed: boolean;
     hiddenCollapsed: boolean;
     isBackground?: boolean;
     contentScrollable?: boolean;
     expandToNormalView: () => void;
     switchToFloatingView: () => void;
+    /** The desktop header's section-controls slot, once `DetailHeader` has mounted it. */
+    headerSlot: HTMLElement | null;
+    setHeaderSlot: (element: HTMLElement | null) => void;
+    /** The "⋯" items of lifted sections, by section; read at render, so `menuVersion` marks a change. */
+    sectionMenus: Map<string, DetailMenuAction[]>;
+    menuVersion: number;
+    setSectionMenu: (id: string, actions: DetailMenuAction[] | null) => void;
+    /** How many header "⋯" menus are taking the section items in; with none, the header draws its own. */
+    menuHosts: number;
+    registerMenuHost: () => () => void;
 } | null>(null);
+
+/**
+ * Where a `DetailActionsMenu` sits: `section` inside controls lifted into the
+ * header, which hand their items to the header's "⋯"; `header` among the
+ * header's own actions, which takes them in; `plain` anywhere else.
+ */
+type ActionsMenuRole = "plain" | "section" | "header";
+const ActionsMenuRoleContext = createContext<ActionsMenuRole>("plain");
+
+/** Provides where the `DetailActionsMenu`s below sit; `PageActionBar` marks its measuring copy `plain`. */
+export const ActionsMenuRoleProvider = ActionsMenuRoleContext.Provider;
+
+/** True when a "⋯" here hands its items to the record header's "⋯" instead of drawing its own. */
+export function useActionsMenuLifted(): boolean {
+    return useContext(ActionsMenuRoleContext) === "section" && Boolean(useContext(DetailViewContext));
+}
+
+/** A comparable key for a menu: an item change that matters on screen changes it. */
+function menuSignature(actions: DetailMenuAction[] | null | undefined): string {
+    return (actions ?? [])
+        .map((action, index) =>
+            [typeof action.label === "string" ? action.label : `#${index}`, action.disabled ? 1 : 0, action.destructive ? 1 : 0].join(":"),
+        )
+        .join("|");
+}
 
 export const BackgroundDetailViewContext = createContext<boolean>(false);
 
+/** What `DetailView` draws when its `frame` is `false` and no `className` is given. */
+const UNFRAMED_DETAIL_CLASS = "w-full max-w-[1700px] space-y-4";
+
+/**
+ * A record page: the floating and collapsed panel modes, the header slot and
+ * the section menus. By default it renders in the detail `PageFrame`, so on
+ * desktop it fills the window and only its sections scroll; `className` adds
+ * to that frame. `frame="list"` is the list frame (a list drawn behind a
+ * floating record); `frame={false}` draws no frame and `className` then
+ * replaces the plain default, for a DetailView embedded in a tab or dialog.
+ * `scroll="content"` lets the frame itself scroll on desktop.
+ * `floatable={false}` is for a record with no list behind it: no Floating
+ * View toggle, and a floating mode carried in the URL is ignored.
+ */
 export function DetailView({
     children,
-    className = "w-full max-w-[1700px] space-y-4",
+    className,
+    frame = "detail",
+    floatable = true,
     isBackground: isBackgroundProp,
     contentScrollable = false,
+    scroll = contentScrollable ? "content" : "none",
     onCloseFloating,
 }: {
     children: ReactNode;
     className?: string;
+    /** The window frame it renders in; `false` for none. Defaults to `"detail"`. */
+    frame?: PageFrameVariant | false;
+    /** Whether the frame itself scrolls on desktop; `"content"` when `contentScrollable`. */
+    scroll?: PageFrameScroll;
     isBackground?: boolean;
+    /** Lets the page itself scroll inside its frame, for content that cannot fill. */
     contentScrollable?: boolean;
     onCloseFloating?: () => void;
+    /** Whether the page may float over a list; false for a record with none behind it. */
+    floatable?: boolean;
 }) {
     const { t } = useI18n();
     const isBackgroundFromContext = useContext(BackgroundDetailViewContext);
@@ -178,9 +195,31 @@ export function DetailView({
     // phone straight in it. Suppress the mode rather than clear it — the stored
     // preference survives, and a rotate or a resize brings the panel back.
     const isMobile = useIsMobile();
-    const floating = isBackground || isMobile ? false : detailViewMode.floating;
-    const collapsed = isBackground ? false : detailViewMode.isCollapsed;
-    const hiddenCollapsed = isBackground
+    const floating = isBackground || isMobile || !floatable ? false : detailViewMode.floating;
+    const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
+    // Kept in a ref so a section re-rendering with fresh callbacks costs no update; the version moves on a visible change.
+    const sectionMenusRef = useRef(new Map<string, DetailMenuAction[]>());
+    const [menuVersion, setMenuVersion] = useState(0);
+    const [menuHosts, setMenuHosts] = useState(0);
+    const setSectionMenu = useCallback((id: string, actions: DetailMenuAction[] | null) => {
+        const menus = sectionMenusRef.current;
+        const changed = menuSignature(menus.get(id)) !== menuSignature(actions);
+        if (actions && actions.length > 0) {
+            menus.set(id, actions);
+        } else {
+            menus.delete(id);
+        }
+        if (changed) {
+            setMenuVersion((version) => version + 1);
+        }
+    }, []);
+    const registerMenuHost = useCallback(() => {
+        setMenuHosts((count) => count + 1);
+        return () => setMenuHosts((count) => count - 1);
+    }, []);
+    // Collapsing is a floating panel's; a page that cannot float never collapses.
+    const collapsed = isBackground || !floatable ? false : detailViewMode.isCollapsed;
+    const hiddenCollapsed = isBackground || !floatable
         ? false
         : detailViewMode.hiddenCollapsed;
     const applyMode = (
@@ -240,12 +279,20 @@ export function DetailView({
         <DetailViewContext.Provider
             value={{
                 floating,
+                floatable,
                 collapsed,
                 hiddenCollapsed,
                 isBackground,
                 contentScrollable,
                 expandToNormalView,
                 switchToFloatingView,
+                headerSlot,
+                setHeaderSlot,
+                sectionMenus: sectionMenusRef.current,
+                menuVersion,
+                setSectionMenu,
+                menuHosts,
+                registerMenuHost,
             }}
         >
             <section
@@ -274,7 +321,7 @@ export function DetailView({
                         variant="outline"
                         aria-label={t("detail.restorePanel")}
                         onClick={() => applyMode(true, true, false)}
-                        className="pointer-events-auto absolute right-0 top-1/2 z-20 h-28 w-7 -translate-y-1/2 rounded-l-md rounded-r-none border-r-0 bg-background text-[10px] font-semibold uppercase tracking-[0.14em] shadow-md [writing-mode:vertical-rl]"
+                        className="pointer-events-auto absolute right-0 top-1/2 z-20 h-28 w-7 -translate-y-1/2 rounded-l-md rounded-r-none border-r-0 bg-background text-[10px] font-semibold shadow-md [writing-mode:vertical-rl]"
                     >
                         {t("detail.details")}
                     </Button>
@@ -284,7 +331,15 @@ export function DetailView({
                         floating && collapsed ? "true" : "false"
                     }
                     className={cn(
-                        className,
+                        frame
+                            ? cn(
+                                  pageFrameClassName({
+                                      variant: frame,
+                                      scroll,
+                                  }),
+                                  className,
+                              )
+                            : (className ?? UNFRAMED_DETAIL_CLASS),
                         contentScrollable && "overflow-y-auto overflow-x-hidden pr-1",
                         floating
                             ? collapsed
@@ -342,9 +397,9 @@ export function DetailView({
 
 /**
  * Detail page title with its parent pages shown above it as a small
- * "← Parent / Child" back link. On a phone it becomes a navigation bar: only
- * the nearest parent, as a full-height "‹ Parent" tap target, over a large
- * title. Items with an `onClick` are clickable; the title is the page's `h2`.
+ * "← Parent / Child" back link, drawn into `DetailHeader`'s grid (the one
+ * `PageHeader` uses), so a record page lines up with a list page. On a phone
+ * it becomes a navigation bar: only the nearest parent over a large title.
  */
 export function DetailBreadcrumbs({
     items,
@@ -359,49 +414,18 @@ export function DetailBreadcrumbs({
     /** A row of `DetailMetaItem`s under the title giving the record's gist. */
     summary?: ReactNode;
 }) {
-    const lastIndex = items.length - 1;
-    return (
-        // On a phone the nav and title join DetailHeader's grid, so the actions share the nav's row.
-        <div className="space-y-2 max-md:contents">
-            {items.length > 0 ? (
-                <nav className="flex min-w-0 flex-wrap items-center gap-1 text-xs text-muted-foreground max-md:col-start-1 max-md:row-start-1 max-md:min-h-11 max-md:text-base max-md:text-primary">
-                    <ArrowLeft className="size-3 max-md:hidden" aria-hidden="true" />
-                    {items.map((item, index) => (
-                        // Native apps name only the screen you came from, so a phone hides the rest of the trail.
-                        <div
-                            key={`${item.label}-${index}`}
-                            className={cn("contents", index < lastIndex && "max-md:hidden")}
-                        >
-                            {index > 0 ? <span aria-hidden="true" className="max-md:hidden">/</span> : null}
-                            {item.onClick ? (
-                                <button
-                                    type="button"
-                                    className="underline-offset-4 md:hover:text-foreground md:hover:underline max-md:-ml-1.5 max-md:inline-flex max-md:min-h-11 max-md:min-w-0 max-md:items-center"
-                                    onClick={item.onClick}
-                                >
-                                    <ChevronLeft className="size-6 shrink-0 md:hidden" aria-hidden="true" />
-                                    <span className="truncate">{item.label}</span>
-                                </button>
-                            ) : (
-                                <span className="truncate">{item.label}</span>
-                            )}
-                        </div>
-                    ))}
-                </nav>
-            ) : null}
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-md:col-span-2 max-md:row-start-2">
-                <h2 className="min-w-0 break-words text-xl font-semibold tracking-tight max-md:text-2xl max-md:font-bold">
-                    {current}
-                </h2>
-                {status}
-            </div>
-            {summary ? (
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground max-md:col-span-2 max-md:row-start-3">
-                    {summary}
-                </div>
-            ) : null}
-        </div>
+    const inGrid = useInPageHeaderGrid();
+    const slots = (
+        <>
+            <PageHeaderBack items={items} />
+            <PageHeaderTitle status={status} hasBack={items.length > 0}>
+                {current}
+            </PageHeaderTitle>
+            <PageHeaderSummary>{summary}</PageHeaderSummary>
+        </>
     );
+    // Drawn on its own, outside a DetailHeader, it brings the grid but leaves spacing to the caller.
+    return inGrid ? slots : <PageHeaderRoot className="mb-0">{slots}</PageHeaderRoot>;
 }
 
 export type DetailChipTone = "neutral" | "lav" | "mint" | "peach" | "sky" | "butter";
@@ -455,7 +479,7 @@ export function DetailMetaItem({
     return (
         <span
             className={cn(
-                "inline-flex min-w-0 items-center gap-1.5 [&_svg]:size-4 [&_svg]:shrink-0",
+                "inline-flex min-w-0 items-center gap-1 [&_svg]:size-3.5 [&_svg]:shrink-0",
                 warning && "text-butter-700",
             )}
         >
@@ -468,31 +492,48 @@ export function DetailMetaItem({
 export interface DetailMenuAction {
     label: ReactNode;
     icon?: ReactNode;
-    onSelect: () => void;
+    /** What choosing it does. Left out on a submenu (`items`), whose items act. */
+    onSelect?: () => void;
     disabled?: boolean;
     /** Destructive actions sit last, under a divider, in red. */
     destructive?: boolean;
+    /** A submenu: this item opens these, beside the menu. One level only. */
+    items?: DetailMenuAction[];
 }
 
-/** A "⋯" button opening a menu of the page's less common actions, so a destructive one is never a single click away. */
-export function DetailActionsMenu({ actions }: { actions: DetailMenuAction[] }) {
+/** The items of every lifted section's "⋯", in mount order; each calls the section's latest handler. */
+function useSectionMenuItems(): DetailMenuAction[] {
+    const detailViewContext = useContext(DetailViewContext);
+    if (!detailViewContext) {
+        return [];
+    }
+    const { sectionMenus } = detailViewContext;
+    return Array.from(sectionMenus.entries()).flatMap(([id, actions]) =>
+        actions.map((action, index) => ({
+            ...action,
+            // The section may have re-rendered since this menu did; run its newest handler.
+            onSelect: () => (sectionMenus.get(id)?.[index] ?? action).onSelect?.(),
+        })),
+    );
+}
+
+/** The "⋯" button and its menu: `groups` are drawn in order under dividers, destructive items last. */
+function ActionsMenuView({
+    groups,
+    side,
+}: {
+    groups: DetailMenuAction[][];
+    side: "top" | "bottom";
+}) {
     const { t } = useI18n();
-    if (actions.length === 0) {
+    const regular = groups
+        .map((group) => group.filter((action) => !action.destructive))
+        .filter((group) => group.length > 0);
+    const destructive = groups.flat().filter((action) => action.destructive);
+    if (regular.length === 0 && destructive.length === 0) {
         return null;
     }
-    const regular = actions.filter((action) => !action.destructive);
-    const destructive = actions.filter((action) => action.destructive);
-    const renderItem = (action: DetailMenuAction, index: number) => (
-        <DropdownMenuItem
-            key={index}
-            variant={action.destructive ? "destructive" : "default"}
-            disabled={action.disabled}
-            onSelect={action.onSelect}
-        >
-            {action.icon}
-            {action.label}
-        </DropdownMenuItem>
-    );
+    const sections = destructive.length > 0 ? [...regular, destructive] : regular;
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -500,15 +541,109 @@ export function DetailActionsMenu({ actions }: { actions: DetailMenuAction[] }) 
                     <MoreHorizontal aria-hidden />
                 </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-44">
-                {regular.map(renderItem)}
-                {regular.length > 0 && destructive.length > 0 ? <DropdownMenuSeparator /> : null}
-                {destructive.map(renderItem)}
+            <DropdownMenuContent side={side} align="end" className="min-w-44">
+                {sections.map((section, sectionIndex) => (
+                    <Fragment key={sectionIndex}>
+                        {sectionIndex > 0 ? <DropdownMenuSeparator /> : null}
+                        {section.map((action, index) =>
+                            action.items ? (
+                                <DropdownMenuSub key={index}>
+                                    <DropdownMenuSubTrigger disabled={action.disabled}>
+                                        {action.icon}
+                                        {action.label}
+                                    </DropdownMenuSubTrigger>
+                                    <DropdownMenuSubContent className="min-w-44">
+                                        {action.items.map((item, itemIndex) => (
+                                            <DropdownMenuItem
+                                                key={itemIndex}
+                                                variant={item.destructive ? "destructive" : "default"}
+                                                disabled={item.disabled}
+                                                onSelect={item.onSelect}
+                                            >
+                                                {item.icon}
+                                                {item.label}
+                                            </DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuSubContent>
+                                </DropdownMenuSub>
+                            ) : (
+                                <DropdownMenuItem
+                                    key={index}
+                                    variant={action.destructive ? "destructive" : "default"}
+                                    disabled={action.disabled}
+                                    onSelect={action.onSelect}
+                                >
+                                    {action.icon}
+                                    {action.label}
+                                </DropdownMenuItem>
+                            ),
+                        )}
+                    </Fragment>
+                ))}
             </DropdownMenuContent>
         </DropdownMenu>
     );
 }
 
+/**
+ * A "⋯" button opening a menu of the page's less common actions, so a
+ * destructive one is never a single click away. `side` picks where the menu
+ * opens; a bottom-fixed bar passes `"top"`. A record page keeps one "⋯" in
+ * its header: a section lifted there hands its items over, and the header's
+ * menu lists them first.
+ */
+export function DetailActionsMenu({
+    actions,
+    side = "bottom",
+}: {
+    actions: DetailMenuAction[];
+    side?: "top" | "bottom";
+}) {
+    const detailViewContext = useContext(DetailViewContext);
+    const role = useContext(ActionsMenuRoleContext);
+    const id = useId();
+    const lifted = role === "section" && Boolean(detailViewContext);
+    const hosting = role === "header" && Boolean(detailViewContext);
+    const setSectionMenu = detailViewContext?.setSectionMenu;
+    const registerMenuHost = detailViewContext?.registerMenuHost;
+    const sectionItems = useSectionMenuItems();
+
+    // Every render, so the header always runs this section's newest handlers.
+    useLayoutEffect(() => {
+        if (lifted) {
+            setSectionMenu?.(id, actions);
+        }
+    });
+    useLayoutEffect(() => {
+        if (!lifted || !setSectionMenu) {
+            return;
+        }
+        return () => setSectionMenu(id, null);
+    }, [lifted, setSectionMenu, id]);
+    useLayoutEffect(() => (hosting ? registerMenuHost?.() : undefined), [hosting, registerMenuHost]);
+
+    if (lifted) {
+        return null;
+    }
+    return <ActionsMenuView groups={hosting ? [sectionItems, actions] : [actions]} side={side} />;
+}
+
+/** The header's own "⋯" for lifted section items, drawn only while no page "⋯" takes them in. */
+function HeaderSectionMenu() {
+    const detailViewContext = useContext(DetailViewContext);
+    const sectionItems = useSectionMenuItems();
+    if (!detailViewContext || detailViewContext.menuHosts > 0) {
+        return null;
+    }
+    return <ActionsMenuView groups={[sectionItems]} side="bottom" />;
+}
+
+/**
+ * The head of a record page: `breadcrumbs` (a `DetailBreadcrumbs`) and the
+ * page's actions in the same grid as `PageHeader`. On desktop the open
+ * section's controls (`DetailHeaderActions`) come first, then the
+ * floating-view toggle, then `actions`.
+ */
 export function DetailHeader({
     breadcrumbs,
     actions,
@@ -526,23 +661,32 @@ export function DetailHeader({
     const showExpandAction =
         !isMobile && detailViewContext?.floating && !detailViewContext.collapsed;
     const showFloatingAction =
-        !isMobile && detailViewContext && !detailViewContext.floating;
+        !isMobile &&
+        detailViewContext &&
+        detailViewContext.floatable &&
+        !detailViewContext.floating;
+    // Section controls only move up on desktop; a phone keeps them above the section.
+    const showSlot = !isMobile && Boolean(detailViewContext);
+    const setHeaderSlot = detailViewContext?.setHeaderSlot;
+    const hasActions =
+        Boolean(actions) || showExpandAction || showFloatingAction || showSlot;
+
+    // A header that unmounts hands its controls back to the section.
+    useEffect(() => () => setHeaderSlot?.(null), [setHeaderSlot]);
 
     return (
-        <div
-            data-detail-header
-            className={cn(
-                "flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between",
-                // Phone: a nav bar row (back left, actions right) above the title.
-                "max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1",
-                className,
-            )}
-        >
-            <div className="min-w-0 flex-1 max-md:contents">
-                {breadcrumbs}
-            </div>
-            {actions ? (
-                <div className="flex shrink-0 items-center gap-2 self-start max-md:col-start-2 max-md:row-start-1 max-md:self-center">
+        <PageHeaderRoot data-detail-header className={className}>
+            {breadcrumbs}
+            {hasActions ? (
+                // A record page always has a way back, so its phone actions share the back link's row.
+                <PageHeaderActions hasBack>
+                    {showSlot ? (
+                        <div
+                            ref={setHeaderSlot}
+                            data-detail-header-slot
+                            className="contents"
+                        />
+                    ) : null}
                     {showExpandAction ? (
                         <Button
                             type="button"
@@ -569,40 +713,47 @@ export function DetailHeader({
                             {t("detail.floatingView")}
                         </Button>
                     ) : null}
-                    {actions}
-                </div>
-            ) : showExpandAction || showFloatingAction ? (
-                <div className="flex shrink-0 items-center gap-2 self-start">
-                    {showExpandAction ? (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                                detailViewContext.expandToNormalView()
-                            }
-                        >
-                            <Expand className="mr-2 h-4 w-4" />
-                            {t("detail.expandView")}
-                        </Button>
-                    ) : null}
-                    {showFloatingAction ? (
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() =>
-                                detailViewContext.switchToFloatingView()
-                            }
-                        >
-                            <PanelRight className="mr-2 h-4 w-4" />
-                            {t("detail.floatingView")}
-                        </Button>
-                    ) : null}
-                </div>
+                    <ActionsMenuRoleContext.Provider value="header">
+                        {actions}
+                    </ActionsMenuRoleContext.Provider>
+                    {showSlot ? <HeaderSectionMenu /> : null}
+                </PageHeaderActions>
             ) : null}
-        </div>
+        </PageHeaderRoot>
     );
+}
+
+/**
+ * The open section's own controls (a view select, Create, Filters, ...),
+ * lifted into the record page's header ahead of Floating View and "⋯" on
+ * desktop. On a phone, or outside a `DetailView` with a `DetailHeader`, they
+ * render where they are written, so a section keeps working on its own.
+ * `fallbackClassName` lays out that inline row.
+ */
+export function DetailHeaderActions({
+    children,
+    fallbackClassName = "flex flex-wrap items-center justify-end gap-2",
+}: {
+    children: ReactNode;
+    fallbackClassName?: string;
+}) {
+    const detailViewContext = useContext(DetailViewContext);
+    const isMobile = useIsMobile();
+    const slot = isMobile ? null : detailViewContext?.headerSlot ?? null;
+    if (slot) {
+        return createPortal(
+            <ActionsMenuRoleContext.Provider value="section">{children}</ActionsMenuRoleContext.Provider>,
+            slot,
+        );
+    }
+    return <div className={fallbackClassName}>{children}</div>;
+}
+
+/** True when `DetailHeaderActions` is lifting controls into the header, so a section can drop the toolbar row it no longer fills. */
+export function useDetailHeaderSlotActive(): boolean {
+    const detailViewContext = useContext(DetailViewContext);
+    const isMobile = useIsMobile();
+    return !isMobile && Boolean(detailViewContext?.headerSlot);
 }
 
 export function DetailSummaryGrid({
@@ -626,14 +777,19 @@ export function DetailSummaryItem({ label, value }: DetailStat) {
     );
 }
 
+/** A rounded card around a block of detail content; `fill` grows it to the bottom of a flex-column parent on desktop. */
 export function DetailCard({
     children,
     className = "rounded-3xl border border-border/70 bg-card p-5 shadow-md",
+    fill = false,
 }: {
     children: ReactNode;
     className?: string;
+    fill?: boolean;
 }) {
-    return <section className={className}>{children}</section>;
+    return (
+        <section className={cn(className, fill && "md:min-h-0 md:flex-1 md:overflow-y-auto")}>{children}</section>
+    );
 }
 
 export function DetailTextBlock({
@@ -677,12 +833,83 @@ export type DetailFieldsTableRow =
     | DetailFieldsTableFieldRow
     | DetailFieldsTableSectionRow;
 
+// Form controls that need an accessible name; a control already named keeps its own.
+const UNNAMED_CONTROL_SELECTOR = [
+    "input:not([type=hidden])",
+    "textarea",
+    "select",
+    "[role=combobox]",
+    "[role=switch]",
+    "[role=checkbox]",
+]
+    .map((selector) => `${selector}:not([aria-label]):not([aria-labelledby])`)
+    .join(",");
+
+/**
+ * One label and value row. Inline editors in the value cell take the row's
+ * label as their accessible name, so a field edited in place is announced by
+ * what it is rather than as an unnamed text box.
+ */
+function DetailFieldsTableField({
+    row,
+    labelColumnClassName,
+}: {
+    row: DetailFieldsTableFieldRow;
+    labelColumnClassName?: string;
+}) {
+    const labelId = useId();
+    const valueRef = useRef<HTMLTableCellElement | null>(null);
+    // Runs every render because the value cell swaps between read and edit modes.
+    useLayoutEffect(() => {
+        const cell = valueRef.current;
+        if (!cell) return;
+        cell.querySelectorAll<HTMLElement>(UNNAMED_CONTROL_SELECTOR).forEach((control) => {
+            const labelledByElement = control.id
+                ? cell.ownerDocument.querySelector(`label[for="${CSS.escape(control.id)}"]`)
+                : null;
+            if (!labelledByElement && !control.closest("label")) {
+                control.setAttribute("aria-labelledby", labelId);
+            }
+        });
+    });
+    return (
+        <TableRow
+            className={cn(
+                // A phone stacks label over value; `w-full` carries the divider across the card.
+                "block w-full border-b border-border/60 hover:bg-transparent md:table-row",
+                row.rowClassName,
+            )}
+        >
+            <TableCell
+                id={labelId}
+                className={cn(
+                    "block w-full border-border/60 px-4 pt-4 pb-2 align-top text-sm font-medium text-muted-foreground md:table-cell md:border-r md:px-4 md:py-3 md:align-middle",
+                    labelColumnClassName ?? "md:w-[220px]",
+                    row.labelClassName,
+                )}
+            >
+                {row.label}
+            </TableCell>
+            <TableCell
+                ref={valueRef}
+                className={cn(
+                    "block w-full px-4 pt-0 pb-4 text-sm md:table-cell md:px-4 md:py-3 md:align-middle",
+                    row.valueClassName,
+                )}
+            >
+                {row.value}
+            </TableCell>
+        </TableRow>
+    );
+}
+
 export function DetailFieldsTable({
     rows,
     className,
     tableClassName,
     labelColumnClassName,
     scrollable = false,
+    fill = false,
     scrollContainerClassName,
 }: {
     rows: DetailFieldsTableRow[];
@@ -690,6 +917,8 @@ export function DetailFieldsTable({
     tableClassName?: string;
     labelColumnClassName?: string;
     scrollable?: boolean;
+    /** Grows the card to the bottom of a flex-column parent on desktop; its rows scroll inside. */
+    fill?: boolean;
     scrollContainerClassName?: string;
 }) {
     return (
@@ -697,6 +926,7 @@ export function DetailFieldsTable({
             className={cn(
                 "overflow-hidden rounded-2xl border border-border/70 bg-card shadow-md",
                 scrollable && "min-h-0",
+                fill && "md:flex md:min-h-0 md:flex-1 md:flex-col",
                 className,
             )}
         >
@@ -708,9 +938,16 @@ export function DetailFieldsTable({
                 containerClassName={cn(
                     "overflow-x-auto",
                     scrollable && "h-full max-h-full overflow-y-auto",
+                    fill && "md:min-h-0 md:flex-1 md:overflow-y-auto",
                     scrollContainerClassName,
                 )}
             >
+                {/* A fixed table takes its column widths from the first row; a
+                    section row spans both cells, so the widths are set here. */}
+                <colgroup>
+                    <col className={labelColumnClassName ?? "md:w-[220px]"} />
+                    <col />
+                </colgroup>
                 <TableBody>
                     {rows.map((row, index) => {
                         const key = row.key ?? `detail-row-${index}`;
@@ -738,32 +975,11 @@ export function DetailFieldsTable({
                         }
 
                         return (
-                            <TableRow
+                            <DetailFieldsTableField
                                 key={key}
-                                className={cn(
-                                    "block border-b border-border/60 hover:bg-transparent md:table-row",
-                                    row.rowClassName,
-                                )}
-                            >
-                                <TableCell
-                                    className={cn(
-                                        "block w-full border-border/60 px-4 pt-4 pb-2 align-top text-sm font-medium text-muted-foreground md:table-cell md:border-r md:px-4 md:py-3 md:align-middle",
-                                        labelColumnClassName ??
-                                            "md:w-[220px]",
-                                        row.labelClassName,
-                                    )}
-                                >
-                                    {row.label}
-                                </TableCell>
-                                <TableCell
-                                    className={cn(
-                                        "block w-full px-4 pt-0 pb-4 text-sm md:table-cell md:px-4 md:py-3 md:align-middle",
-                                        row.valueClassName,
-                                    )}
-                                >
-                                    {row.value}
-                                </TableCell>
-                            </TableRow>
+                                row={row}
+                                labelColumnClassName={labelColumnClassName}
+                            />
                         );
                     })}
                 </TableBody>
@@ -804,6 +1020,11 @@ export function DetailClassLinkValue({
     );
 }
 
+/**
+ * A details-form label for a class field with the record chevron that opens
+ * the class; the chevron is the shared `RecordLink` one. No chevron without a
+ * class key.
+ */
 export function DetailClassHeaderLabel({
     label,
     classKey,
@@ -817,38 +1038,10 @@ export function DetailClassHeaderLabel({
     const normalizedClassKey = classKey?.trim() || "";
     const resolvedLabel = label ?? t("detail.class");
     return (
-        <span className="inline-flex items-center gap-1">
-            <span>{resolvedLabel}</span>
-            <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-5 w-5 p-0 text-muted-foreground hover:text-foreground"
-                onClick={onOpenClass}
-                disabled={!normalizedClassKey}
-            >
-                <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
-        </span>
-    );
-}
-
-export function DetailActionPanel({
-    title,
-    children,
-}: {
-    title: string;
-    children: ReactNode;
-}) {
-    return (
-        <aside className="rounded-3xl border border-border/70 bg-card p-5 shadow-md">
-            <div className="text-sm font-medium text-muted-foreground">
-                {title}
-            </div>
-            <div className="mt-3 flex flex-col gap-2">
-                {children}
-            </div>
-        </aside>
+        <RecordLink
+            label={resolvedLabel}
+            onOpen={normalizedClassKey ? onOpenClass : null}
+        />
     );
 }
 
@@ -868,15 +1061,22 @@ export interface DetailTabsClassNames {
     tabActive?: string;
 }
 
-/** Underlined tab bar for a detail view: a full-width track, a spring underline under the active tab, and a hover underline on the rest. */
+/**
+ * Underlined tab bar for a detail view: a full-width track, a spring underline
+ * under the active tab, and a hover underline on the rest. `trailingTabs` sit
+ * at the far right of the same track, for a record's own pages (Details)
+ * apart from its working views.
+ */
 export function DetailTabs<T extends string>({
-    tabs,
+    tabs: leadingTabs,
+    trailingTabs = [],
     activeTab,
     onChange,
     className,
     classNames,
 }: {
     tabs: Array<DetailTabItem<T>>;
+    trailingTabs?: Array<DetailTabItem<T>>;
     activeTab: T;
     onChange: (tab: T) => void;
     className?: string;
@@ -886,6 +1086,8 @@ export function DetailTabs<T extends string>({
     const tabListRef = useRef<HTMLDivElement | null>(null);
     const debugInstanceRef = useRef(++detailTabsDebugInstanceCounter);
     const initializedRef = useRef(false);
+    // Both groups take part in the active tab and the underline; only the layout splits them.
+    const tabs = [...leadingTabs, ...trailingTabs];
     const resolvedActiveTab =
         tabs.find((tab) => tab.value === activeTab)?.value ?? tabs[0]?.value;
 
@@ -927,7 +1129,6 @@ export function DetailTabs<T extends string>({
                 });
                 return false;
             }
-            const motionConfig = getDetailLayoutMotionConfig();
             logDetailTabsDebug(debugInstanceRef.current, "updatePill:start", {
                 activeTab,
                 resolvedActiveTab,
@@ -942,8 +1143,8 @@ export function DetailTabs<T extends string>({
                 width,
                 immediate: !animate,
                 config: {
-                    tension: motionConfig.tabPillSpring.tension,
-                    friction: motionConfig.tabPillSpring.friction,
+                    tension: TAB_PILL_SPRING.tension,
+                    friction: TAB_PILL_SPRING.friction,
                     clamp: true,
                 },
             });
@@ -1047,7 +1248,9 @@ export function DetailTabs<T extends string>({
     }, [updatePill]);
 
     return (
-        <div className={cn("w-full overflow-x-auto", className, classNames?.root)}>
+        // The fade tells a phone there are more tabs past the edge.
+        // mb-4 is the one gap between any tab bar and what it controls.
+        <div className={cn("mb-4 w-full overflow-x-auto mask-r-from-90% md:mask-none", className, classNames?.root)}>
             {/* The bottom border is the track; it spans the full width even when the tabs don't */}
             <div ref={tabListRef} className={cn("relative flex min-w-max border-b border-border", classNames?.list)}>
                 {/* Spring-animated active underline, sitting over the track */}
@@ -1062,9 +1265,13 @@ export function DetailTabs<T extends string>({
                         ),
                     }}
                 />
-                {tabs.map((tab) => (
+                {tabs.map((tab, index) => (
+                    <Fragment key={tab.value}>
+                    {/* The trailing group starts past a flexible gap, at the far right. */}
+                    {index === leadingTabs.length && index > 0 ? (
+                        <span aria-hidden="true" className="min-w-6 flex-1" />
+                    ) : null}
                     <button
-                        key={tab.value}
                         ref={(el) => {
                             if (el) buttonRefs.current.set(tab.value, el);
                             else buttonRefs.current.delete(tab.value);
@@ -1093,6 +1300,7 @@ export function DetailTabs<T extends string>({
                             onChange(tab.value);
                         }}
                         className={cn(
+                            touchTargetHeight,
                             "group relative z-10 shrink-0 cursor-pointer whitespace-nowrap px-4 pb-2.5 pt-1 text-sm font-medium transition-colors duration-200",
                             resolvedActiveTab === tab.value
                                 ? "text-foreground"
@@ -1117,6 +1325,7 @@ export function DetailTabs<T extends string>({
                             />
                         )}
                     </button>
+                    </Fragment>
                 ))}
             </div>
         </div>
@@ -1125,6 +1334,7 @@ export function DetailTabs<T extends string>({
 
 export function DetailTabbedSection<T extends string>({
     tabs,
+    trailingTabs,
     activeTab,
     onChange,
     children,
@@ -1134,6 +1344,8 @@ export function DetailTabbedSection<T extends string>({
     scrollResetKey,
 }: {
     tabs: Array<DetailTabItem<T>>;
+    /** Tabs at the far right of the bar, such as a record's Details. */
+    trailingTabs?: Array<DetailTabItem<T>>;
     activeTab: T;
     onChange: (tab: T) => void;
     children: ReactNode;
@@ -1184,10 +1396,11 @@ export function DetailTabbedSection<T extends string>({
         <section className={cn("flex min-h-0 flex-col", className)}>
             <div
                 data-detail-tabs-wrap
-                className="shrink-0 overflow-visible pb-2"
+                className="shrink-0 overflow-visible"
             >
                 <DetailTabs
                     tabs={tabs}
+                    trailingTabs={trailingTabs}
                     activeTab={activeTab}
                     onChange={onChange}
                 />
@@ -1196,7 +1409,7 @@ export function DetailTabbedSection<T extends string>({
                 ref={contentRef}
                 data-detail-tab-content
                 className={cn(
-                    "mt-4 min-h-0 flex-1",
+                    "min-h-0 flex-1",
                     resolvedContentScrollable &&
                         "overflow-y-auto overflow-x-hidden pr-1",
                     contentClassName,
@@ -1244,22 +1457,41 @@ export function DetailPendingView<T extends string>({
     title,
     actions,
     tabs,
+    trailingTabs,
     activeTab,
     onTabChange,
+    sections,
     message,
     className,
+    frame,
+    scroll,
     onCloseFloating,
+    floatable,
 }: {
     breadcrumbs: BreadcrumbItem[];
     /** Omitted while the record's name is unknown: a pulse bar stands in. */
     title?: ReactNode;
     actions?: ReactNode;
     tabs?: Array<{ value: T; label: ReactNode }>;
+    /** As on `DetailTabbedSection`: tabs at the far right of the bar. */
+    trailingTabs?: Array<{ value: T; label: ReactNode }>;
     activeTab?: T;
     onTabChange?: (tab: T) => void;
+    /** The loaded page's `DetailSectionShell` navigation; takes the place of `tabs`. */
+    sections?: {
+        items: Array<DetailSectionItem<T>>;
+        groups?: DetailSectionGroup[];
+        label: string;
+    };
     message?: ReactNode;
     className?: string;
+    /** As on `DetailView`: the loaded page's frame, so nothing jumps when the record arrives. */
+    frame?: PageFrameVariant | false;
+    /** As on `DetailView`. */
+    scroll?: PageFrameScroll;
     onCloseFloating?: () => void;
+    /** As on `DetailView`. */
+    floatable?: boolean;
 }) {
     const body = message ? (
         <div
@@ -1273,7 +1505,7 @@ export function DetailPendingView<T extends string>({
     );
 
     return (
-        <DetailView className={className} onCloseFloating={onCloseFloating}>
+        <DetailView className={className} frame={frame} scroll={scroll} onCloseFloating={onCloseFloating} floatable={floatable}>
             <DetailHeader
                 breadcrumbs={
                     <DetailBreadcrumbs
@@ -1284,9 +1516,22 @@ export function DetailPendingView<T extends string>({
                 actions={actions}
             />
             <div aria-busy={message ? undefined : true} className="contents">
-                {tabs && tabs.length > 0 ? (
+                {sections && sections.items.length > 0 ? (
+                    // The same navigation as the loaded page, so nothing jumps when the record arrives.
+                    <DetailSectionShell
+                        items={sections.items}
+                        groups={sections.groups}
+                        label={sections.label}
+                        activeSection={activeTab ?? sections.items[0].value}
+                        onChange={onTabChange ?? (() => undefined)}
+                        className="min-h-0 flex-1"
+                    >
+                        {body}
+                    </DetailSectionShell>
+                ) : tabs && tabs.length > 0 ? (
                     <DetailTabbedSection
                         tabs={tabs}
+                        trailingTabs={trailingTabs}
                         activeTab={activeTab ?? tabs[0].value}
                         onChange={onTabChange ?? (() => undefined)}
                     >

@@ -2,33 +2,91 @@ import {
   Suspense,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { animated, easings, useSpring } from "@react-spring/web";
-import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Menu, RefreshCw } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { headerIconButton } from "@/lib/headerControl";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import useIsMobile from "@/hooks/useIsMobile";
 import { useI18n } from "@/context/I18nContext";
 import AppTheme from "@/theme/AppTheme";
 import LazyViewFallback from "@/components/LazyViewFallback";
+import { ConfirmDialogHost } from "@/components/dialogs/ConfirmDialog";
+import { GlobalStatusRetry } from "@/components/GlobalStatusQueryBridge";
 import MobileBottomBar, {
   type MobileBottomBarItem,
 } from "@/components/MobileBottomBar";
+import AccountPanel, { AccountExtras, type AccountConfig } from "../AccountPanel";
 import MobileMenuSheet from "@/components/layout/MobileMenuSheet";
+import {
+  SidebarIconCell,
+  SidebarText,
+  sidebarRowGrid,
+  type SidebarDataAttributes,
+  type SidebarIcon,
+} from "./SidebarRow";
+import { SpringboardMark } from "@/components/CustomIcons";
+import { PageHeaderHomeContext } from "@/components/layout/PageHeader";
 import OccasionBackdrop from "@/components/layout/OccasionBackdrop";
 import { useGlobalStatusOptional } from "@/context/GlobalStatusContext";
+import { PullToRefreshProvider, usePageRefresh } from "@/context/PullToRefreshContext";
 import { dismissBootScreen, isBootScreenShowing } from "@/boot/bootScreen";
+import {
+  ReportProblemButton,
+  ReportProblemProvider,
+  useReportProblem,
+  type ReportProblemConfig,
+} from "../report/ReportProblem";
+
+/** Tabs the phone bottom bar shows before the rest move into the Menu sheet. */
+const MAX_BOTTOM_BAR_ITEMS = 4;
+
+/** How long a mouse rests on the collapsed rail before it pops out, so passing over it doesn't. */
+const RAIL_PEEK_DELAY_MS = 150;
+
+/** The title `index.html` shipped, before the shell added the page to it. */
+let shellBaseTitle: string | null = null;
 
 export interface DashboardNavItem {
   /** Stable id passed back to onTabSelect and compared against activeTab. */
   id: string;
   label: string;
-  icon?: ReactNode;
+  /** The icon component; the shell sizes it the same in the side nav, bottom bar and sheet. */
+  icon?: SidebarIcon;
   /** Hide from the mobile bottom bar (still shown in the side nav). */
   hideOnMobile?: boolean;
+  /** Shorter label for the phone bottom bar, for a name that would truncate. */
+  mobileLabel?: string;
+  /** Put on the tab itself wherever it is drawn, e.g. a tour anchor. */
+  dataAttributes?: SidebarDataAttributes;
+  /** A heading the side nav prints above the first item of each run with the same group. */
+  group?: string;
+  /** Drawn at the foot of the side nav, above the account panel, instead of in order. */
+  pinned?: boolean;
+}
+
+/** The page the menu-mode header links back to, e.g. the dashboard. */
+export interface DashboardHome {
+  /** The nav id passed to onTabSelect; the link hides while it is the active tab. */
+  id: string;
+  label: string;
+}
+
+/** The brand row at the top of the side nav: a mark in the icon column, two lines beside it. */
+export interface DashboardBrand {
+  /** A square mark up to 36px. Defaults to the Springboard mark. */
+  mark?: ReactNode;
+  /** Defaults to "Springboard English". */
+  title?: string;
+  /** The app's name, e.g. "HRM". */
+  subtitle?: string;
 }
 
 export interface DashboardLayoutClassNames {
@@ -40,6 +98,8 @@ export interface DashboardLayoutClassNames {
   navItem?: string;
   navItemActive?: string;
   navIndicator?: string;
+  /** A nav group's heading. */
+  navGroup?: string;
   header?: string;
   main?: string;
   content?: string;
@@ -49,14 +109,16 @@ export interface DashboardLayoutProps {
   navItems: DashboardNavItem[];
   activeTab: string;
   onTabSelect: (id: string) => void;
-  /** Brand mark shown when the sidebar is expanded. */
-  brand?: ReactNode;
-  /** Compact brand mark shown when the sidebar is collapsed. */
-  brandCollapsed?: ReactNode;
+  /** The brand row; the shell lays it out so the mark stays put as the rail collapses. */
+  brand?: DashboardBrand;
   /** Right-aligned content of the floating desktop header (account menu, color mode, …). */
   headerContent?: ReactNode;
-  /** Footer pinned to the bottom of the side nav (e.g. an account card). */
-  sidebarFooter?: (collapsed: boolean) => ReactNode;
+  /**
+   * The account panel, drawn once from one config: in the side nav, and its
+   * build tag and push toggle in the phone sheet. Also keeps the sheet mounted
+   * when `navItems` is empty. An app's `mobileMenu` still follows it there.
+   */
+  account?: AccountConfig;
   /** Replace the built-in nav list entirely (e.g. a guides tree). */
   sidebarContent?: (collapsed: boolean) => ReactNode;
   /**
@@ -75,12 +137,65 @@ export interface DashboardLayoutProps {
   defaultCollapsed?: boolean;
   disableCustomTheme?: boolean;
   classNames?: DashboardLayoutClassNames;
+  /**
+   * Give the page a screen-reader `h1` from the active nav label, for an app
+   * whose views don't render their own.
+   */
+  pageHeading?: boolean;
   /** Max width of the centered content column. Defaults to 1700px. */
   maxContentClassName?: string;
+  /**
+   * Pull down from the top of any page to refetch its active queries, on a
+   * touch screen. On by default; `false` hands the gesture back to the browser.
+   */
+  pullToRefresh?: boolean;
+  /**
+   * "Report a problem": an icon button in the desktop header and a button in
+   * the phone menu sheet, which the sheet draws itself so a `mobileMenu`
+   * override keeps it. The app gates who sees it with `enabled`.
+   */
+  reportProblem?: ReportProblemConfig;
+  /**
+   * `sidebar` (default) is the side rail and the phone bottom bar. `menu` drops
+   * both: a menu button at the top left opens the same nav and account panel in
+   * a drawer (the bottom sheet on a phone).
+   */
+  navMode?: "sidebar" | "menu";
+  /** In `menu` mode, the first step of every other page's back trail ("← Home / Parent"). */
+  home?: DashboardHome;
+  /** Put on the menu button, e.g. a tour anchor. */
+  menuButtonAttributes?: SidebarDataAttributes;
 }
 
-const ITEM_STRIDE = 44 + 4; // h-11 button + gap-1
-const NAV_PADDING_TOP = 8; // p-2 container
+
+/**
+ * The desktop header's Refresh: runs the same page refresh as a pull on a
+ * touch screen, so no page wires its own. Spins until the refetch settles.
+ */
+function LayoutRefreshButton({ refresh }: { refresh: () => Promise<void> }) {
+  const { t } = useI18n();
+  const [running, setRunning] = useState(false);
+  const label = t("common.refresh");
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className={headerIconButton}
+      aria-label={label}
+      title={label}
+      disabled={running}
+      onClick={() => {
+        setRunning(true);
+        void refresh()
+          .catch(() => undefined)
+          .finally(() => setRunning(false));
+      }}
+    >
+      <RefreshCw className={cn("size-4", running && "animate-spin")} />
+    </Button>
+  );
+}
 
 function GlobalStatusMobileBar() {
   // Optional: Leap and any other app without the provider render no bar at all.
@@ -101,7 +216,10 @@ function GlobalStatusMobileBar() {
       )}
       aria-live="polite"
     >
-      <p className="truncate">{status.message}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 truncate">{status.message}</p>
+        {status.retry ? <GlobalStatusRetry /> : null}
+      </div>
     </div>
   );
 }
@@ -119,45 +237,77 @@ function SideNavList({
   onTabSelect: (id: string) => void;
   classNames?: DashboardLayoutClassNames;
 }) {
-  const activeIndex = navItems.findIndex((item) => item.id === activeTab);
+  const navRef = useRef<HTMLElement>(null);
+  const [box, setBox] = useState<{ y: number; height: number } | null>(null);
+
+  // Measured, not computed: the button is 44px on touch and 36px on a mouse desktop.
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const measure = () => {
+      const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+      setBox(active ? { y: active.offsetTop, height: active.offsetHeight } : null);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [activeTab, navItems, collapsed]);
+
   const indicatorSpring = useSpring({
-    y: activeIndex >= 0 ? NAV_PADDING_TOP + activeIndex * ITEM_STRIDE : -60,
-    opacity: activeIndex >= 0 ? 1 : 0,
+    y: box?.y ?? -60,
+    height: box?.height ?? 44,
+    opacity: box ? 1 : 0,
     config: { tension: 300, friction: 26 },
   });
 
   return (
     <nav
+      ref={navRef}
       className={cn(
-        "animate-in fade-in-0 slide-in-from-bottom-2 relative flex flex-col gap-1 p-2 duration-200",
+        "animate-in fade-in-0 slide-in-from-bottom-2 relative flex flex-col gap-1 duration-200",
         classNames?.nav,
       )}
     >
       <animated.div
         aria-hidden="true"
         className={cn(
-          "pointer-events-none absolute inset-x-2 h-11 rounded-xl bg-secondary",
+          "pointer-events-none absolute inset-x-0 rounded-xl bg-secondary",
           classNames?.navIndicator,
         )}
         style={{
           transform: indicatorSpring.y.to((y) => `translateY(${y}px)`),
+          height: indicatorSpring.height,
           opacity: indicatorSpring.opacity,
           top: 0,
         }}
       />
-      {navItems.map((item) => {
+      {navItems.map((item, index) => {
         const isActive = activeTab === item.id;
+        const Icon = item.icon;
+        // A new run of a group gets its heading; the rail has no room for one, so it draws a rule instead.
+        const startsGroup = Boolean(item.group) && item.group !== navItems[index - 1]?.group;
+        const heading = !startsGroup ? null : collapsed ? (
+          index > 0 ? <div aria-hidden className="mx-3 my-1 h-px bg-border/60" /> : null
+        ) : (
+          // Set apart from the rows below it by weight; grey so it reads as a label, not a link.
+          <p className={cn("px-3 pt-4 pb-1 text-sm font-bold text-muted-foreground", classNames?.navGroup)}>
+            {item.group}
+          </p>
+        );
+        // Two columns whatever the state, so the icon never moves; the rail's width clips the label.
         return (
+          <div key={item.id} className="contents">
+          {heading}
           <Button
-            key={item.id}
             type="button"
             variant="ghost"
             title={collapsed ? item.label : undefined}
-            aria-label={collapsed ? item.label : undefined}
             aria-current={isActive ? "page" : undefined}
+            {...item.dataAttributes}
             className={cn(
-              "relative z-10 h-11 w-full rounded-xl text-sm font-medium transition-colors duration-150 hover:bg-transparent",
-              collapsed ? "justify-center px-0" : "justify-start gap-3 px-3",
+              sidebarRowGrid,
+              "relative z-10 h-11 gap-0 overflow-hidden rounded-xl px-0 text-sm font-medium transition-colors duration-150 hover:bg-transparent",
               isActive
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground",
@@ -166,12 +316,38 @@ function SideNavList({
             )}
             onClick={() => onTabSelect(item.id)}
           >
-            {item.icon}
-            <span className={collapsed ? "sr-only" : undefined}>{item.label}</span>
+            <SidebarIconCell>{Icon ? <Icon className="size-5" /> : null}</SidebarIconCell>
+            <SidebarText collapsed={collapsed}>{item.label}</SidebarText>
           </Button>
+          </div>
         );
       })}
     </nav>
+  );
+}
+
+/**
+ * The side nav in two parts: the items in order at the top, and the pinned
+ * ones at the foot of the scroll area, so a catch-all group such as "More"
+ * sits just above the account panel however long the list is.
+ */
+function SideNav(props: {
+  navItems: DashboardNavItem[];
+  activeTab: string;
+  collapsed: boolean;
+  onTabSelect: (id: string) => void;
+  classNames?: DashboardLayoutClassNames;
+}) {
+  const top = props.navItems.filter((item) => !item.pinned);
+  const pinned = props.navItems.filter((item) => item.pinned);
+  if (pinned.length === 0) return <SideNavList {...props} />;
+  return (
+    <>
+      <SideNavList {...props} navItems={top} />
+      <div className="mt-auto pt-4">
+        <SideNavList {...props} navItems={pinned} />
+      </div>
+    </>
   );
 }
 
@@ -180,9 +356,8 @@ function DashboardLayoutInner({
   activeTab,
   onTabSelect,
   brand,
-  brandCollapsed,
   headerContent,
-  sidebarFooter,
+  account,
   sidebarContent,
   mobileMenu,
   children,
@@ -190,11 +365,31 @@ function DashboardLayoutInner({
   collapsedStorageKey = "dashboard-sidebar-collapsed",
   defaultCollapsed = true,
   classNames,
+  pageHeading = false,
   maxContentClassName = "max-w-[1700px]",
-}: Omit<DashboardLayoutProps, "disableCustomTheme">) {
+  navMode = "sidebar",
+  home,
+  menuButtonAttributes,
+}: Omit<DashboardLayoutProps, "disableCustomTheme" | "pullToRefresh" | "reportProblem">) {
+  const menuMode = navMode === "menu";
+  // Menu mode has no nav on screen, so every page but home starts its back trail there.
+  const homeBack = useMemo(
+    () => (menuMode && home && activeTab !== home.id ? { label: home.label, onClick: () => onTabSelect(home.id) } : null),
+    [menuMode, home, activeTab, onTabSelect],
+  );
+  const isMobile = useIsMobile();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const { t } = useI18n();
   const location = useLocation();
   const mainScrollRef = useRef<HTMLElement | null>(null);
+
+  // The tab title reads "Page · App · Springboard English"; index.html holds the part after the page.
+  const activeLabel = navItems.find((item) => item.id === activeTab)?.label;
+  useEffect(() => {
+    // Read once per page load: a remounted shell would otherwise prefix its own title.
+    shellBaseTitle ??= document.title;
+    document.title = activeLabel ? `${activeLabel} · ${shellBaseTitle}` : shellBaseTitle;
+  }, [activeLabel]);
 
   // Mounting over the boot screen (springboardBoot() in the app's vite config):
   // play the entrance once while the boot card lifts away. Read once, so a
@@ -216,6 +411,27 @@ function DashboardLayoutInner({
     localStorage.setItem(collapsedStorageKey, String(collapsed));
   }, [collapsed, collapsedStorageKey]);
 
+  // Fixed overlays (PendingChangesBar) start at the side nav's edge; a peek overlays, so it doesn't count.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--sb-sidebar-width", menuMode ? "0rem" : collapsed ? "5rem" : "18rem");
+    return () => {
+      root.style.removeProperty("--sb-sidebar-width");
+    };
+  }, [collapsed, menuMode]);
+
+  // A mouse resting on the collapsed rail pops the full menu out over the page.
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | undefined>(undefined);
+  const railCollapsed = collapsed && !peek;
+
+  const endPeek = () => {
+    window.clearTimeout(peekTimer.current);
+    setPeek(false);
+  };
+
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
+
   const [pageSpring, pageApi] = useSpring(() => ({
     opacity: 1,
     config: { duration: 380, easing: easings.easeOutCubic },
@@ -228,44 +444,147 @@ function DashboardLayoutInner({
 
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const barItems = navItems.filter((item) => !item.hideOnMobile);
-  const mobileItems: MobileBottomBarItem[] = barItems.map((item) => ({
-    id: item.id,
-    label: item.label,
-    icon: item.icon,
-  }));
+  const shownItems = navItems.filter((item) => !item.hideOnMobile);
+  // Past this many tabs the row outgrows a phone and pushes Menu off-screen.
+  const barItems = shownItems.slice(0, MAX_BOTTOM_BAR_ITEMS);
+  const mobileItems: MobileBottomBarItem[] = barItems.map((item) => {
+    const Icon = item.icon;
+    return {
+      id: item.id,
+      label: item.mobileLabel ?? item.label,
+      icon: Icon ? <Icon className="size-5" /> : null,
+      dataAttributes: item.dataAttributes,
+    };
+  });
   // Anything the bar drops would otherwise have no entry point on a phone.
-  const overflowItems = navItems.filter((item) => item.hideOnMobile);
+  const overflowItems = [
+    ...shownItems.slice(MAX_BOTTOM_BAR_ITEMS),
+    ...navItems.filter((item) => item.hideOnMobile),
+  ];
 
   // `headerContent` is `md:flex`-only, so whatever an app puts there — its
   // notifications, its own controls — has no home on a phone. Surface it.
   //
-  // `sidebarFooter` is deliberately NOT surfaced. It is where apps put their
-  // account panel, and the sheet already draws identity and sign-out itself, so
-  // passing it through would show the name, the email and a Logout button
-  // twice. An app that wants something else in the sheet passes `mobileMenu`.
+  // The account panel is deliberately NOT surfaced: the sheet already draws
+  // identity and sign-out itself, so it would show the name, the email and a
+  // Logout button twice. An app that wants more in the sheet passes `mobileMenu`.
+  const pageRefresh = usePageRefresh();
+  // Only when the app lets the shell draw its own entry points.
+  const report = useReportProblem()?.entryPoints ?? false;
+
   const defaultMenuBody = headerContent ? (
     <div className="space-y-3">{headerContent}</div>
   ) : null;
 
   return (
     <>
-      {headerContent ? (
+      {headerContent || pageRefresh.available || report ? (
         <div
           className={cn(
             "pointer-events-none fixed inset-x-0 top-0 z-50 hidden h-12 items-center md:flex",
             entering && "sb-enter-fade",
           )}
         >
-          <div className="pointer-events-none flex h-full w-full items-center justify-end px-6">
-            <div className={cn("pointer-events-auto", classNames?.header)}>
-              {headerContent}
-            </div>
+          <div className="pointer-events-none flex h-full w-full items-center justify-end gap-1 px-6">
+            {pageRefresh.available ? (
+              <div className="pointer-events-auto">
+                <LayoutRefreshButton refresh={pageRefresh.refresh} />
+              </div>
+            ) : null}
+            {report ? (
+              <div className="pointer-events-auto">
+                <ReportProblemButton />
+              </div>
+            ) : null}
+            {/* A hairline splits the page's own actions from the app's controls. */}
+            {(pageRefresh.available || report) && headerContent ? (
+              <span aria-hidden="true" className="mx-1.5 h-5 w-px bg-border" />
+            ) : null}
+            {headerContent ? (
+              <div className={cn("pointer-events-auto", classNames?.header)}>
+                {headerContent}
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
 
+      {menuMode ? (
+        <div
+          className={cn(
+            "fixed top-0 left-0 z-50 flex h-14 items-center gap-1 pl-[max(0.75rem,env(safe-area-inset-left))] md:h-12 md:pl-4",
+            entering && "sb-enter-fade",
+          )}
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className={cn(headerIconButton, "bg-background/80 backdrop-blur")}
+            aria-label={t("mobileBottomBar.menu", "Menu")}
+            title={t("mobileBottomBar.menu", "Menu")}
+            aria-expanded={isMobile ? menuOpen : drawerOpen}
+            {...menuButtonAttributes}
+            onClick={() => (isMobile ? setMenuOpen(true) : setDrawerOpen(true))}
+          >
+            <Menu className="size-5" />
+          </Button>
+        </div>
+      ) : null}
+
+      {menuMode ? (
+        <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
+          <SheetContent side="left" className="flex w-72 flex-col gap-0 border-border/70 bg-card p-0 sm:max-w-72">
+            <SheetHeader className="sr-only">
+              <SheetTitle>{t("mobileBottomBar.menu", "Menu")}</SheetTitle>
+            </SheetHeader>
+            {brand ? (
+              <button
+                type="button"
+                className={cn(sidebarRowGrid, "overflow-hidden border-b border-border/60 px-4 py-5 text-left", classNames?.sidebarHeader)}
+                onClick={() => {
+                  setDrawerOpen(false);
+                  if (home) onTabSelect(home.id);
+                }}
+              >
+                <SidebarIconCell>{brand.mark ?? <SpringboardMark />}</SidebarIconCell>
+                <SidebarText collapsed={false} className="pl-1">
+                  <span className="block truncate text-sm font-semibold text-foreground">
+                    {brand.title ?? "Springboard English"}
+                  </span>
+                  {brand.subtitle ? (
+                    <span className="block truncate text-xs text-muted-foreground">{brand.subtitle}</span>
+                  ) : null}
+                </SidebarText>
+              </button>
+            ) : null}
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 py-4">
+              {sidebarContent ? (
+                sidebarContent(false)
+              ) : (
+                <SideNav
+                  navItems={navItems}
+                  activeTab={activeTab}
+                  collapsed={false}
+                  onTabSelect={(id) => {
+                    setDrawerOpen(false);
+                    onTabSelect(id);
+                  }}
+                  classNames={classNames}
+                />
+              )}
+            </div>
+            {account ? (
+              <div className="border-t border-border/60 px-4 py-3">
+                <AccountPanel {...account} collapsed={false} />
+              </div>
+            ) : null}
+          </SheetContent>
+        </Sheet>
+      ) : null}
+
       <div className={cn("flex min-h-screen bg-background", classNames?.root)}>
+        {menuMode ? null : (
         <aside
           className={cn(
             "sticky top-0 z-20 hidden h-screen shrink-0 border-r border-border/70 bg-card/95 transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:block",
@@ -273,10 +592,20 @@ function DashboardLayoutInner({
             entering && "sb-enter-sidebar",
             classNames?.sidebar,
           )}
+          onPointerEnter={(event) => {
+            // Mouse only: a tap on a touch screen or a pen must not open it.
+            if (!collapsed || event.pointerType !== "mouse") return;
+            window.clearTimeout(peekTimer.current);
+            peekTimer.current = window.setTimeout(() => setPeek(true), RAIL_PEEK_DELAY_MS);
+          }}
+          onPointerLeave={endPeek}
         >
+          {/* Absolute, so a popped-out menu overlays the page instead of pushing it. */}
           <div
             className={cn(
-              "relative flex h-full flex-col overflow-visible backdrop-blur",
+              "absolute inset-y-0 left-0 flex flex-col overflow-visible backdrop-blur transition-[width,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
+              railCollapsed ? "w-20" : "w-72",
+              peek && "border-r border-border/70 bg-card shadow-xl",
               classNames?.sidebarInner,
             )}
           >
@@ -284,8 +613,13 @@ function DashboardLayoutInner({
               type="button"
               variant="outline"
               size="icon"
-              className="absolute -right-4 top-6 z-10 hidden size-8 rounded-full border-border/70 bg-background shadow-sm md:flex"
-              onClick={() => setCollapsed((current) => !current)}
+              className="absolute -right-4 top-6 z-10 hidden size-9 rounded-full border-border/70 bg-background shadow-sm md:flex"
+              // The guided tour expands a collapsed sidebar through this button.
+              data-sidebar-toggle=""
+              onClick={() => {
+                endPeek();
+                setCollapsed((current) => !current);
+              }}
               aria-label={
                 collapsed
                   ? t("app.sidebar.expand", "Expand sidebar")
@@ -304,49 +638,52 @@ function DashboardLayoutInner({
               )}
             </Button>
 
-            {(brand || brandCollapsed) && (
+            {/* Every block below keeps px-4 in both states: the 3rem icon column is then the rail's centre. */}
+            {brand ? (
               <div
                 className={cn(
-                  "flex items-center border-b border-border/60 py-5",
-                  collapsed ? "justify-center px-3" : "justify-start px-5",
+                  sidebarRowGrid,
+                  "overflow-hidden border-b border-border/60 px-4 py-5",
                   classNames?.sidebarHeader,
                 )}
               >
-                {collapsed ? (brandCollapsed ?? brand) : brand}
+                <SidebarIconCell>{brand.mark ?? <SpringboardMark />}</SidebarIconCell>
+                <SidebarText collapsed={railCollapsed} className="pl-1">
+                  <span className="block truncate text-sm font-semibold text-foreground">
+                    {brand.title ?? "Springboard English"}
+                  </span>
+                  {brand.subtitle ? (
+                    <span className="block truncate text-xs text-muted-foreground">{brand.subtitle}</span>
+                  ) : null}
+                </SidebarText>
               </div>
-            )}
+            ) : null}
 
-            <div
-              className={cn(
-                "flex min-h-0 flex-1 flex-col overflow-y-auto py-4",
-                collapsed ? "px-2" : "px-3",
-              )}
-            >
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden px-4 py-4">
               {sidebarContent ? (
-                sidebarContent(collapsed)
+                sidebarContent(railCollapsed)
               ) : (
-                <SideNavList
+                <SideNav
                   navItems={navItems}
                   activeTab={activeTab}
-                  collapsed={collapsed}
-                  onTabSelect={onTabSelect}
+                  collapsed={railCollapsed}
+                  onTabSelect={(id) => {
+                    endPeek();
+                    onTabSelect(id);
+                  }}
                   classNames={classNames}
                 />
               )}
             </div>
 
-            {sidebarFooter ? (
-              <div
-                className={cn(
-                  "border-t border-border/60 py-3",
-                  collapsed ? "px-2" : "px-3",
-                )}
-              >
-                {sidebarFooter(collapsed)}
+            {account ? (
+              <div className="border-t border-border/60 px-4 py-3">
+                <AccountPanel {...account} collapsed={railCollapsed} />
               </div>
             ) : null}
           </div>
         </aside>
+        )}
 
         <div className={cn("relative isolate flex min-w-0 flex-1 flex-col", entering && "sb-enter-content")}>
           <OccasionBackdrop />
@@ -363,34 +700,48 @@ function DashboardLayoutInner({
           >
             <div
               className={cn(
-                // pb clears the fixed bottom bar and its safe-area padding.
-                "mx-auto flex w-full flex-col items-center gap-2 px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-4 md:px-6 md:pb-5 md:pt-12",
+                // The pads are custom properties so PageFrame can size a view to
+                // the window without repeating them. Desktop is the same in both nav modes.
+                "mx-auto flex w-full flex-col items-center gap-2 px-4 pt-(--page-pad-top) pb-(--page-pad-bottom) md:px-6 md:[--page-pad-top:3rem] md:[--page-pad-bottom:1.25rem]",
+                // Phone: pb clears the fixed bottom bar and its safe-area padding;
+                // menu mode has no bottom bar to clear, but a menu button above the page.
+                menuMode
+                  ? "[--page-pad-top:3.5rem] [--page-pad-bottom:calc(1.25rem+env(safe-area-inset-bottom))]"
+                  : "[--page-pad-top:1rem] [--page-pad-bottom:calc(5rem+env(safe-area-inset-bottom))]",
                 maxContentClassName,
                 classNames?.content,
               )}
             >
+              {pageHeading && activeLabel ? <h1 className="sr-only">{activeLabel}</h1> : null}
               <animated.div style={{ opacity: pageSpring.opacity }} className="w-full">
-                <Suspense fallback={loadingFallback ?? <LazyViewFallback />}>
-                  {children ?? <Outlet />}
-                </Suspense>
+                <PageHeaderHomeContext.Provider value={homeBack}>
+                  <Suspense fallback={loadingFallback ?? <LazyViewFallback />}>
+                    {children ?? <Outlet />}
+                  </Suspense>
+                </PageHeaderHomeContext.Provider>
               </animated.div>
             </div>
           </main>
         </div>
       </div>
 
-      {mobileItems.length > 0 ? (
+      <ConfirmDialogHost />
+
+      {mobileItems.length > 0 || account ? (
         <>
-          <MobileBottomBar
-            activeTab={activeTab}
-            items={mobileItems}
-            onTabSelect={onTabSelect}
-            onMenuOpen={() => setMenuOpen(true)}
-          />
+          {menuMode ? null : (
+            <MobileBottomBar
+              activeTab={activeTab}
+              items={mobileItems}
+              onTabSelect={onTabSelect}
+              onMenuOpen={() => setMenuOpen(true)}
+            />
+          )}
           <MobileMenuSheet
             open={menuOpen}
             onOpenChange={setMenuOpen}
-            overflowItems={overflowItems}
+            // With no bottom bar, every tab lives in the sheet.
+            overflowItems={menuMode ? navItems : overflowItems}
             activeTab={activeTab}
             onTabSelect={onTabSelect}
           >
@@ -398,6 +749,14 @@ function DashboardLayoutInner({
                 "deliberately nothing" — which an app whose headerContent is
                 only a colour-mode control wants, since the sheet already draws
                 Appearance and the passed-through icon reads as orphaned. */}
+            {account ? (
+              <AccountExtras
+                buildTag={account.buildTag}
+                push={account.push}
+                // The outline Button's surface, matching the sheet's other controls.
+                pushClassName="rounded-md border bg-background px-3 py-2.5 shadow-xs dark:border-input dark:bg-input/30"
+              />
+            ) : null}
             {mobileMenu === undefined ? defaultMenuBody : mobileMenu}
           </MobileMenuSheet>
         </>
@@ -406,13 +765,27 @@ function DashboardLayoutInner({
   );
 }
 
+/** The app shell: side nav (or a menu drawer) and floating header on desktop, bottom bar and menu sheet on a phone. */
 export default function DashboardLayout({
   disableCustomTheme,
+  pullToRefresh = true,
+  reportProblem,
   ...props
 }: DashboardLayoutProps) {
   return (
     <AppTheme disableCustomTheme={disableCustomTheme}>
-      <DashboardLayoutInner {...props} />
+      <PullToRefreshProvider enabled={pullToRefresh}>
+        {/* Always mounted, so the page below keeps its state when an app turns reporting on after sign-in. */}
+        <ReportProblemProvider
+          app={reportProblem?.app ?? ""}
+          defaultCategory={reportProblem?.defaultCategory}
+          queue={reportProblem?.queue}
+          entryPoints={reportProblem?.entryPoints}
+          enabled={Boolean(reportProblem) && reportProblem?.enabled !== false}
+        >
+          <DashboardLayoutInner {...props} />
+        </ReportProblemProvider>
+      </PullToRefreshProvider>
     </AppTheme>
   );
 }

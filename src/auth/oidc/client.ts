@@ -147,6 +147,26 @@ let refreshToken: string | null = null;
 let idToken: string | null = null;
 let refreshTimer: number | null = null;
 let refreshInFlight: Promise<boolean> | null = null;
+/** Failed attempts in a row that Hydra did not answer; sets the retry backoff. */
+let refreshFailures = 0;
+/** The retry delays after a refresh Hydra never answered, last one repeating. */
+const REFRESH_RETRY_MS = [5_000, 15_000, 60_000, 300_000];
+
+/** The token endpoint answered with an error status, as opposed to not at all. */
+class TokenEndpointError extends Error {
+    constructor(readonly status: number) {
+        super(`token endpoint answered ${status}`);
+    }
+}
+
+/**
+ * Whether Hydra itself turned the refresh token down: 400 (`invalid_grant`:
+ * expired, revoked or already used) or 401 (`invalid_client`). Anything else —
+ * no network, a timeout, a 5xx, a 429 — says nothing about the token.
+ */
+function isRefusal(error: unknown): boolean {
+    return error instanceof TokenEndpointError && (error.status === 400 || error.status === 401);
+}
 
 function randomUrlSafe(bytes = 40): string {
     const raw = crypto.getRandomValues(new Uint8Array(bytes));
@@ -258,7 +278,7 @@ async function postToken(body: Record<string, string>): Promise<TokenResponse> {
         body: new URLSearchParams(body),
     });
     if (!response.ok) {
-        throw new Error(`token endpoint answered ${response.status}`);
+        throw new TokenEndpointError(response.status);
     }
     return response.json();
 }
@@ -284,6 +304,32 @@ function scheduleRefresh(expiresIn?: number): void {
     }, delay);
 }
 
+/** Try the refresh again after a backoff, keeping every token meanwhile. */
+function scheduleRetry(): void {
+    if (refreshTimer !== null) window.clearTimeout(refreshTimer);
+    const delay = REFRESH_RETRY_MS[Math.min(refreshFailures, REFRESH_RETRY_MS.length - 1)];
+    refreshFailures += 1;
+    refreshTimer = window.setTimeout(() => {
+        void refreshSession();
+    }, delay);
+}
+
+/**
+ * Retry a pending refresh at once when the network comes back or the tab is
+ * shown again, rather than waiting out the backoff — a laptop opened after a
+ * night asleep should not sit on an expired token for minutes.
+ */
+function retryNow(): void {
+    if (refreshFailures > 0 && refreshToken !== null && document.visibilityState === "visible") {
+        void refreshSession();
+    }
+}
+
+if (typeof window !== "undefined") {
+    window.addEventListener("online", retryNow);
+    document.addEventListener("visibilitychange", retryNow);
+}
+
 /** Single-flight: refresh tokens rotate, so two in parallel invalidate each other. */
 export function refreshSession(): Promise<boolean> {
     if (!refreshToken) return Promise.resolve(false);
@@ -296,12 +342,19 @@ export function refreshSession(): Promise<boolean> {
                 refresh_token: refreshToken as string,
                 client_id: OIDC_CONFIG.clientId,
             });
+            refreshFailures = 0;
             arm(tokens);
             return true;
-        } catch {
-            // The refresh token is spent or revoked. Drop everything and let
-            // the caller start a fresh authorization.
-            endSession();
+        } catch (error) {
+            if (isRefusal(error)) {
+                // Hydra says the refresh token is spent or revoked. Drop
+                // everything and let the caller start a fresh authorization.
+                endSession();
+                return false;
+            }
+            // Hydra never answered (asleep, offline, a 5xx): the refresh token
+            // lives for days, so keep the session and try again later.
+            scheduleRetry();
             return false;
         }
     })().finally(() => {
@@ -356,6 +409,7 @@ export async function completeSignIn(search: string): Promise<string> {
 
 export function endSession(): void {
     refreshToken = null;
+    refreshFailures = 0;
     idToken = null;
     if (refreshTimer !== null) window.clearTimeout(refreshTimer);
     refreshTimer = null;

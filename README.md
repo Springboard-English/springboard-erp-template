@@ -16,7 +16,6 @@ Consuming apps import components/hooks from the package entry point and the styl
 
 - `src/exports.ts` — the public API surface; every symbol a consumer can import must be re-exported here. This is the build entry point (`vite.config.ts` `build.lib.entry`).
 - `src/index.tsx` — standalone dev entry (`npm run dev`) that mounts `OidcBoot` for local preview; not part of the published package.
-- `src/views/` — full-page views (`ResetPassword`) exported directly.
 - `src/auth/oidc/` — signing in, since 4.0.0: `config` (env + `configureOidc`), `client` (authorization code + PKCE), `OidcBoot` (mount it **above** `AuthProvider`) and `OidcCallback`.
 - `src/components/` — top-level shared components (e.g. `PatchRecordDialog`, `SimpleDataTable`, `MobileCardList`, `PendingChangesBar`, `StatusBanner`).
   - `components/ui/` — low-level shadcn/radix-based primitives (button, card, dialog, input, table, etc.)
@@ -43,4 +42,4 @@ Consuming apps import components/hooks from the package entry point and the styl
 - **`src/exports.ts` is the contract.** A component/hook not exported there is invisible to consumers, even if implemented.
 - Only `react`, `react-dom`, and `react-router-dom` are bundler-externals (peer deps) — everything else is bundled into `dist`.
 - All views live under `src/views` and should follow the `ManagementClassDetails` reference shape (it lives in `lms.springboard.vn`; see that repo's `AGENTS.md`).
-- Verification is `npm run build` + `npx tsc` (no emit) + `npm test` (vitest) per `AGENTS.md`. Feature behaviour is in `docs/features.md`, releasing in `docs/releasing.md`.
+- Verification is `npm run build` + `npx tsc` (no emit) + `npm test` (vitest) per `AGENTS.md`. Export contracts (providers, pairings, phone vs desktop) are in `docs/exports.md`, feature behaviour in `docs/features.md`, releasing in `docs/releasing.md`.

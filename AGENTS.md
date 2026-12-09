@@ -2,14 +2,18 @@
 
 React + TypeScript component library (`@springboard-english/springboard-erp-template`,
 Vite library mode + Tailwind v4) shared by lms, leap, erp-hrm, erp-crm, erp-ops and
-accounts. Short working rules. How each feature behaves is in `docs/features.md`;
-releasing is in `docs/releasing.md`.
+accounts. Short working rules. What each export needs around it (providers,
+pairings, phone vs desktop) is in `docs/exports.md`; read its TL;DR before using
+a component. How each feature behaves is in `docs/features.md`; releasing is in
+`docs/releasing.md`.
 
 ## Layout
 
 - `src/exports.ts` is the public surface and build entry. A component not
-  re-exported there is invisible to consumers.
-- `src/views/` holds full pages; `src/components/` the shared components (`ui/`
+  re-exported there is invisible to consumers. A new export, or a changed
+  pairing, updates `docs/exports.md` in the same commit.
+- `src/core/` is the code-only `/core` entry: no React, DOM or auth imports, and
+  the build fails if one appears. `src/components/` holds the shared components (`ui/`
   primitives, `layout/` detail scaffolds, `charts/`, `widgets/`, `changelog/`, …).
 - `src/context/`, `src/api_calls/`, `src/auth/`, `src/config/`, `src/utils/`,
   `src/theme/`, `src/i18n/`. `public/` ships as files in `dist/` (favicon,
@@ -25,7 +29,9 @@ releasing is in `docs/releasing.md`.
 - **Keep the package domain-free.** It holds UI, the shell, theming, i18n, its
   own sign-in and generic utilities. An app's resource calls, endpoint map,
   routes and domain types stay in the app. Test: would a fifth app with a
-  different domain want this?
+  different domain want this? One exception: the live runner
+  (`src/exercise/live/`) carries the live-session calls it makes, because two
+  apps (Leap, app.springboard.vn) sit runs through it.
 - **Code shape.** A function whose return type nests two levels gets a named
   `interface` or `type`. The rule is for return types only; arguments and local
   values may stay bare. Every function and component has a doc comment of 100
@@ -35,8 +41,10 @@ releasing is in `docs/releasing.md`.
   `configureUIPreset` at boot; add a slot when a new one is needed. Put only
   what differs in a preset.
 - **Follow the mobile contract.** One breakpoint, `md`. CSS before
-  `useIsMobile()`. `Button` sizes already clamp to 44px below `md`, so never
-  patch a height at a call site. Inputs stay 16px on mobile. Every table has a
+  `useIsMobile()`. Controls are 44px on touch and 36px on a mouse desktop, and
+  `Button` enforces it with a minimum, so never patch a height at a call site;
+  a plain `<button>` uses the `lib/touchTarget.ts` helpers. Inputs stay 16px on
+  mobile. Every table has a
   `MobileCardList` fallback. Bottom-fixed UI uses the safe-area inset; use `dvh`,
   not `vh`. Transient status goes through `GlobalStatusProvider`.
 - **Release in three steps:** bump `version` and push a matching `v<x.y.z>` tag,
@@ -54,7 +62,7 @@ releasing is in `docs/releasing.md`.
   dependency-free SVG.
 - Don't branch on an error's message text. A status check reads
   `ApiError.status`.
-- Don't put a control only in `sidebarFooter` or `headerContent`; both are
+- Don't put a control only in the account panel or `headerContent`; both are
   desktop-only, and an app that overrides `mobileMenu` owns the mobile copy.
 - Don't call the backend from the changelog, or add a `fetch` handler to the
   push service worker.
@@ -72,7 +80,8 @@ releasing is in `docs/releasing.md`.
   hexes in `palette.ts`, and their slot order is the colour-vision safety.
 - Consumers must `@source` the whole `dist/` directory; `dist/index.js` is a
   re-export stub.
-- A `UIPreset` height replaces the 44px mobile clamp; keep the `md:` split.
+- The control floor is `md:pointer-fine:` for desktop, not plain `md:`, so an
+  iPad (wider than `md`, coarse pointer) keeps 44px.
 - Occasion dates live in `utils/occasion.ts` and `boot.js` (accounts uses
   `boot.js` too); change both.
 - The logo also lives in the API as rasters; change them together.

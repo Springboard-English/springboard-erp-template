@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import BaseFormDialog from '@/components/dialogs/BaseFormDialog';
-import FormTableSection, { FormTableRow } from './FormTableSection';
+import BaseFormDialog, { type FormDialogSize, type FormDialogSubmitOption } from './BaseFormDialog';
+import FormTableSection, { FormStackField, FormTableRow } from './FormTableSection';
 import { useI18n } from '@/context/I18nContext';
 import { cn } from '@/lib/utils';
 
@@ -15,9 +15,15 @@ export type FormTableDialogTab = {
 
 type FormTableDialogProps = {
     open: boolean;
+    /** `form` caps the width so plain fields don't stretch; `wide` (the default) is for tables. */
+    size?: FormDialogSize;
+    /** Turns the submit button into a split button whose menu holds these. */
+    submitOptions?: FormDialogSubmitOption[];
     saving?: boolean;
     title: string;
-    description?: string;
+    description?: ReactNode;
+    /** Rendered in the bottom bar, opposite the buttons. */
+    footerNote?: ReactNode;
     error?: string | null;
     submitLabel?: string;
     submitDisabled?: boolean;
@@ -26,13 +32,23 @@ type FormTableDialogProps = {
     onSubmit: () => void | Promise<void>;
     children?: ReactNode;
     tabs?: FormTableDialogTab[];
+    /** The tab shown each time the dialog opens. */
+    initialTab?: number;
+    /** A side column beside the form table, split by a resizable handle; stacked under it on a phone. */
+    aside?: ReactNode;
+    /** Remembers the side column's width per browser under this key. */
+    asideStorageKey?: string;
 };
 
+/** A `BaseFormDialog` whose body is a two-column form table, optionally split into tabs. */
 export default function FormTableDialog({
     open,
+    size,
+    submitOptions,
     saving = false,
     title,
     description,
+    footerNote,
     error,
     submitLabel,
     submitDisabled = false,
@@ -41,15 +57,18 @@ export default function FormTableDialog({
     onSubmit,
     children,
     tabs,
+    initialTab = 0,
+    aside,
+    asideStorageKey,
 }: FormTableDialogProps) {
     const { t } = useI18n();
-    const [activeTab, setActiveTab] = useState(0);
+    const [activeTab, setActiveTab] = useState(initialTab);
 
     useEffect(() => {
         if (!open) {
-            setActiveTab(0);
+            setActiveTab(initialTab);
         }
-    }, [open]);
+    }, [open, initialTab]);
 
     const tabBar = tabs && tabs.length > 1 ? (
         <div className="-mx-4 flex gap-1 border-t border-border/40 px-3 py-2 sm:-mx-5 sm:px-4">
@@ -59,7 +78,7 @@ export default function FormTableDialog({
                     type="button"
                     onClick={() => setActiveTab(i)}
                     className={cn(
-                        'inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-widest transition-all',
+                        'inline-flex min-h-11 items-center md:pointer-fine:min-h-9 gap-1.5 rounded-md px-3.5 py-1.5 text-sm font-semibold transition-all',
                         i === activeTab
                             ? 'bg-primary text-primary-foreground shadow-sm'
                             : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
@@ -68,8 +87,8 @@ export default function FormTableDialog({
                     {tab.label}
                     {tab.complete && (
                         <span className={cn(
-                            'text-[10px] font-bold leading-none',
-                            i === activeTab ? 'text-primary-foreground/70' : 'text-emerald-500',
+                            'text-xs font-bold leading-none',
+                            i === activeTab ? 'text-primary-foreground/70' : 'text-success',
                         )}>✓</span>
                     )}
                 </button>
@@ -84,9 +103,12 @@ export default function FormTableDialog({
     return (
         <BaseFormDialog
             open={open}
+            size={size}
+            submitOptions={submitOptions}
             saving={saving}
             title={title}
             description={description}
+            footerNote={footerNote}
             error={error}
             submitLabel={submitLabel ?? t('common.create')}
             submitDisabled={submitDisabled}
@@ -94,10 +116,12 @@ export default function FormTableDialog({
             onClose={onClose}
             onSubmit={onSubmit}
             subHeader={tabBar}
+            aside={aside}
+            asideStorageKey={asideStorageKey}
         >
             {isRaw ? content : <FormTableSection>{content}</FormTableSection>}
         </BaseFormDialog>
     );
 }
 
-export { FormTableRow };
+export { FormStackField, FormTableRow };

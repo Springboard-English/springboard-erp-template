@@ -3,6 +3,7 @@ import * as Popover from "@radix-ui/react-popover";
 import { Sparkles, X } from "lucide-react";
 
 import { useI18n } from "@/context/I18nContext";
+import { touchHitArea } from "@/lib/touchTarget";
 import { cn } from "@/lib/utils";
 
 import { parseWhatsNewNote } from "./changelog";
@@ -84,12 +85,15 @@ export default function WhatsNewNote({
               type="button"
               onClick={onDismiss}
               aria-label={t("changelog.note.dismiss")}
-              className="absolute right-2.5 top-2.5 rounded-sm p-0.5 text-muted-foreground/70 opacity-70 transition-opacity hover:opacity-100"
+              className={cn(
+                touchHitArea,
+                "absolute right-2.5 top-2.5 rounded-sm p-0.5 text-muted-foreground/70 opacity-70 transition-opacity hover:opacity-100",
+              )}
             >
               <X className="size-3.5" />
             </button>
 
-            <p className="flex items-center gap-2 pr-6 text-xs font-semibold uppercase tracking-widest text-primary/80">
+            <p className="flex items-center gap-2 pr-6 text-xs font-semibold text-primary/80">
               <Sparkles className="size-3.5" />
               {t("changelog.note.label")}
             </p>
@@ -104,7 +108,7 @@ export default function WhatsNewNote({
               </Suspense>
             </div>
 
-            <p className="mt-3 text-[11px] text-muted-foreground/70">{t("changelog.note.hint")}</p>
+            <p className="mt-3 text-xs text-muted-foreground/70">{t("changelog.note.hint")}</p>
           </div>
           <Popover.Arrow className="fill-background" width={14} height={7} />
         </Popover.Content>

@@ -2,6 +2,7 @@
 // ships it as a file too; this import still inlines it into the bundle.
 import sitemarkUrl from '../../public/sitemark.svg';
 import logoUrl from '../assets/logo.svg';
+import markUrl from '../../public/favicon.svg';
 
 interface LogoProps {
   className?: string;
@@ -13,6 +14,11 @@ export function SitemarkIcon({ className }: LogoProps) {
   return className
     ? <img src={sitemarkUrl} alt="Springboard English" className={className}/>
     : <img src={sitemarkUrl} width="150" alt="Springboard English"/>;
+}
+
+/** The square Springboard mark, the sidebar's default brand mark. Decorative: the brand row names it. */
+export function SpringboardMark({ className }: LogoProps) {
+  return <img src={markUrl} alt="" className={className ?? 'size-9 shrink-0'} />;
 }
 
 /** The square lockup: the mark above the two-line name. */

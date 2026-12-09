@@ -1,17 +1,19 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertCircle, RotateCw } from "lucide-react";
+import { AlertCircle, ChevronLeft, ChevronRight, RotateCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { useI18n } from "../../context/I18nContext";
 import type { WidgetSize } from "./types";
+import { WidgetAllLink, WidgetFooter } from "./WidgetFooter";
+import { useFitRows } from "./useFitRows";
 
 /**
  * Generic insides for a widget, so an app's widget is its query plus a few
  * lines of mapping. Nothing here knows a domain.
  */
 
-const LIST_ROWS: Record<WidgetSize, number> = { S: 1, M: 3, L: 7, XL: Number.POSITIVE_INFINITY };
+const LIST_ROWS: Record<WidgetSize, number> = { S: 1, M: 3, L: 7, XL: 12 };
 
 export function WidgetEmpty({ message, className }: { message?: ReactNode; className?: string }) {
     const { t } = useI18n();
@@ -114,31 +116,46 @@ export interface WidgetListRow {
     onClick?: () => void;
 }
 
+/** The most rows a list with an "All" link shows: a glance, not a page. */
+const CAPPED_LIST_ROWS = 5;
+
 /**
- * Rows capped by size — 1 / 3 / 7 / all — with "+N more" linking to the full
- * page. A widget is a glance; the list it summarises is one tap away.
+ * Rows a page at a time (1 / 3 at S / M, as many as fit the card at L, 12 at
+ * XL), with back and next on the card's bottom edge. With `allHref` there is
+ * no pager: the first rows only (at most five, fewer if the card has no room)
+ * and an "All" button to the full page. `moreHref` is accepted for older
+ * callers and ignored.
  */
 export function WidgetList({
     rows,
     size,
-    moreHref,
     emptyMessage,
+    allHref,
 }: {
     rows: WidgetListRow[];
     size: WidgetSize;
     moreHref?: string;
     emptyMessage?: ReactNode;
+    allHref?: string;
 }) {
     const { t } = useI18n();
+    const [requested, setPage] = useState(0);
+    // L has a fixed height to fill; the other sizes grow with their rows.
+    // Capped at five; S still has room for one, and L for what fits its box.
+    const cap = allHref ? (size === "S" ? LIST_ROWS.S : CAPPED_LIST_ROWS) : undefined;
+    const fitted = useFitRows({ enabled: size === "L", fallback: cap ?? LIST_ROWS[size], max: cap });
+    const perPage = fitted.count;
     if (rows.length === 0) return <WidgetEmpty message={emptyMessage} />;
 
-    const shown = rows.slice(0, LIST_ROWS[size]);
-    const hidden = rows.length - shown.length;
+    const pageCount = Math.ceil(rows.length / perPage);
+    // A refresh that shrinks the list keeps a valid page.
+    const page = Math.min(requested, pageCount - 1);
+    const shown = rows.slice(page * perPage, (page + 1) * perPage);
     const rowClass = "flex min-h-11 w-full items-center gap-3 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-muted/50";
 
     return (
         <div className="flex flex-col">
-            <ul className="flex flex-col divide-y divide-border/60">
+            <ul ref={fitted.ref} className="flex flex-col divide-y divide-border/60">
                 {shown.map((row) => {
                     const body = (
                         <>
@@ -164,10 +181,36 @@ export function WidgetList({
                     );
                 })}
             </ul>
-            {hidden > 0 && moreHref ? (
-                <Link to={moreHref} className="mt-1 px-2 py-2 text-sm font-medium text-primary hover:underline">
-                    {t("widgets.more", undefined, { count: hidden })}
-                </Link>
+            {allHref ? (
+                <WidgetAllLink to={allHref} />
+            ) : pageCount > 1 ? (
+                <WidgetFooter>
+                    <div className="flex items-center justify-end gap-1">
+                        <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="outline"
+                            aria-label={t("widgets.previous")}
+                            disabled={page === 0}
+                            onClick={() => setPage(page - 1)}
+                        >
+                            <ChevronLeft aria-hidden />
+                        </Button>
+                        <span className="min-w-16 text-center text-sm text-muted-foreground">
+                            {t("widgets.pageOf", undefined, { page: page + 1, total: pageCount })}
+                        </span>
+                        <Button
+                            type="button"
+                            size="icon-sm"
+                            variant="outline"
+                            aria-label={t("widgets.next")}
+                            disabled={page >= pageCount - 1}
+                            onClick={() => setPage(page + 1)}
+                        >
+                            <ChevronRight aria-hidden />
+                        </Button>
+                    </div>
+                </WidgetFooter>
             ) : null}
         </div>
     );

@@ -16,12 +16,16 @@ export interface SchemaFormTab {
 export interface SchemaFormDialogProps {
     open: boolean;
     title: string;
-    description?: string;
+    description?: ReactNode;
+    /** Rendered in the bottom bar, opposite the buttons. */
+    footerNote?: ReactNode;
     form: SchemaForm;
     /** Rendered above the fields on the first tab, e.g. a template picker. */
     head?: ReactNode;
     /** Tabs after the schema's own, e.g. Signers and Preview. */
     extraTabs?: SchemaFormTab[];
+    /** The tab shown each time the dialog opens. */
+    initialTab?: number;
     submitLabel?: string;
     saving?: boolean;
     /** An error from the submit itself; a missing field is reported by the dialog. */
@@ -60,9 +64,11 @@ export function SchemaFormDialog({
     open,
     title,
     description,
+    footerNote,
     form,
     head,
     extraTabs = [],
+    initialTab,
     submitLabel,
     saving = false,
     error,
@@ -112,12 +118,14 @@ export function SchemaFormDialog({
             open={open}
             title={title}
             description={description}
+            footerNote={footerNote}
             error={error ?? missingError}
             saving={saving}
             submitLabel={submitLabel}
             onClose={onClose}
             onSubmit={submit}
             tabs={dialogTabs}
+            initialTab={initialTab}
         />
     );
 }

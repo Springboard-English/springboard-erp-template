@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { recordDocumentReload } from "../../utils/refreshActivity";
 import { getAccessToken } from "../accessToken";
 import { consumeLogoutToSignInTransition } from "../transitionStorage";
 import { beginSignIn } from "./client";
@@ -7,14 +8,6 @@ import { OIDC_CONFIG } from "./config";
 
 export interface OidcBootProps {
     children: ReactNode;
-    /**
-     * @deprecated No longer rendered. A sign-out goes straight to the sign-in
-     * page rather than to an interstitial. Still accepted so that passing it is
-     * not a build error in an app that has not dropped the prop yet.
-     */
-    signedOutMessage?: string;
-    /** @deprecated No longer rendered. See {@link OidcBootProps.signedOutMessage}. */
-    signInLabel?: string;
 }
 
 
@@ -39,6 +32,8 @@ export interface OidcBootProps {
 // would be an unused binding, and dropping them from the interface would break
 // an app still passing one.
 export default function OidcBoot({ children }: OidcBootProps) {
+    // Before the redirect below: only this document knows it was a reload.
+    recordDocumentReload();
     const onCallback = window.location.pathname.endsWith(
         OIDC_CONFIG.callbackRoute,
     );
