@@ -761,9 +761,11 @@ registers, removes and tests the device (`api_calls/pushNotifications.ts`,
   `immediate`). Dismissing one marks it read and leaves it in the centre.
 - **Informative notices are marked read when the centre closes**, so they stay
   bold while the reader is looking at them.
-- **In the phone menu it is a full-width "Notifications" row** whose list opens
-  inline; on desktop it is the header icon with a dropdown. Put it in
-  `mobileMenu` on its own, not in a row beside other controls.
+- **In the phone menu it is a full-width "Notifications" row** that opens
+  `viewAllPath` (the menu sheet closes when the page changes); without a
+  `viewAllPath` the row is left out. On desktop it is the header icon with a
+  dropdown. A phone gets new notices as toasts, so it has no inline list. Put it
+  in `mobileMenu` on its own, not in a row beside other controls.
 - **It updates live under a `LiveEventsProvider`.** The provider hears
   `notification:<sub>` (the API sends `new` when a notice lands and `read`
   when one is read in another tab or app) and refetches on it and on every

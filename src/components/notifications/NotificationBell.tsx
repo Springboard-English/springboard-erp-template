@@ -48,7 +48,8 @@ interface NotificationBellProps {
 /**
  * The notification centre: the five newest active notices, read ones kept and
  * unread ones in bold. On desktop it is a header icon with a dropdown; in the
- * phone menu it is a full-width row whose list opens inline.
+ * phone menu it is a full-width row that opens `viewAllPath`, and is left out
+ * without one. New notices also arrive as toasts, so a phone needs no list here.
  */
 export default function NotificationBell({ viewAllPath }: NotificationBellProps) {
     const { t } = useI18n();
@@ -98,24 +99,20 @@ export default function NotificationBell({ viewAllPath }: NotificationBellProps)
 
     return (
         <div ref={rootRef} className="relative max-md:w-full">
-            {/* Phone menu: a labelled row like the sheet's other controls. */}
-            <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setOpen((current) => !current)}
-                className="w-full justify-start gap-2 md:hidden"
-                aria-label={label}
-                aria-expanded={open}
-            >
-                <Bell className="size-4" />
-                {t("notificationBell.title")}
-                {unreadCount > 0 && (
-                    <span className="ml-auto inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold leading-none text-primary-foreground">
-                        {countText}
-                    </span>
-                )}
-            </Button>
+            {/* Phone menu: a labelled row like the sheet's other controls, straight to the full list. */}
+            {viewAllPath && (
+                <Button asChild variant="outline" className="w-full justify-start gap-2 md:hidden">
+                    <Link to={viewAllPath} aria-label={label}>
+                        <Bell className="size-4" />
+                        {t("notificationBell.title")}
+                        {unreadCount > 0 && (
+                            <span className="ml-auto inline-flex min-h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-semibold leading-none text-primary-foreground">
+                                {countText}
+                            </span>
+                        )}
+                    </Link>
+                </Button>
+            )}
             {/* Desktop header: the toolbar's ghost circle. */}
             <button
                 type="button"
@@ -135,14 +132,12 @@ export default function NotificationBell({ viewAllPath }: NotificationBellProps)
             {open && (
                 <div
                     className={cn(
-                        // Inline under the row in the phone menu; a dropdown under the icon on desktop.
-                        "animate-in fade-in-0 slide-in-from-top-2 mt-2 w-full overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground duration-150",
-                        "md:absolute md:right-0 md:top-full md:z-[60] md:w-[min(92vw,30rem)] md:shadow-xl",
+                        // Desktop only: a dropdown under the icon.
+                        "animate-in fade-in-0 slide-in-from-top-2 absolute right-0 top-full z-[60] mt-2 w-[min(92vw,30rem)] overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-xl duration-150 max-md:hidden",
                     )}
                 >
                     <div className="flex items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
-                        {/* The phone row right above already names the list. */}
-                        <p className="text-sm font-semibold text-foreground max-md:sr-only">
+                        <p className="text-sm font-semibold text-foreground">
                             {t("notificationBell.title")}
                         </p>
                         <div className="ml-auto flex items-center gap-3">
@@ -174,7 +169,7 @@ export default function NotificationBell({ viewAllPath }: NotificationBellProps)
                             {t("notificationBell.empty")}
                         </div>
                     ) : (
-                        <ul className="divide-y divide-border/50 md:max-h-80 md:overflow-y-auto">
+                        <ul className="max-h-80 divide-y divide-border/50 overflow-y-auto">
                             {shown.map((n) => {
                                 const isUnread = n.read_status !== true;
                                 return (
