@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import {
   fetchUserNotifications,
   getNotificationPriorityKind,
+  isFlaggedPriority,
   markNotificationRead,
   shouldMarkNotificationReadOnView,
   type UserNotification,
@@ -107,9 +108,11 @@ export default function UserNotificationsView() {
                 <span className={cn("font-medium leading-snug", read ? "text-muted-foreground" : "text-foreground")}>
                   {n.title}
                 </span>
-                <span className={cn("shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold", priorityBadgeClass(n.priority))}>
-                  {priorityLabel(n.priority)}
-                </span>
+                {isFlaggedPriority(n.priority) && (
+                  <span className={cn("shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold", priorityBadgeClass(n.priority))}>
+                    {priorityLabel(n.priority)}
+                  </span>
+                )}
               </div>
               {n.description && <p className="text-xs whitespace-pre-line text-muted-foreground">{n.description}</p>}
               <NotificationLink link={n.link} />
@@ -207,9 +210,11 @@ export default function UserNotificationsView() {
             >
               <div className="mb-2 flex items-start justify-between gap-2">
                 <p className={cn("font-semibold", read ? "text-muted-foreground" : "text-foreground")}>{n.title}</p>
-                <span className={cn("shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold", priorityBadgeClass(n.priority))}>
-                  {priorityLabel(n.priority)}
-                </span>
+                {isFlaggedPriority(n.priority) && (
+                  <span className={cn("shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold", priorityBadgeClass(n.priority))}>
+                    {priorityLabel(n.priority)}
+                  </span>
+                )}
               </div>
               {n.description && <p className="mb-2 text-xs text-muted-foreground">{n.description}</p>}
               <NotificationLink link={n.link} className="mb-2" />

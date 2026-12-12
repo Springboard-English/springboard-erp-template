@@ -10,6 +10,7 @@ import { useI18n } from "@/context/I18nContext";
 import NotificationLink from "./NotificationLink";
 import {
     getNotificationPriorityKind,
+    isFlaggedPriority,
     shouldMarkNotificationReadOnView,
 } from "@/api_calls/notifications";
 
@@ -187,17 +188,20 @@ export default function NotificationBell({ viewAllPath }: NotificationBellProps)
                                                     ) : null}
                                                     {n.title}
                                                 </p>
-                                                <span
-                                                    className={cn(
-                                                        "shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold",
-                                                        priorityBadgeClass(n.priority),
-                                                    )}
-                                                >
-                                                    {t(
-                                                        `app.notification.${formatPriority(n.priority)}`,
-                                                        formatPriority(n.priority),
-                                                    )}
-                                                </span>
+                                                {/* Only a notice that needs acting on says so; an everyday one carries no tag. */}
+                                                {isFlaggedPriority(n.priority) && (
+                                                    <span
+                                                        className={cn(
+                                                            "shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold",
+                                                            priorityBadgeClass(n.priority),
+                                                        )}
+                                                    >
+                                                        {t(
+                                                            `app.notification.${formatPriority(n.priority)}`,
+                                                            formatPriority(n.priority),
+                                                        )}
+                                                    </span>
+                                                )}
                                             </div>
                                             {n.description && (
                                                 <p

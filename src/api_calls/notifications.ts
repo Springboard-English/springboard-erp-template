@@ -43,6 +43,12 @@ export function getNotificationPriorityKind(
     return "notice";
 }
 
+/** Whether a notice's priority is worth a tag: urgent or immediate. Informative and unset ones show none. */
+export function isFlaggedPriority(priority: NotificationPriority | string | null | undefined): boolean {
+    const kind = getNotificationPriorityKind(priority);
+    return kind === "urgent" || kind === "immediate";
+}
+
 export function isImmediateNotification(
     notificationOrPriority:
         | Pick<UserNotification, "priority">
