@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { LogOut, Monitor, Moon, Sun, UserCog, type LucideIcon } from "lucide-react";
 import { accountsProfileUrl } from "@/config/accounts";
 import { cn } from "@/lib/utils";
@@ -136,6 +137,16 @@ export default function MobileMenuSheet({
   const { user, logout } = useAuth();
   const colorMode = useColorMode();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const { pathname } = useLocation();
+  const shownPath = useRef(pathname);
+
+  // A control in the sheet that navigates (an app's row, the Notifications row)
+  // takes the reader to a new page; the sheet shouldn't stay open over it.
+  useEffect(() => {
+    if (shownPath.current === pathname) return;
+    shownPath.current = pathname;
+    onOpenChange(false);
+  }, [pathname, onOpenChange]);
 
   const name = user?.name;
   const initials = name

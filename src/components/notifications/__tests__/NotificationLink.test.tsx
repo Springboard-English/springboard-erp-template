@@ -28,10 +28,11 @@ import { API_CONFIG, configureApi } from "@/config/api";
 import { fetchUserNotifications, safeNotificationLink } from "@/api_calls/notifications";
 import { I18nProvider } from "@/context/I18nContext";
 import NotificationBell from "../NotificationBell";
+import { MemoryRouter } from "react-router-dom";
 
-/** The bell's trigger; it renders a phone row and a desktop icon, and CSS picks one. */
+/** The bell's desktop trigger; the phone row is a link, drawn only with a `viewAllPath`. */
 function bellButton() {
-  return screen.getAllByRole("button", { name: /Notifications/ })[0];
+  return screen.getByRole("button", { name: /Notifications/ });
 }
 
 /** A notice with the given key, title and link. */
@@ -95,6 +96,22 @@ describe("safeNotificationLink", () => {
 });
 
 describe("NotificationBell", () => {
+  it("draws the phone row as a link straight to the view-all page, with the unread count", () => {
+    notificationsState.informative = [notice("a", null), notice("b", null)];
+    render(
+      <MemoryRouter>
+        <I18nProvider locale="en">
+          <NotificationBell viewAllPath="/notifications" />
+        </I18nProvider>
+      </MemoryRouter>,
+    );
+
+    const row = screen.getByRole("link", { name: /Notifications/ });
+    expect(row.getAttribute("href")).toBe("/notifications");
+    expect(row.textContent).toBe("Notifications2");
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+  });
+
   it("shows an Open link that opens in a new tab only on a notice that has one", async () => {
     const user = userEvent.setup();
     notificationsState.informative = [
