@@ -157,4 +157,4 @@ export {
 } from "./import/runner-editor";
 export { CollectionSettingsFields, SectionSettingsBar, SectionTitleField } from "./import/collection-settings";
 export type { SettingsCollection } from "./import/settings-collection";
-export { configureImport, importOptions, type ImportMode, type ImportOptions } from "./import/config";
+export { configureImport, importOptions, type ImportMode, type ImportOptions, type TestSetFieldProps } from "./import/config";

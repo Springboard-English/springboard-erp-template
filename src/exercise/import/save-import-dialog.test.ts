@@ -92,4 +92,14 @@ describe("importSaveReady", () => {
       expect(ready({ tags: [] })).toBe(true);
     });
   });
+  describe("an app that makes tests in sets", () => {
+    it("can't save a new test until a set is picked", () => {
+      expect(ready({ needsSet: true })).toBe(false);
+      expect(ready({ needsSet: false })).toBe(true);
+    });
+
+    it("still files into an existing test without one", () => {
+      expect(ready({ needsSet: true, testKey: "tst_1" })).toBe(true);
+    });
+  });
 });

@@ -2,6 +2,8 @@
 // by the app at boot with `configureImport`, as `configureLiveRunner` does for
 // the runner. The routes are the app's own; the import only builds them.
 
+import type { ReactNode } from "react";
+
 /** What a save makes: whole tests, or loose questions for the library. */
 export type ImportMode = "tests" | "exercises";
 export const IMPORT_MODE_PARAM = "mode";
@@ -10,6 +12,12 @@ export const IMPORT_MODE_PARAM = "mode";
 export const TOUR_IMPORT_PARAM = "tour";
 export const TOUR_IMPORT_VIEWS = ["source", "choose", "review", "save"] as const;
 export type TourImportView = (typeof TOUR_IMPORT_VIEWS)[number];
+
+/** What the app's test-set field is handed: the picked set's key, and a setter. */
+export interface TestSetFieldProps {
+  value: string | null;
+  onChange: (testSetKey: string | null) => void;
+}
 
 /** The app's routes and save target, read by the import screens. */
 export interface ImportOptions {
@@ -25,6 +33,12 @@ export interface ImportOptions {
   testRoute: (testKey: string) => string;
   /** `academics.test.app` a saved test is made for: `leap`, or `practice` for app.springboard.vn. */
   testApp: "leap" | "practice";
+  /**
+   * The app's test-set field, shown when saving a new test. When given, a new
+   * test is made in the set it picks and cannot be saved without one, which is
+   * what the API asks of a `practice` test. Null: no set.
+   */
+  testSetField: ((props: TestSetFieldProps) => ReactNode) | null;
   /** Whether the screen offers "Add questions to the library" at all; the app saves tests only. */
   libraryMode: boolean;
 }
@@ -36,6 +50,7 @@ const options: ImportOptions = {
   partsRoute: "/teacher/parts",
   testRoute: (key) => `/teacher/tests/${encodeURIComponent(key)}`,
   testApp: "leap",
+  testSetField: null,
   libraryMode: true,
 };
 
