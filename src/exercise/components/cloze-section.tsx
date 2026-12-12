@@ -402,7 +402,7 @@ export function ClozeSection({
                     setArmed(index);
                   }}
                 >
-                  {t("exercise.edit.pickWord.action", "Make another word this blank")}
+                  {t("exercise.edit.pickWord.action", "Make Another Word This Blank")}
                 </Button>
               )
         }
@@ -618,7 +618,7 @@ export function ClozeSection({
               </Button>
             ) : null}
             <Button type="button" size="sm" variant={textEditing ? "default" : "outline"} onClick={() => setTextEditing((value) => !value)}>
-              {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
+              {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit Passage")}
             </Button>
           </PassageCardHeader>
         <div className={cn(wrapper, "whitespace-pre-wrap")}>
@@ -691,7 +691,7 @@ export function ClozeSection({
         <PassageCardHeader title={title} owner={owner}>
           {rawEditable ? (
             <Button type="button" size="sm" variant={textEditing ? "default" : "outline"} onClick={() => setTextEditing((value) => !value)}>
-              {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
+              {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit Passage")}
             </Button>
           ) : null}
         </PassageCardHeader>

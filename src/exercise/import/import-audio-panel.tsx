@@ -100,7 +100,7 @@ export function ImportAudioPanel({
           <RecordingFileButton
             label={
               upload
-                ? t("exercise.import.recordings.chooseAnother", "Choose another file")
+                ? t("exercise.import.recordings.chooseAnother", "Choose Another File")
                 : t("exercise.import.recordings.chooseFile", "Choose audio file")
             }
             variant={upload ? "outline" : "default"}
@@ -139,7 +139,7 @@ export function ImportAudioPanel({
             </div>
             <Button type="button" disabled={!title.trim()} onClick={add}>
               <Plus className="size-4" />
-              {t("exercise.import.importAudio.add", "Add recording")}
+              {t("exercise.import.importAudio.add", "Add Recording")}
             </Button>
           </>
         ) : null}

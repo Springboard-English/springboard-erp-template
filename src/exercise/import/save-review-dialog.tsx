@@ -181,12 +181,12 @@ export function SaveReviewDialog({
               onOpenChange(false);
             }}
           >
-            {t("exercise.import.saveReview.back", "Back to editing")}
+            {t("exercise.import.saveReview.back", "Back to Editing")}
           </Button>
           {run?.finished ? null : (
             <Button disabled={saving || Boolean(blocker) || changes.length === 0} onClick={() => void saveAll()}>
               {saving ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" />}
-              {t("exercise.import.saveReview.saveAll", "Save all")}
+              {t("exercise.import.saveReview.saveAll", "Save All")}
             </Button>
           )}
         </DialogFooter>

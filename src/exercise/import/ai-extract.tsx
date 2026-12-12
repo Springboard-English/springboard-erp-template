@@ -326,8 +326,8 @@ export function AiExtract() {
   const leaveConfirm = {
     title: t("exercise.import.aiExtract.leaveTitle", "Leave this import?"),
     description: t("exercise.import.aiExtract.leaveBody", "What the AI read and everything you reviewed will be lost. Nothing has been saved yet."),
-    confirmLabel: t("exercise.import.aiExtract.leaveConfirmLabel", "Leave import"),
-    cancelLabel: t("exercise.import.aiExtract.leaveCancel", "Keep importing"),
+    confirmLabel: t("exercise.import.aiExtract.leaveConfirmLabel", "Leave Import"),
+    cancelLabel: t("exercise.import.aiExtract.leaveCancel", "Keep Importing"),
   };
   // A practice import holds nothing to lose, and the tour moves on from it by navigating.
   useLeaveGuard(!practice && (phase === "choosing" || (phase === "review" && allItems.length > 0)), leaveConfirm);
@@ -1841,7 +1841,7 @@ export function AiExtract() {
                                   // A paper split across scans, or a second paper's parts: read into this review.
                                   key: "file",
                                   icon: <Upload className="size-5" />,
-                                  title: t("exercise.import.aiExtract.addFile", "Add a File"),
+                                  title: t("exercise.import.aiExtract.addFileOption", "Add a file"),
                                   description: t("exercise.import.aiExtract.addFileHint", "Read another file or more pages into this import."),
                                   onSelect: () => setAddOpen(true),
                                 },

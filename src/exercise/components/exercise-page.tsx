@@ -282,7 +282,7 @@ function EditPageBody(props: ExercisePageProps) {
               variant={textEditing ? "default" : "outline"}
               onClick={() => setTextEditing((value) => !value)}
             >
-              {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editText", "Edit text")}
+              {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editText", "Edit Text")}
             </Button>
           </div>
         ) : null}
@@ -407,7 +407,7 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
                     variant={textEditing ? "default" : "outline"}
                     onClick={toggleTextEditing}
                   >
-                    {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
+                    {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit Passage")}
                   </Button>
                 ) : null
               }
@@ -443,7 +443,7 @@ function AnswerPageLayouts({ page, nodes, answers, onChange, enableAnnotations }
                     variant={textEditing ? "default" : "outline"}
                     onClick={toggleTextEditing}
                   >
-                    {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
+                    {textEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit Passage")}
                   </Button>
                 ) : null
               }
