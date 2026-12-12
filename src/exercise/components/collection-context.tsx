@@ -128,8 +128,8 @@ export function CollectionContext({
     setChoosing(false);
   };
   const options = [
-    addSection && section ? { key: section.appsheet_key, label: t("exercise.edit.sectionPassage", "Section passage") } : null,
-    addPart && part ? { key: part.appsheet_key, label: t("exercise.edit.partPassage", "Part passage") } : null,
+    addSection && section ? { key: section.appsheet_key, label: t("exercise.edit.chooseSectionPassage", "Section Passage") } : null,
+    addPart && part ? { key: part.appsheet_key, label: t("exercise.edit.choosePartPassage", "Part Passage") } : null,
   ].filter((option): option is { key: string; label: string } => option !== null);
   // Left of a single-column page, a dashed box like "New question", so the
   // questions don't move; without that room, one small button above them.
@@ -137,10 +137,10 @@ export function CollectionContext({
   const gutter = useShellGutter();
   const addLabel =
     options.length > 1
-      ? t("exercise.edit.addPassage", "Add passage")
+      ? t("exercise.edit.addPassage", "Add Passage")
       : options[0]?.key === part?.appsheet_key
-        ? t("exercise.edit.addPartPassage", "Add part passage")
-        : t("exercise.edit.addSectionPassage", "Add section passage");
+        ? t("exercise.edit.addPartPassage", "Add Part Passage")
+        : t("exercise.edit.addSectionPassage", "Add Section Passage");
   const choices =
     choosing && options.length > 1 ? (
       <>
@@ -366,7 +366,7 @@ export function CollectionContext({
             {editor && passageLevel === "part" && section && !preferPartPassage && !filled(section) ? (
               <Button type="button" size="sm" variant="ghost" onClick={() => add(section.appsheet_key)}>
                 <Plus className="size-4" />
-                {t("exercise.edit.addSectionPassage", "Add section passage")}
+                {t("exercise.edit.addSectionPassage", "Add Section Passage")}
               </Button>
             ) : null}
             {editor ? (
@@ -376,7 +376,7 @@ export function CollectionContext({
                 variant={passageEditing ? "default" : "outline"}
                 onClick={() => setPassageEditing((value) => !value)}
               >
-                {passageEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit passage")}
+                {passageEditing ? t("exercise.edit.done", "Done") : t("exercise.edit.editPassage", "Edit Passage")}
               </Button>
             ) : null}
             <Button

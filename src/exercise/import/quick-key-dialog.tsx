@@ -39,7 +39,7 @@ export function QuickKeyDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t("exercise.import.quickKey.title", "Paste the Answer Key")}</DialogTitle>
+          <DialogTitle>{t("exercise.import.quickKey.title", "Paste the answer key")}</DialogTitle>
           <DialogDescription>
             {t(
               "exercise.import.quickKey.description",

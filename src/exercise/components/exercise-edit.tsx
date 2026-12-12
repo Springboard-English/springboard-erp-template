@@ -447,7 +447,7 @@ export function EditablePassage({
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <Button variant="ghost" size="sm" className="text-error" onClick={() => remove(index)}>
-                {t("exercise.edit.removeParagraph", "Remove paragraph")}
+                {t("exercise.edit.removeParagraph", "Remove Paragraph")}
               </Button>
               <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
                 {t("exercise.edit.done", "Done")}
@@ -479,7 +479,7 @@ export function EditablePassage({
           setEditing(paragraphs.length);
         }}
       >
-        {t("exercise.edit.addParagraph", "Add paragraph")}
+        {t("exercise.edit.addParagraph", "Add Paragraph")}
       </Button>
     </div>
   );

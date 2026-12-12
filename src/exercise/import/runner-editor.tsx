@@ -273,8 +273,8 @@ export function RunnerEditor({
             ? t("exercise.import.runnerEditor.discardOne", "Discard 1 unsaved change?")
             : t("exercise.import.runnerEditor.discardMany", "Discard {n} unsaved changes?", { n: pending }),
         description: t("exercise.import.runnerEditor.discardHint", "Nothing you changed here has been saved. Save from the last page to keep it."),
-        confirmLabel: t("exercise.import.runnerEditor.discard", "Discard changes"),
-        cancelLabel: t("exercise.import.runnerEditor.keepEditing", "Keep editing"),
+        confirmLabel: t("exercise.import.runnerEditor.discard", "Discard Changes"),
+        cancelLabel: t("exercise.import.runnerEditor.keepEditing", "Keep Editing"),
       });
       if (!discard) return;
       changes.onDiscard();
@@ -460,8 +460,8 @@ export function RunnerEditor({
               {/* A phone keeps the icon; the label would crowd the heading. */}
               <span className="max-sm:sr-only">
                 {mode === "edit"
-                  ? t("exercise.import.runnerEditor.preview", "Preview as student")
-                  : t("exercise.import.runnerEditor.edit", "Back to editing")}
+                  ? t("exercise.import.runnerEditor.preview", "Preview as Student")
+                  : t("exercise.import.runnerEditor.edit", "Back to Editing")}
               </span>
             </Button>
           </div>

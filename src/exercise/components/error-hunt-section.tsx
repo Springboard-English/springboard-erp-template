@@ -295,7 +295,7 @@ export function ErrorHuntSection({
                         else setActiveRowId(node.id);
                       }}
                     >
-                      {t("exercise.edit.markWords", "Mark its words in the passage")}
+                      {t("exercise.edit.markWords", "Mark Its Words in the Passage")}
                     </Button>
                   )}
                 />

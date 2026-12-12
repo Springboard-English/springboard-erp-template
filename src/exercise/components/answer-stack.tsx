@@ -109,7 +109,7 @@ export function AnswerStack({
         className="inline-flex items-center gap-1.5 self-start rounded-lg px-2 py-1 text-xs font-extrabold text-muted-foreground hover:bg-muted hover:text-foreground"
       >
         <Plus className="size-3.5" />
-        {t("exercise.edit.addAnotherAnswer", "Add another")}
+        {t("exercise.edit.addAnotherAnswer", "Add Another")}
       </button>
     </span>
   );

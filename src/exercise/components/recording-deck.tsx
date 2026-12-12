@@ -846,7 +846,7 @@ function IdleBar({
         {playOnce ? (
           <Button type="button" size="sm" className={LIGHT_BUTTON} onClick={() => play(recording.id)} disabled={busy}>
             <CirclePlay className="size-4" />
-            {t("exercise.recordingBar.playOnce", "Play (once)")}
+            {t("exercise.recordingBar.playOnce", "Play (Once)")}
           </Button>
         ) : null}
         <RecordingStep deck={deck} shown={recording} direction="next" />

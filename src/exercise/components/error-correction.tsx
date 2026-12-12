@@ -96,7 +96,7 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
         {edit ? (
           <Button type="button" variant="ghost" size="sm" onClick={() => setEditingSentence((v) => !v)}>
             <Pencil className="size-4" />
-            {editingSentence ? t("exercise.edit.done", "Done") : t("exercise.edit.editSentence", "Edit sentence")}
+            {editingSentence ? t("exercise.edit.done", "Done") : t("exercise.edit.editSentence", "Edit Sentence")}
           </Button>
         ) : null}
         {mode === "practice" ? (

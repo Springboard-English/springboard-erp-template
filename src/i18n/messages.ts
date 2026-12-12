@@ -29,7 +29,7 @@ export const ENGLISH_MESSAGES = {
   "notifications.until": "Until",
   "notifications.status": "Status",
   "notifications.read": "Read",
-  "notifications.markRead": "Mark read",
+  "notifications.markRead": "Mark Read",
   "notifications.markAllRead": "Mark All Read",
   "notifications.empty": "No notifications found.",
   "notifications.loading": "Loading notifications…",
