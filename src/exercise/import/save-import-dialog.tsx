@@ -20,7 +20,7 @@ import {
   type TestScope,
 } from "./test-scope-fields";
 import { useStableI18n } from "./i18n";
-import type { ImportMode } from "./config";
+import { importOptions, type ImportMode } from "./config";
 
 // Where an AI import lands: an existing test, or a new test (which needs a name
 // and a scope) — or, in exercise mode, the library alone. Asked in a dialog, at
@@ -60,12 +60,15 @@ export function importSaveReady({
   newTestName,
   newTestScope,
   tags,
+  needsSet = false,
 }: {
   mode: ImportMode;
   testKey: string;
   newTestName: string;
   newTestScope: TestScope | null;
   tags: string[];
+  /** The app makes new tests in a set (`testSetField`) and none is picked yet. */
+  needsSet?: boolean;
 }): boolean {
   // A library import needs a scope for the same reason it needs a tag, and it
   // is the more load-bearing of the two. A test import gets its parts' reach
@@ -78,6 +81,7 @@ export function importSaveReady({
   // sentinel is still the screen's initial state, so refuse it here too.
   if (testKey === IMPORT_NO_TEST) return false;
   if (testKey !== IMPORT_NEW_TEST) return true;
+  if (needsSet) return false;
   return newTestName.trim().length > 0 && scopeToCreateBody(newTestScope) !== null;
 }
 
@@ -91,6 +95,8 @@ export function SaveImportDialog({
   onNewTestNameChange,
   newTestScope,
   onNewTestScopeChange,
+  newTestSet = null,
+  onNewTestSetChange = () => {},
   tags,
   onTagsChange,
   tagSuggestions,
@@ -109,6 +115,9 @@ export function SaveImportDialog({
   onNewTestNameChange: (name: string) => void;
   newTestScope: TestScope | null;
   onNewTestScopeChange: (scope: TestScope | null) => void;
+  /** The set a new test is made in, when the app asks for one (`testSetField`). */
+  newTestSet?: string | null;
+  onNewTestSetChange?: (testSetKey: string | null) => void;
   /**
    * Tags applied to EVERY question this save writes.
    *
@@ -138,7 +147,15 @@ export function SaveImportDialog({
   );
   const toLibrary = mode === "exercises";
   const creatingTest = !toLibrary && testKey === IMPORT_NEW_TEST;
-  const ready = importSaveReady({ mode, testKey, newTestName, newTestScope, tags });
+  const testSetField = importOptions().testSetField;
+  const ready = importSaveReady({
+    mode,
+    testKey,
+    newTestName,
+    newTestScope,
+    tags,
+    needsSet: testSetField !== null && !newTestSet,
+  });
 
   const titleText =
             questionCount === 1
@@ -209,6 +226,7 @@ export function SaveImportDialog({
                 onChange={onNewTestScopeChange}
                 idPrefix="save-import"
               />
+              {testSetField ? testSetField({ value: newTestSet, onChange: onNewTestSetChange }) : null}
             </>
           ) : null}
 

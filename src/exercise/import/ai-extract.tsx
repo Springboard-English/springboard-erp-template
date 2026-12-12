@@ -245,6 +245,8 @@ export function AiExtract() {
   const [testKey, setTestKey] = useState<string>(() => initialTestKey(mode));
   const [newTestName, setNewTestName] = useState("");
   const [newTestScope, setNewTestScope] = useState<TestScope | null>(null);
+  // The set a new test is made in, for an app that makes tests in sets.
+  const [newTestSet, setNewTestSet] = useState<string | null>(null);
   // Applied to every question the save writes — see the note on the dialog's
   // `tags` prop for why this is per-import and not per-question.
   const [importTags, setImportTags] = useState<string[]>([]);
@@ -978,6 +980,7 @@ export function AiExtract() {
             ...newTestScopeBody,
             name: newTestName.trim(),
             ...(importTags.length ? { tags: importTags } : {}),
+            ...(newTestSet ? { test_set_key: newTestSet } : {}),
           });
           target = test.appsheet_key;
           saved.createdTest = target;
@@ -1351,7 +1354,14 @@ export function AiExtract() {
     setAppending(false);
   };
   const chooseCount = phase === "choosing" && detection ? chosenQuestionCount(detection.structure, chosenUnits) : 0;
-  const saveReady = importSaveReady({ mode, testKey, newTestName, newTestScope, tags: importTags });
+  const saveReady = importSaveReady({
+    mode,
+    testKey,
+    newTestName,
+    newTestScope,
+    tags: importTags,
+    needsSet: importOptions().testSetField !== null && !newTestSet,
+  });
 
   return (
     <TeacherShell
@@ -1618,6 +1628,8 @@ export function AiExtract() {
               onNewTestNameChange={setNewTestName}
               newTestScope={newTestScope}
               onNewTestScopeChange={setNewTestScope}
+              newTestSet={newTestSet}
+              onNewTestSetChange={setNewTestSet}
               tags={importTags}
               onTagsChange={setImportTags}
               tagSuggestions={[

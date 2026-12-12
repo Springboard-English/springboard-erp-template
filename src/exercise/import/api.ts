@@ -1051,7 +1051,13 @@ export type TestScopeBody =
 // `tags` is optional on the create too (TestPostRequest folds it into
 // `info["tags"]`), so a test can be filed for the library's tag filter the
 // moment it exists rather than by a second PATCH from its Details tab.
-export type CreateTestBody = TestScopeBody & { name: string; tags?: string[]; app?: "leap" | "practice" };
+export type CreateTestBody = TestScopeBody & {
+  name: string;
+  tags?: string[];
+  app?: "leap" | "practice";
+  /** The set a practice test is made in; the API requires it for one. */
+  test_set_key?: string;
+};
 
 /** A new test, made for the app `configureImport` names (`academics.test.app`). */
 export function createTest(body: CreateTestBody): Promise<Test> {
