@@ -17,7 +17,7 @@ import { huntParagraph } from "../lib/error-hunt";
 import { exerciseNodeSchema, type ExerciseNode } from "../lib/exercises";
 import { questionLabel } from "../lib/question-summary";
 import { SkillBreakdown } from "./skill-breakdown-panel";
-import { StandingPanel } from "./standing-panel";
+import { StandingPanel, type StandingScope } from "./standing-panel";
 import type {
   AnswerResultItem,
   ParticipantResult,
@@ -108,11 +108,48 @@ export function AttemptResultView({
         bySkill={result.standing_by_skill}
         title={t("exercise.live.standing.titleStudent", "Where you sit in the class")}
         subject={t("exercise.live.standing.you", "You")}
+        scopes={standingScopes(result, t)}
       />
       <ResultTable rows={rows} showKey={result.answer_key_released === true} />
       {footer}
     </div>
   );
+}
+
+/** Fewest counted attempts a results group's place is shown among, so no
+ * classmate's score can be worked out from it. */
+export const GROUP_STANDING_MIN_COHORT = 5;
+
+/**
+ * The rooms the standing panel switches between: the run, then its results
+ * group when the API places the student there among enough attempts.
+ */
+function standingScopes(
+  result: ParticipantResult,
+  t: ReturnType<typeof useStableI18n>["t"],
+): StandingScope[] {
+  const group = result.results_group_standing;
+  if (!group || group.cohort_size < GROUP_STANDING_MIN_COHORT) return [];
+  return [
+    {
+      key: "run",
+      label: t("exercise.live.standing.thisRun", "This run"),
+      standing: result.standing,
+      bySkill: result.standing_by_skill,
+    },
+    {
+      key: "group",
+      label: result.results_group_name || t("exercise.live.standing.group", "Results group"),
+      title: t("exercise.live.standing.titleGroup", "Where you sit across every sitting"),
+      standing: group,
+      bySkill: (result.results_group_standing_by_skill ?? []).filter(
+        (row) => row.cohort_size >= GROUP_STANDING_MIN_COHORT,
+      ),
+      averageLabel: t("exercise.live.standing.groupAverage", "Group average"),
+      medianLabel: t("exercise.live.standing.groupMedian", "Group median"),
+      cohortLabel: t("exercise.live.standing.groupCohort", "Group"),
+    },
+  ];
 }
 
 type BreakdownView = "skill" | "type" | "layout";

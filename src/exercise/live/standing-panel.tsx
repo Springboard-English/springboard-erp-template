@@ -21,24 +21,48 @@ import { cn } from "../../lib/utils";
 type StandingView = "all" | SkillTag;
 
 /**
+ * One room a student can be placed in: the run, or the results group the run
+ * is read in. The labels name the room on the switch and beside its figures.
+ */
+export interface StandingScope {
+  key: string;
+  label: string;
+  /** The panel's heading while this room is shown; the panel's own title if absent. */
+  title?: string;
+  standing: ScoreStanding | null | undefined;
+  bySkill: ScoreStanding[] | undefined;
+  averageLabel?: string;
+  medianLabel?: string;
+  cohortLabel?: string;
+}
+
+/**
  * The standing card on a student's result and on the teacher's view of one
  * attempt. `subject` names whose bar is highlighted ("You", "This student").
  */
 export function StandingPanel({
-  standing,
-  bySkill,
+  standing: runStanding,
+  bySkill: runBySkill,
   title,
   subject,
+  scopes,
   className,
 }: {
   standing: ScoreStanding | null | undefined;
   bySkill: ScoreStanding[] | undefined;
   title: string;
   subject: string;
+  /** More rooms than the run, switched in the header; the run is the first. */
+  scopes?: StandingScope[];
   className?: string;
 }) {
   const { t } = useStableI18n();
   const [view, setView] = useState<StandingView>("all");
+  const [scopeKey, setScopeKey] = useState<string | null>(null);
+  const offered = (scopes ?? []).filter((scope) => scope.standing);
+  const scope = offered.find((row) => row.key === scopeKey) ?? offered[0];
+  const standing = scope ? scope.standing : runStanding;
+  const bySkill = scope ? scope.bySkill : runBySkill;
   if (!standing) return null;
   const skills = (bySkill ?? []).filter((row) => row.skill);
   // One figure row and one chart at a time, switched like the results
@@ -49,7 +73,34 @@ export function StandingPanel({
 
   return (
     <section className={cn("rounded-3xl border bg-card p-6 shadow-sm", className)}>
-      <h2 className="mb-4 text-sm font-bold text-foreground">{title}</h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-sm font-bold text-foreground">{scope?.title ?? title}</h2>
+        {offered.length > 1 ? (
+          <div
+            role="group"
+            aria-label={t("exercise.live.standing.scope", "Compare with")}
+            className="inline-flex flex-wrap rounded-full border bg-muted/40 p-1"
+          >
+            {offered.map((row) => {
+              const active = row.key === scope?.key;
+              return (
+                <button
+                  key={row.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setScopeKey(row.key)}
+                  className={cn(
+                    "min-h-9 rounded-full px-3 text-xs font-bold transition-colors",
+                    active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {row.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
       {skills.length > 0 ? (
         <DetailTabs<StandingView>
           className="mb-4"
@@ -65,7 +116,7 @@ export function StandingPanel({
           classNames={{ pill: "bg-primary" }}
         />
       ) : null}
-      <StandingFigures standing={shown} />
+      <StandingFigures standing={shown} averageLabel={scope?.averageLabel} medianLabel={scope?.medianLabel} />
       <ScoreDistributionChart
         className="mt-4"
         bins={shown.buckets}
@@ -77,7 +128,7 @@ export function StandingPanel({
         labels={{
           students: t("exercise.live.scoreDist.students", "Students"),
           percentile: t("exercise.live.scoreDist.percentile", "Percentile"),
-          cohort: t("exercise.live.standing.cohort", "Class"),
+          cohort: scope?.cohortLabel ?? t("exercise.live.standing.cohort", "Class"),
           highlight: subject,
         }}
       />
@@ -89,7 +140,15 @@ export function StandingPanel({
  * Rank, percentile and the score beside the room's average and median, as a
  * row of small figures.
  */
-function StandingFigures({ standing }: { standing: ScoreStanding }) {
+function StandingFigures({
+  standing,
+  averageLabel,
+  medianLabel,
+}: {
+  standing: ScoreStanding;
+  averageLabel?: string;
+  medianLabel?: string;
+}) {
   const { t } = useStableI18n();
   const figures = [
     {
@@ -108,11 +167,11 @@ function StandingFigures({ standing }: { standing: ScoreStanding }) {
       value: `${formatMarks(standing.points)}/${formatMarks(standing.max_points)}`,
     },
     {
-      label: t("exercise.live.standing.average", "Class average"),
+      label: averageLabel ?? t("exercise.live.standing.average", "Class average"),
       value: formatScore(standing.average_points),
     },
     {
-      label: t("exercise.live.standing.median", "Class median"),
+      label: medianLabel ?? t("exercise.live.standing.median", "Class median"),
       value: formatScore(standing.median_points),
     },
   ];
