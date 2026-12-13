@@ -74,6 +74,17 @@ describe("DashboardLayout sidebar rows", () => {
     expect(sideTab("Logout").className).toBe(logoutClasses);
   });
 
+  it("stays open with no fold button when not collapsible, whatever was saved", () => {
+    localStorage.clear();
+    localStorage.setItem("dashboard-sidebar-collapsed", "true");
+    const { container } = renderLayout({ collapsible: false });
+
+    expect(container.querySelector("aside")).toHaveClass("w-72");
+    expect(container.querySelector("[data-sidebar-toggle]")).toBeNull();
+    // The earlier choice is kept for an app that turns folding back on.
+    expect(localStorage.getItem("dashboard-sidebar-collapsed")).toBe("true");
+  });
+
   it("draws the app's values: sized icons, tour anchors, brand and account actions", () => {
     renderLayout();
 

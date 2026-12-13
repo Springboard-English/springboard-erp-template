@@ -65,6 +65,9 @@ rules that keep it that way; a per-app copy of any of them is the bug.
   pen pointers never trigger it. `sidebarContent` and the account panel
   receive the effective state, so they draw expanded while it is out; nothing
   in an app needs to change.
+- **`collapsible={false}` keeps the sidebar open.** No fold button, no
+  pop-out, and a fold saved on an earlier visit is ignored (but kept). For an
+  app whose readers lose a folded menu, as the practice app.
 - **Every sidebar row is two columns, and the template draws them.** A fixed
   3rem icon column and a text column, with the same `px-4` collapsed and
   expanded, so no icon moves when the rail collapses, expands or pops out; the

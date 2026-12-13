@@ -135,6 +135,12 @@ export interface DashboardLayoutProps {
   loadingFallback?: ReactNode;
   collapsedStorageKey?: string;
   defaultCollapsed?: boolean;
+  /**
+   * `false` keeps the desktop sidebar open with its labels: no fold button, no
+   * hover pop-out, and a fold saved earlier is ignored. For apps whose readers
+   * lose a folded menu. Defaults to `true`.
+   */
+  collapsible?: boolean;
   disableCustomTheme?: boolean;
   classNames?: DashboardLayoutClassNames;
   /**
@@ -364,6 +370,7 @@ function DashboardLayoutInner({
   loadingFallback,
   collapsedStorageKey = "dashboard-sidebar-collapsed",
   defaultCollapsed = true,
+  collapsible = true,
   classNames,
   pageHeading = false,
   maxContentClassName = "max-w-[1700px]",
@@ -399,17 +406,20 @@ function DashboardLayoutInner({
     if (entering) dismissBootScreen();
   }, [entering]);
 
-  const [collapsed, setCollapsed] = useState(() => {
+  const [storedCollapsed, setCollapsed] = useState(() => {
     if (typeof window === "undefined") {
       return defaultCollapsed;
     }
     const stored = localStorage.getItem(collapsedStorageKey);
     return stored === null ? defaultCollapsed : stored === "true";
   });
+  // A sidebar that can't fold is open whatever an earlier visit saved.
+  const collapsed = collapsible && storedCollapsed;
 
   useEffect(() => {
-    localStorage.setItem(collapsedStorageKey, String(collapsed));
-  }, [collapsed, collapsedStorageKey]);
+    // Leave the saved fold alone, so turning `collapsible` back on restores it.
+    if (collapsible) localStorage.setItem(collapsedStorageKey, String(storedCollapsed));
+  }, [collapsible, storedCollapsed, collapsedStorageKey]);
 
   // Fixed overlays (PendingChangesBar) start at the side nav's edge; a peek overlays, so it doesn't count.
   useEffect(() => {
@@ -609,6 +619,7 @@ function DashboardLayoutInner({
               classNames?.sidebarInner,
             )}
           >
+            {collapsible ? (
             <Button
               type="button"
               variant="outline"
@@ -637,6 +648,7 @@ function DashboardLayoutInner({
                 <ChevronsLeft className="size-4" />
               )}
             </Button>
+            ) : null}
 
             {/* Every block below keeps px-4 in both states: the 3rem icon column is then the rail's centre. */}
             {brand ? (
