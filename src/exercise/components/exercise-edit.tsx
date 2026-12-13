@@ -683,22 +683,62 @@ export function QuestionMetaControls({
           !meta.onPointsChange && "bg-muted/50",
         )}
       >
-        <input
-          type="number"
-          min={0}
-          step={0.25}
+        <MarksInput
+          points={meta.points ?? 0}
+          onChange={meta.onPointsChange}
           aria-label={t("exercise.edit.marks", "Marks")}
-          value={meta.points ?? 0}
-          disabled={!meta.onPointsChange}
-          onChange={(event) => {
-            const value = Number.parseFloat(event.target.value);
-            meta.onPointsChange?.(Number.isFinite(value) && value >= 0 ? value : 0);
-          }}
-          className="w-0 min-w-0 flex-1 bg-transparent outline-none disabled:cursor-default"
         />
         <span className="text-muted-foreground">{t("exercise.edit.points", "pts")}</span>
       </label>
     </span>
+  );
+}
+
+/**
+ * A question's marks as a number box that keeps what is typed. The text is its
+ * own state, so an empty box or a half-typed "1." stays as typed; a value that
+ * parses (0 or more) is passed up as it is typed, and leaving an empty or
+ * invalid box puts the current marks back. Follows `points` when the host
+ * changes them from outside.
+ */
+function MarksInput({
+  points,
+  onChange,
+  "aria-label": ariaLabel,
+}: {
+  points: number;
+  onChange?: (points: number) => void;
+  "aria-label": string;
+}) {
+  const [text, setText] = useState(String(points));
+  // A change from outside (another question, a discard) replaces the text; the
+  // box's own edits already match, so a typed "1.50" is not rewritten to "1.5".
+  useEffect(() => {
+    setText((current) => (Number.parseFloat(current) === points ? current : String(points)));
+  }, [points]);
+  const parse = (raw: string): number | null => {
+    const value = Number.parseFloat(raw);
+    return raw.trim() !== "" && Number.isFinite(value) && value >= 0 ? value : null;
+  };
+  return (
+    <input
+      type="number"
+      min={0}
+      step={0.25}
+      inputMode="decimal"
+      aria-label={ariaLabel}
+      value={text}
+      disabled={!onChange}
+      onChange={(event) => {
+        setText(event.target.value);
+        const value = parse(event.target.value);
+        if (value !== null && value !== points) onChange?.(value);
+      }}
+      onBlur={() => {
+        if (parse(text) === null) setText(String(points));
+      }}
+      className="w-0 min-w-0 flex-1 bg-transparent outline-none disabled:cursor-default"
+    />
   );
 }
 
