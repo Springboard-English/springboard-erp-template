@@ -792,6 +792,7 @@ export default function DashboardLayout({
           app={reportProblem?.app ?? ""}
           defaultCategory={reportProblem?.defaultCategory}
           queue={reportProblem?.queue}
+          categoryPicker={reportProblem?.categoryPicker}
           entryPoints={reportProblem?.entryPoints}
           enabled={Boolean(reportProblem) && reportProblem?.enabled !== false}
         >

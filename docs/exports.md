@@ -179,7 +179,7 @@ module config, not providers.
 | Staff notices (`createNotification`, `managementNotificationsPage`, …) | The calls and helpers are shared. The table and dialogs stay in each app. |
 | `LiveEventsProvider`, `useLiveTopic(topic, queryKeys)`, `useLiveEvent(topic, onEvent)` | They return true while the stream is live, so a screen can slow its fallback poll. `null` subscribes to nothing. [features](features.md#live-status-liveeventsprovider-uselivetopic-useliveevent-since-6180) |
 | `PushNotificationsToggle`, `usePushNotifications` | It lives in the account config. The service worker has no `fetch` handler. |
-| `ReportProblemProvider`, `useReportProblem`, `ReportProblemButton`, `ReportProblemMenuButton`, `ReportDialog` | Through `DashboardLayout.reportProblem` (point 4). `enabled: false` hides it from non-staff. `queue` sends reports to `practice`. The provider and buttons are only for a shell that isn't `DashboardLayout`. [features](features.md#report-a-problem-srccomponentsreport) |
+| `ReportProblemProvider`, `useReportProblem`, `ReportProblemButton`, `ReportProblemMenuButton`, `ReportDialog` | Through `DashboardLayout.reportProblem` (point 4). `enabled: false` hides it from non-staff. `queue` sends reports to `practice`; `categoryPicker: false` drops the Area picker and files every report under `defaultCategory`. The provider and buttons are only for a shell that isn't `DashboardLayout`. [features](features.md#report-a-problem-srccomponentsreport) |
 
 ## Charts, widgets and guides
 
