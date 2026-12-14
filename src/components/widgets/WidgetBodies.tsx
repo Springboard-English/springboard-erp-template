@@ -123,26 +123,30 @@ const CAPPED_LIST_ROWS = 5;
  * Rows a page at a time (1 / 3 at S / M, as many as fit the card at L, 12 at
  * XL), with back and next on the card's bottom edge. With `allHref` there is
  * no pager: the first rows only (at most five, fewer if the card has no room)
- * and an "All" button to the full page. `moreHref` is accepted for older
- * callers and ignored.
+ * and an "All" button to the full page. `pageSize` caps the rows a page shows
+ * at any size. `moreHref` is accepted for older callers and ignored.
  */
 export function WidgetList({
     rows,
     size,
     emptyMessage,
     allHref,
+    pageSize,
 }: {
     rows: WidgetListRow[];
     size: WidgetSize;
     moreHref?: string;
     emptyMessage?: ReactNode;
     allHref?: string;
+    /** The most rows a page shows, whatever the size; L still shows fewer when its box has no room. */
+    pageSize?: number;
 }) {
     const { t } = useI18n();
     const [requested, setPage] = useState(0);
     // L has a fixed height to fill; the other sizes grow with their rows.
     // Capped at five; S still has room for one, and L for what fits its box.
-    const cap = allHref ? (size === "S" ? LIST_ROWS.S : CAPPED_LIST_ROWS) : undefined;
+    const sizeCap = allHref ? (size === "S" ? LIST_ROWS.S : CAPPED_LIST_ROWS) : undefined;
+    const cap = pageSize && sizeCap ? Math.min(pageSize, sizeCap) : (pageSize ?? sizeCap);
     const fitted = useFitRows({ enabled: size === "L", fallback: cap ?? LIST_ROWS[size], max: cap });
     const perPage = fitted.count;
     if (rows.length === 0) return <WidgetEmpty message={emptyMessage} />;

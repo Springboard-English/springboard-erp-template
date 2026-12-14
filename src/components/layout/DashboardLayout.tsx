@@ -1,5 +1,6 @@
 import {
   Suspense,
+  cloneElement,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -23,7 +24,8 @@ import { GlobalStatusRetry } from "@/components/GlobalStatusQueryBridge";
 import MobileBottomBar, {
   type MobileBottomBarItem,
 } from "@/components/MobileBottomBar";
-import AccountPanel, { AccountExtras, type AccountConfig } from "../AccountPanel";
+import AccountPanel, { AccountAvatar, AccountExtras, type AccountConfig } from "../AccountPanel";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import MobileMenuSheet from "@/components/layout/MobileMenuSheet";
 import {
   SidebarIconCell,
@@ -164,13 +166,18 @@ export interface DashboardLayoutProps {
   /**
    * `sidebar` (default) is the side rail and the phone bottom bar. `menu` drops
    * both: a menu button at the top left opens the same nav and account panel in
-   * a drawer (the bottom sheet on a phone).
+   * a drawer (the bottom sheet on a phone). `header` drops them with no menu
+   * button: the account is an avatar at the end of the top bar, opening the
+   * account panel (the menu sheet on a phone). For an app whose pages are
+   * reached from its home page alone.
    */
-  navMode?: "sidebar" | "menu";
-  /** In `menu` mode, the first step of every other page's back trail ("← Home / Parent"). */
+  navMode?: "sidebar" | "menu" | "header";
+  /** In `menu` and `header` mode, the first step of every other page's back trail ("← Home / Parent"). */
   home?: DashboardHome;
   /** Put on the menu button, e.g. a tour anchor. */
   menuButtonAttributes?: SidebarDataAttributes;
+  /** Put on the `header` mode's account button, e.g. a tour anchor. */
+  accountButtonAttributes?: SidebarDataAttributes;
 }
 
 
@@ -377,12 +384,16 @@ function DashboardLayoutInner({
   navMode = "sidebar",
   home,
   menuButtonAttributes,
+  accountButtonAttributes,
 }: Omit<DashboardLayoutProps, "disableCustomTheme" | "pullToRefresh" | "reportProblem">) {
   const menuMode = navMode === "menu";
-  // Menu mode has no nav on screen, so every page but home starts its back trail there.
+  const headerMode = navMode === "header";
+  // Neither mode draws the side rail or the phone bottom bar.
+  const railless = menuMode || headerMode;
+  // With no nav on screen, every page but home starts its back trail there.
   const homeBack = useMemo(
-    () => (menuMode && home && activeTab !== home.id ? { label: home.label, onClick: () => onTabSelect(home.id) } : null),
-    [menuMode, home, activeTab, onTabSelect],
+    () => (railless && home && activeTab !== home.id ? { label: home.label, onClick: () => onTabSelect(home.id) } : null),
+    [railless, home, activeTab, onTabSelect],
   );
   const isMobile = useIsMobile();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -424,11 +435,11 @@ function DashboardLayoutInner({
   // Fixed overlays (PendingChangesBar) start at the side nav's edge; a peek overlays, so it doesn't count.
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty("--sb-sidebar-width", menuMode ? "0rem" : collapsed ? "5rem" : "18rem");
+    root.style.setProperty("--sb-sidebar-width", railless ? "0rem" : collapsed ? "5rem" : "18rem");
     return () => {
       root.style.removeProperty("--sb-sidebar-width");
     };
-  }, [collapsed, menuMode]);
+  }, [collapsed, railless]);
 
   // A mouse resting on the collapsed rail pops the full menu out over the page.
   const [peek, setPeek] = useState(false);
@@ -482,13 +493,29 @@ function DashboardLayoutInner({
   // Only when the app lets the shell draw its own entry points.
   const report = useReportProblem()?.entryPoints ?? false;
 
+  // `header` mode's account button: the avatar, at the end of the desktop top bar and alone on a phone.
+  const accountButton =
+    headerMode && account ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className={cn(headerIconButton, "p-0")}
+        aria-label={t("account.menu", "Account")}
+        title={t("account.menu", "Account")}
+        {...accountButtonAttributes}
+      >
+        <AccountAvatar className="size-8" />
+      </Button>
+    ) : null;
+
   const defaultMenuBody = headerContent ? (
     <div className="space-y-3">{headerContent}</div>
   ) : null;
 
   return (
     <>
-      {headerContent || pageRefresh.available || report ? (
+      {headerContent || pageRefresh.available || report || accountButton ? (
         <div
           className={cn(
             "pointer-events-none fixed inset-x-0 top-0 z-50 hidden h-12 items-center md:flex",
@@ -515,7 +542,22 @@ function DashboardLayoutInner({
                 {headerContent}
               </div>
             ) : null}
+            {accountButton && account ? (
+              <Popover>
+                <PopoverTrigger asChild>{accountButton}</PopoverTrigger>
+                <PopoverContent align="end" className="w-72 p-3">
+                  <AccountPanel {...account} collapsed={false} />
+                </PopoverContent>
+              </Popover>
+            ) : null}
           </div>
+        </div>
+      ) : null}
+
+      {accountButton ? (
+        // A phone has no top bar: the account sits alone at the top right and opens the menu sheet.
+        <div className="fixed top-0 right-0 z-50 flex h-14 items-center pr-[max(0.75rem,env(safe-area-inset-right))] md:hidden">
+          {cloneElement(accountButton, { onClick: () => setMenuOpen(true) })}
         </div>
       ) : null}
 
@@ -594,7 +636,7 @@ function DashboardLayoutInner({
       ) : null}
 
       <div className={cn("flex min-h-screen bg-background", classNames?.root)}>
-        {menuMode ? null : (
+        {railless ? null : (
         <aside
           className={cn(
             "sticky top-0 z-20 hidden h-screen shrink-0 border-r border-border/70 bg-card/95 transition-[width] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] md:block",
@@ -717,7 +759,7 @@ function DashboardLayoutInner({
                 "mx-auto flex w-full flex-col items-center gap-2 px-4 pt-(--page-pad-top) pb-(--page-pad-bottom) md:px-6 md:[--page-pad-top:3rem] md:[--page-pad-bottom:1.25rem]",
                 // Phone: pb clears the fixed bottom bar and its safe-area padding;
                 // menu mode has no bottom bar to clear, but a menu button above the page.
-                menuMode
+                railless
                   ? "[--page-pad-top:3.5rem] [--page-pad-bottom:calc(1.25rem+env(safe-area-inset-bottom))]"
                   : "[--page-pad-top:1rem] [--page-pad-bottom:calc(5rem+env(safe-area-inset-bottom))]",
                 maxContentClassName,
@@ -741,7 +783,7 @@ function DashboardLayoutInner({
 
       {mobileItems.length > 0 || account ? (
         <>
-          {menuMode ? null : (
+          {railless ? null : (
             <MobileBottomBar
               activeTab={activeTab}
               items={mobileItems}
@@ -753,7 +795,7 @@ function DashboardLayoutInner({
             open={menuOpen}
             onOpenChange={setMenuOpen}
             // With no bottom bar, every tab lives in the sheet.
-            overflowItems={menuMode ? navItems : overflowItems}
+            overflowItems={railless ? navItems : overflowItems}
             activeTab={activeTab}
             onTabSelect={onTabSelect}
           >
