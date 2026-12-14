@@ -117,3 +117,46 @@ describe("DataViewSwitch", () => {
         expect(onChange).toHaveBeenCalledWith("kanban");
     });
 });
+
+describe("DataView table over rows in hand", () => {
+    it("pages the rows itself and passes table props through", () => {
+        const rows = Array.from({ length: 30 }, (_, index) => ({ key: `r${index}`, name: `row ${index}` }));
+        const onOpen = vi.fn();
+        renderView(
+            <DataView columns={columns} rowKey={(row) => row.key} rows={rows} onOpen={onOpen} emptyMessage="None" />,
+        );
+        const table = screen.getByRole("table");
+        // 25 on the first page, plus the header row.
+        expect(within(table).getAllByRole("row")).toHaveLength(26);
+        fireEvent.click(within(table).getByText("row 3"));
+        expect(onOpen).toHaveBeenCalledWith(rows[3]);
+    });
+
+    it("draws nothing for the phone with phone none, and the table alone", () => {
+        renderView(<DataView columns={columns} rowKey={(row) => row.key} rows={[{ key: "a", name: "only" }]} phone="none" />);
+        expect(screen.getAllByText("only")).toHaveLength(1);
+    });
+});
+
+describe("DataView grouped over rows in hand", () => {
+    it("boxes rows by groupBy and shows five at a time", async () => {
+        const rows = [
+            ...Array.from({ length: 6 }, (_, index) => ({ key: `x${index}`, name: `x-${index + 1}` })),
+            { key: "y0", name: "y-1" },
+        ];
+        renderView(
+            <DataView
+                display="grouped"
+                columns={columns}
+                rowKey={(row) => row.key}
+                rows={rows}
+                groupBy={(row) => row.name.slice(0, 1)}
+            />,
+        );
+        const boxX = document.querySelector<HTMLElement>('[data-group="x"]')!;
+        expect(tableNames(boxX)).toHaveLength(5);
+        fireEvent.click(within(boxX).getByRole("button", { name: "Load more" }));
+        await waitFor(() => expect(tableNames(boxX)).toHaveLength(6));
+        expect(tableNames(document.querySelector<HTMLElement>('[data-group="y"]')!)).toHaveLength(1);
+    });
+});

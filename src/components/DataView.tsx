@@ -6,11 +6,13 @@ import MobileCardList from "@/components/MobileCardList";
 import SimpleDataTable from "@/components/SimpleDataTable";
 import { useI18n } from "@/context/I18nContext";
 import useInfiniteList from "@/hooks/useInfiniteList";
+import type { InfiniteList } from "../hooks/useInfiniteList";
 import useServerList from "@/hooks/useServerList";
-import { DEFAULT_PAGE_SIZES, type PageSize } from "@/utils/cursorPagination";
+import type { ServerList } from "../hooks/useServerList";
+import { DEFAULT_PAGE_SIZES } from "@/utils/cursorPagination";
 // Relative: these types reach the published .d.ts, where `@/` does not resolve.
 import type { SimpleDataTableColumn, SimpleDataTableProps } from "./SimpleDataTable";
-import type { RowSelection } from "../lib/rowSelection";
+import type { MobileCardListProps } from "./MobileCardList";
 import type { CursorPage } from "../utils/cursorPagination";
 import { cn } from "../lib/utils";
 import { buttonTarget, touchTargetHeight } from "@/lib/touchTarget";
@@ -36,54 +38,81 @@ export type DataViewFetchPage<T> = (
   signal?: AbortSignal,
 ) => Promise<CursorPage<T>>;
 
-export interface DataViewProps<T> {
-  display: DataViewDisplay;
+/** Everything `SimpleDataTable` takes, passed through to the table display as is. */
+export type DataViewTableProps<T> = Partial<
+  Omit<SimpleDataTableProps<T>, "columns" | "rowKey" | "rows" | "desktopOnly">
+>;
+
+/**
+ * Where the rows come from, one of three: `rows` the caller holds (a client
+ * list, a detail table, a page it read itself), `list` from the caller's own
+ * `useServerList`, or `queryKey` + `fetchPage` for the view to page itself.
+ */
+export interface DataViewProps<T> extends DataViewTableProps<T> {
+  /** Defaults to `table`. */
+  display?: DataViewDisplay;
   columns: Array<SimpleDataTableColumn<T>>;
   rowKey: (row: T) => string;
+  rows?: T[];
+  list?: ServerList<T>;
   /**
    * The list's invalidation prefix, filters included, as `useServerList` takes
    * it. Each group reads under it with its own key appended, so a mutation that
    * invalidates the prefix refreshes every box and column too.
    */
-  queryKey: readonly unknown[];
-  fetchPage: DataViewFetchPage<T>;
-  /** The boxes or columns, in order. Needed by `grouped` and `kanban`. */
+  queryKey?: readonly unknown[];
+  fetchPage?: DataViewFetchPage<T>;
+  /** sessionStorage scope for the table's page when the view pages itself. */
+  scope?: string;
+  /** The boxes or columns, in order. With `rows`, defaults to each `groupBy` key in first-seen order. */
   groups?: DataViewGroup[];
-  /** Rows a box or column reads at a time; Load more reads as many again. */
+  /** With `rows`, the group a row falls in. */
+  groupBy?: (row: T) => string;
+  /** Rows a box or column shows at a time; Load more shows as many again. */
   groupPageSize?: number;
-  /** With a search or filter on, a box with nothing matching hides. Kanban columns always show. */
+  /** A box with nothing in it hides. Kanban columns always show. */
   hideEmptyGroups?: boolean;
   /** Under the last box or column, e.g. a button that loads more groups. */
   groupsFooter?: ReactNode;
+  /** Opens a row: the table's row click and a built card's tap. */
   onOpen?: (row: T) => void;
   /** A row as a card. Defaults to one built from the columns. */
   renderCard?: (row: T) => ReactNode;
-  emptyMessage?: string;
-  loadingMessage?: string;
-  /** sessionStorage scope for the table's page, as `useServerList` takes it. */
-  scope?: string;
-  /** Ticked rows, in `table` mode only. */
-  selection?: RowSelection<T>;
+  /** What a phone shows in `table`: cards (default), the table itself, or nothing. */
+  phone?: "cards" | "table" | "none";
+  /** Overrides for the phone's card list, such as its own rows or Load more. */
+  cards?: Partial<MobileCardListProps<T>>;
+  /** Select mode on the phone's cards, owned by the caller's Select toggle. */
   selectMode?: boolean;
-  /** Anything else the table takes, such as a hovered-row pane. */
-  tableProps?: Partial<SimpleDataTableProps<T>>;
-  className?: string;
+  /** Wraps the desktop table only, e.g. in a pane beside it; the phone cards stay outside. */
+  wrapTable?: (table: ReactNode) => ReactNode;
+  /** Replaces the `cards` display's grid classes, e.g. one column of wide cards. */
+  cardGridClassName?: string;
+  /** Classes on the wrapper of the `cards`, `grouped` and `kanban` displays. */
+  viewClassName?: string;
 }
+
+const noop = () => undefined;
 
 const CARD_SHELL =
   "w-full rounded-2xl border border-border/70 bg-card p-4 text-left shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)]";
 
 /**
- * One list, drawn the way `display` says: a paged table, a grid of cards,
- * boxes per group (`grouped`) or columns per group (`kanban`). The caller gives
- * the columns and one page fetcher; the view does the paging. Boxes and
- * columns read `groupPageSize` rows (5) at a time with Load more.
+ * One data table, drawn the way `display` says: a paged table with phone
+ * cards, a grid of cards, boxes per group (`grouped`) or columns per group
+ * (`kanban`). Rows come from the caller (`rows`), the caller's server list
+ * (`list`) or a fetcher the view pages (`fetchPage`). Boxes and columns show
+ * `groupPageSize` rows (5) at a time with Load more.
  */
 export default function DataView<T>(props: DataViewProps<T>) {
-  const { display, className } = props;
+  const display = props.display ?? "table";
+  if (display === "table") {
+    if (props.list) return <TableDisplay {...props} list={props.list} />;
+    if (props.fetchPage) return <FetchedTableDisplay {...props} fetchPage={props.fetchPage} />;
+    return <RowsTableDisplay {...props} rows={props.rows ?? []} />;
+  }
   return (
-    <div className={cn("flex min-h-0 flex-col md:flex-1", className)} data-display={display}>
-      {display === "table" ? <TableDisplay {...props} /> : null}
+    <div className={cn("flex min-h-0 flex-col md:flex-1", props.viewClassName)} data-display={display}>
       {display === "cards" ? <CardsDisplay {...props} /> : null}
       {display === "grouped" ? <GroupedDisplay {...props} /> : null}
       {display === "kanban" ? <KanbanDisplay {...props} /> : null}
@@ -92,25 +121,22 @@ export default function DataView<T>(props: DataViewProps<T>) {
 }
 
 /** The card for a row: the caller's, or the first column as its title over the rest as fields. */
-function useCard<T>({ columns, renderCard, onOpen }: DataViewProps<T>) {
+function useCard<T>({ columns, renderCard, onOpen, onRowClick }: DataViewProps<T>) {
+  const open = onOpen ?? onRowClick;
   return useCallback(
     (row: T): ReactNode => {
-      const body = renderCard ? (
-        renderCard(row)
-      ) : (
-        <ColumnCard row={row} columns={columns} />
-      );
       // A caller's own card brings its own surface and tap.
-      if (renderCard) return body;
-      return onOpen ? (
-        <button type="button" className={cn(CARD_SHELL, "transition-colors hover:bg-muted/30")} onClick={() => onOpen(row)}>
+      if (renderCard) return renderCard(row);
+      const body = <ColumnCard row={row} columns={columns} />;
+      return open ? (
+        <button type="button" className={cn(CARD_SHELL, "transition-colors hover:bg-muted/30")} onClick={() => open(row)}>
           {body}
         </button>
       ) : (
         <div className={CARD_SHELL}>{body}</div>
       );
     },
-    [columns, renderCard, onOpen],
+    [columns, renderCard, open],
   );
 }
 
@@ -138,16 +164,153 @@ function ColumnCard<T>({ row, columns }: { row: T; columns: Array<SimpleDataTabl
   );
 }
 
-/** The paged table on desktop and its cards on a phone, over one server list. */
-function TableDisplay<T>(props: DataViewProps<T>) {
-  const { t } = useI18n();
-  const { columns, rowKey, queryKey, fetchPage, onOpen, scope, selection, selectMode, tableProps } = props;
+/** The props a table display draws from, after its source is resolved. */
+interface ResolvedTable<T> {
+  rows: T[];
+  /** Paging the caller did not pass; a controlled caller's own props win. */
+  paging: Partial<SimpleDataTableProps<T>>;
+  cards: Partial<MobileCardListProps<T>>;
+}
+
+/** The table on desktop and, below `md`, the cards, the same table or nothing, as `phone` says. */
+function TableSurface<T>({ props, resolved }: { props: DataViewProps<T>; resolved: ResolvedTable<T> }) {
+  const {
+    display: _display,
+    rows: _rows,
+    list: _list,
+    queryKey: _queryKey,
+    fetchPage: _fetchPage,
+    scope: _scope,
+    groups: _groups,
+    groupBy: _groupBy,
+    groupPageSize: _groupPageSize,
+    hideEmptyGroups: _hideEmptyGroups,
+    groupsFooter: _groupsFooter,
+    onOpen,
+    renderCard: _renderCard,
+    phone = "cards",
+    cards,
+    selectMode,
+    wrapTable,
+    viewClassName: _viewClassName,
+    cardGridClassName: _cardGridClassName,
+    columns,
+    rowKey,
+    ...tableProps
+  } = props;
   const card = useCard(props);
+  const table = (
+    <SimpleDataTable
+      columns={columns}
+      rowKey={rowKey}
+      rows={resolved.rows}
+      // A controlled caller passes all four; otherwise `paging` fills them.
+      page={0}
+      pageSize={25}
+      onPageChange={noop}
+      onPageSizeChange={noop}
+      {...resolved.paging}
+      onRowClick={onOpen}
+      {...tableProps}
+      desktopOnly={phone !== "table"}
+    />
+  );
+  return (
+    <>
+      {phone === "cards" ? (
+        <MobileCardList
+          rowKey={rowKey}
+          renderCard={card}
+          emptyMessage={tableProps.emptyMessage}
+          emptyAction={tableProps.emptyAction}
+          selection={tableProps.selection}
+          selectMode={selectMode}
+          {...resolved.cards}
+          {...cards}
+          rows={cards?.rows ?? resolved.cards.rows ?? resolved.rows}
+        />
+      ) : null}
+      {wrapTable ? wrapTable(table) : table}
+    </>
+  );
+}
+
+/** A table over the caller's server list: its page on desktop, its infinite copy on a phone. */
+function TableDisplay<T>(props: DataViewProps<T> & { list: ServerList<T> }) {
+  const { t } = useI18n();
+  const { list } = props;
+  return (
+    <TableSurface
+      props={props}
+      resolved={{
+        rows: list.rows,
+        paging: { pageSizeOptions: DEFAULT_PAGE_SIZES, ...list.tableProps },
+        cards: {
+          rows: list.mobile.rows,
+          loading: list.mobile.loading,
+          infiniteScroll: true,
+          hasMore: list.mobile.hasMore,
+          onLoadMore: list.mobile.loadMore,
+          error: list.mobile.error ? list.mobile.error.message || t("dataView.loadFailed", "Could not load this list.") : null,
+          onRetry: list.mobile.retry,
+        },
+      }}
+    />
+  );
+}
+
+/** A table the view pages itself, through `useServerList` over `fetchPage`. */
+function FetchedTableDisplay<T>(props: DataViewProps<T> & { fetchPage: DataViewFetchPage<T> }) {
+  const { fetchPage } = props;
   const list = useServerList<T>({
-    scope,
-    queryKey,
+    scope: props.scope,
+    queryKey: props.queryKey ?? ["dataView"],
     fetchPage: (size, cursor, signal) => fetchPage(size, cursor, null, signal),
   });
+  return <TableDisplay {...props} list={list} />;
+}
+
+/** A table over rows in hand, paged by the caller's props or, without them, a page at a time here. */
+function RowsTableDisplay<T>(props: DataViewProps<T> & { rows: T[] }) {
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(25);
+  const controlled = props.onPageChange !== undefined;
+  return (
+    <TableSurface
+      props={props}
+      resolved={{
+        rows: props.rows,
+        paging: controlled
+          ? {}
+          : {
+              paginationMode: "client",
+              page,
+              pageSize,
+              onPageChange: setPage,
+              onPageSizeChange: (size: number) => {
+                setPageSize(size);
+                setPage(0);
+              },
+            },
+        cards: { loading: props.loading },
+      }}
+    />
+  );
+}
+
+/** Every row as a card, in a grid: a server list pages it, anything else shows more with Load more. */
+function CardsDisplay<T>(props: DataViewProps<T>) {
+  if (props.list) return <ListCardsDisplay {...props} list={props.list} />;
+  return <LoadMoreCardsDisplay {...props} />;
+}
+
+/** A server list as cards: endless on a phone, a page with Previous and Next on desktop. */
+function ListCardsDisplay<T>(props: DataViewProps<T> & { list: ServerList<T> }) {
+  const { t } = useI18n();
+  const { list, rowKey } = props;
+  const card = useCard(props);
+  const { page, pageSize, totalRowCount, onPageChange, loading } = list.tableProps;
+  const pages = Math.max(1, Math.ceil(totalRowCount / pageSize));
   const emptyMessage = props.emptyMessage ?? t("dataView.empty", "Nothing to show.");
   return (
     <>
@@ -155,52 +318,56 @@ function TableDisplay<T>(props: DataViewProps<T>) {
         rows={list.mobile.rows}
         rowKey={rowKey}
         renderCard={card}
-        loading={list.mobile.loading}
         emptyMessage={emptyMessage}
+        emptyAction={props.emptyAction}
         infiniteScroll
         hasMore={list.mobile.hasMore}
         onLoadMore={list.mobile.loadMore}
-        error={list.mobile.error ? (list.mobile.error.message || t("dataView.loadFailed", "Could not load this list.")) : null}
+        loading={list.mobile.loading}
+        error={list.mobile.error ? list.mobile.error.message || t("dataView.loadFailed", "Could not load this list.") : null}
         onRetry={list.mobile.retry}
-        selection={selection}
-        selectMode={selectMode}
+        {...props.cards}
       />
-      <SimpleDataTable
-        desktopOnly
-        fill
-        columns={columns}
-        rows={list.rows}
-        rowKey={rowKey}
-        selection={selection}
-        loadingMessage={props.loadingMessage}
-        emptyMessage={emptyMessage}
-        {...list.tableProps}
-        pageSizeOptions={DEFAULT_PAGE_SIZES}
-        onRowClick={onOpen}
-        {...tableProps}
-      />
+      <div className="hidden flex-col gap-3 md:flex md:min-h-0 md:flex-1 md:overflow-y-auto">
+        {list.rows.length === 0 ? (
+          <EmptyLine>{loading ? (props.loadingMessage ?? t("dataView.loading", "Loading...")) : emptyMessage}</EmptyLine>
+        ) : (
+          <div className={props.cardGridClassName ?? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
+            {list.rows.map((row) => (
+              <div key={rowKey(row)} className="min-w-0">
+                {card(row)}
+              </div>
+            ))}
+          </div>
+        )}
+        {pages > 1 ? (
+          <div className="flex items-center justify-end gap-3 text-sm text-muted-foreground">
+            <Button variant="outline" size="sm" disabled={page <= 0} onClick={() => onPageChange(page - 1)}>
+              {t("dataView.previous", "Previous")}
+            </Button>
+            <span>{t("dataView.pageOf", "Page {page} of {pages}", { page: String(page + 1), pages: String(pages) })}</span>
+            <Button variant="outline" size="sm" disabled={page + 1 >= pages} onClick={() => onPageChange(page + 1)}>
+              {t("dataView.next", "Next")}
+            </Button>
+          </div>
+        ) : null}
+      </div>
     </>
   );
 }
 
-/** Every row as a card, in a grid, read a page at a time with Load more. */
-function CardsDisplay<T>(props: DataViewProps<T>) {
+/** Rows in hand, or read through `fetchPage`, as cards with Load more. */
+function LoadMoreCardsDisplay<T>(props: DataViewProps<T>) {
   const { t } = useI18n();
-  const { rowKey, queryKey, fetchPage } = props;
+  const { rowKey } = props;
   const card = useCard(props);
-  const list = useInfiniteList<T, string>({
-    queryKey: [...queryKey, "dataView:cards"],
-    fetchPage: async ({ pageParam, signal }) => {
-      const page = await fetchPage(25 as PageSize, pageParam, null, signal);
-      return { items: page.items, nextPageParam: page.items.length ? page.nextCursor : null };
-    },
-  });
+  const list = useRowSource(props, null, 25);
   if (!list.loading && !list.error && list.rows.length === 0) {
     return <EmptyLine>{props.emptyMessage ?? t("dataView.empty", "Nothing to show.")}</EmptyLine>;
   }
   return (
     <div className="flex flex-col gap-3 md:min-h-0 md:flex-1 md:overflow-y-auto">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className={props.cardGridClassName ?? "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
         {list.rows.map((row) => (
           <div key={rowKey(row)} className="min-w-0">
             {card(row)}
@@ -212,10 +379,51 @@ function CardsDisplay<T>(props: DataViewProps<T>) {
   );
 }
 
+/** The boxes or columns: the caller's, or each `groupBy` key of `rows` in first-seen order. */
+function useGroups<T>({ groups, rows, groupBy }: DataViewProps<T>): DataViewGroup[] {
+  return useMemo(() => {
+    if (groups) return groups;
+    if (!rows || !groupBy) return [];
+    const keys = [...new Set(rows.map(groupBy))];
+    return keys.map((key) => ({ key, title: key }));
+  }, [groups, rows, groupBy]);
+}
+
+/**
+ * One group's rows (or, with `group` null, all of them), `pageSize` at a time:
+ * read through `fetchPage` under the list's key plus the group's, or sliced
+ * from `rows` in hand.
+ */
+function useRowSource<T>(props: DataViewProps<T>, group: DataViewGroup | null, pageSize: number): InfiniteList<T> {
+  const { queryKey = ["dataView"], fetchPage, rows, groupBy } = props;
+  const [shown, setShown] = useState(pageSize);
+  const fetched = useInfiniteList<T, string>({
+    queryKey: [...queryKey, group ? "dataView:group" : "dataView:cards", group?.key ?? null],
+    enabled: Boolean(fetchPage),
+    fetchPage: async ({ pageParam, signal }) => {
+      const page = await fetchPage!(pageSize, pageParam, group, signal);
+      return { items: page.items, nextPageParam: page.items.length ? page.nextCursor : null };
+    },
+  });
+  const inGroup = useMemo(
+    () => (rows ?? []).filter((row) => !group || !groupBy || groupBy(row) === group.key),
+    [rows, group, groupBy],
+  );
+  if (fetchPage) return fetched;
+  return {
+    rows: inGroup.slice(0, shown),
+    loading: Boolean(props.loading),
+    hasMore: inGroup.length > shown,
+    loadMore: () => setShown((count) => count + pageSize),
+    error: null,
+    retry: () => undefined,
+  };
+}
+
 /** One box per group, each its own small table (cards on a phone) with Load more. */
 function GroupedDisplay<T>(props: DataViewProps<T>) {
   const { t } = useI18n();
-  const groups = props.groups ?? [];
+  const groups = useGroups(props);
   const hideEmpty = props.hideEmptyGroups ?? true;
   const [emptyKeys, setEmptyKeys] = useState<ReadonlySet<string>>(new Set());
   const onSettled = useCallback((key: string, empty: boolean) => {
@@ -243,7 +451,7 @@ function GroupedDisplay<T>(props: DataViewProps<T>) {
 
 /** Columns side by side, one per group, scrolled sideways; each reads its rows with Load more. */
 function KanbanDisplay<T>(props: DataViewProps<T>) {
-  const groups = props.groups ?? [];
+  const groups = useGroups(props);
   return (
     <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:min-h-0 md:flex-1 md:snap-none md:px-0">
       {groups.map((group) => (
@@ -258,15 +466,9 @@ interface GroupListProps<T> extends DataViewProps<T> {
   group: DataViewGroup;
 }
 
-/** A group's rows, read `groupPageSize` at a time, under the list's key plus the group's. */
-function useGroupRows<T>({ queryKey, fetchPage, group, groupPageSize = 5 }: GroupListProps<T>) {
-  return useInfiniteList<T, string>({
-    queryKey: [...queryKey, "dataView:group", group.key],
-    fetchPage: async ({ pageParam, signal }) => {
-      const page = await fetchPage(groupPageSize, pageParam, group, signal);
-      return { items: page.items, nextPageParam: page.items.length ? page.nextCursor : null };
-    },
-  });
+/** A group's rows, `groupPageSize` (5) at a time. */
+function useGroupRows<T>(props: GroupListProps<T>) {
+  return useRowSource(props, props.group, props.groupPageSize ?? 5);
 }
 
 /** A group's title row: name, tag, how many rows are loaded, and a link to the group itself. */
@@ -326,7 +528,8 @@ function GroupBox<T>(
   props: GroupListProps<T> & { hideWhenEmpty: boolean; onSettled: (key: string, empty: boolean) => void },
 ) {
   const { t } = useI18n();
-  const { group, columns, rowKey, onOpen, hideWhenEmpty, onSettled } = props;
+  const { group, columns, rowKey, hideWhenEmpty, onSettled } = props;
+  const onOpen = props.onOpen ?? props.onRowClick;
   const [open, setOpen] = useState(true);
   const list = useGroupRows(props);
   const card = useCard(props);
@@ -415,7 +618,7 @@ function KanbanColumn<T>(props: GroupListProps<T>) {
 }
 
 /** Load more under a box, column or card grid; after a failed page, Retry. */
-function MoreButton({ list }: { list: ReturnType<typeof useInfiniteList<unknown>> }) {
+function MoreButton<T>({ list }: { list: InfiniteList<T> }) {
   const { t } = useI18n();
   const more = list.hasMore || (list.error && list.rows.length > 0);
   if (!more) return null;
