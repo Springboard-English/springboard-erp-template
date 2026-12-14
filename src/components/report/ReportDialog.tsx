@@ -78,6 +78,8 @@ export interface ReportDialogProps {
   defaultCategory?: ReportProblemCategory;
   /** The triage team the report is filed with; omitted, the API's default. */
   queue?: FeedbackTicketQueue;
+  /** False drops the Area picker and files every report under `defaultCategory`. Defaults to true. */
+  categoryPicker?: boolean;
   evidence: string[];
   onEvidenceChange: (next: string[]) => void;
   /** Hides the dialog for screenshot mode; the caller draws the capture bar. */
@@ -96,6 +98,7 @@ export default function ReportDialog({
   contextLabel,
   defaultCategory = "process",
   queue,
+  categoryPicker = true,
   evidence,
   onEvidenceChange,
   onRequestCapture,
@@ -122,16 +125,20 @@ export default function ReportDialog({
           type: "choice",
           required: true,
           options: options(REPORT_TYPES),
-          span: 2,
+          span: categoryPicker ? 2 : "full",
         },
-        {
-          name: "category",
-          label: t("report.categoryLabel"),
-          type: "choice",
-          display: "select",
-          required: true,
-          options: options(CATEGORIES),
-        },
+        ...(categoryPicker
+          ? [
+              {
+                name: "category",
+                label: t("report.categoryLabel"),
+                type: "choice" as const,
+                display: "select" as const,
+                required: true,
+                options: options(CATEGORIES),
+              },
+            ]
+          : []),
         {
           name: "summary",
           label: t("report.summaryLabel"),
@@ -153,7 +160,7 @@ export default function ReportDialog({
       ],
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [locale],
+    [locale, categoryPicker],
   );
   const initial = useMemo<FormValues>(
     () => ({ reportType: "bug", category: defaultCategory }),
@@ -205,7 +212,7 @@ export default function ReportDialog({
           reportType: values.reportType as ReportType,
           summary: String(values.summary).trim(),
           description: String(values.description).trim(),
-          category: values.category as ReportProblemCategory,
+          category: (categoryPicker ? values.category : defaultCategory) as ReportProblemCategory,
           contextLabel,
           evidence,
           queue,
