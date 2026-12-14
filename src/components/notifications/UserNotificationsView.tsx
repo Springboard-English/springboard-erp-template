@@ -11,14 +11,15 @@ import {
 } from "@/api_calls/notifications";
 import PageFrame from "@/components/layout/PageFrame";
 import PageHeader from "@/components/layout/PageHeader";
-import MobileCardList, { CardField } from "@/components/MobileCardList";
-import SimpleDataTable, { type SimpleDataTableColumn } from "@/components/SimpleDataTable";
+import { CardField } from "@/components/MobileCardList";
+import { type SimpleDataTableColumn } from "@/components/SimpleDataTable";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/context/I18nContext";
 import { useNotifications } from "@/context/NotificationContext";
 import { cn } from "@/lib/utils";
 import { formatUserTimestamp } from "@/utils/formatters";
 import NotificationLink from "./NotificationLink";
+import DataView from "@/components/DataView";
 
 /** The badge colours for a notification's priority. */
 function priorityBadgeClass(priority: string | null) {
@@ -194,11 +195,21 @@ export default function UserNotificationsView() {
         }
       />
 
-      <MobileCardList
+      <DataView
+        columns={columns}
         rows={notifications}
         rowKey={(n) => n.appsheet_key}
         loading={query.isLoading}
+        loadingMessage={t("notifications.loading")}
         emptyMessage={t("notifications.empty")}
+        page={page}
+        pageSize={pageSize}
+        pageSizeOptions={[25, 50, 100]}
+        onPageChange={setPage}
+        onPageSizeChange={(nextPageSize) => {
+            setPageSize(nextPageSize);
+            setPage(0);
+          }}
         renderCard={(n) => {
           const read = isRead(n);
           return (
@@ -244,27 +255,8 @@ export default function UserNotificationsView() {
             </div>
           );
         }}
+        wrapTable={(table) => <div data-table-viewport className="hidden min-h-0 flex-1 overflow-hidden md:block">{table}</div>}
       />
-
-      <div data-table-viewport className="hidden min-h-0 flex-1 overflow-hidden md:block">
-        <SimpleDataTable
-          desktopOnly
-          columns={columns}
-          rows={notifications}
-          rowKey={(n) => n.appsheet_key}
-          loading={query.isLoading}
-          loadingMessage={t("notifications.loading")}
-          emptyMessage={t("notifications.empty")}
-          page={page}
-          pageSize={pageSize}
-          pageSizeOptions={[25, 50, 100]}
-          onPageChange={setPage}
-          onPageSizeChange={(nextPageSize) => {
-            setPageSize(nextPageSize);
-            setPage(0);
-          }}
-        />
-      </div>
     </PageFrame>
   );
 }

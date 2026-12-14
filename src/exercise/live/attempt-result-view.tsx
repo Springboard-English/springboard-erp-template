@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { CheckCircle2, CirclePlay, XCircle } from "lucide-react";
 import {
+  DataView,
   FilterPills,
-  SimpleDataTable,
   type SimpleDataTableColumn,
 } from "../../exports";
 
@@ -493,7 +493,8 @@ function ResultTable({ rows, showKey }: { rows: ResultRow[]; showKey: boolean })
   ];
 
   return (
-    <SimpleDataTable
+    <DataView
+      phone="table"
       columns={columns}
       rows={rows}
       rowKey={(row) => row.node.id}
