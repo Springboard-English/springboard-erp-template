@@ -473,6 +473,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.live.standing.groupAverage": "Trung bình nhóm",
   "exercise.live.standing.groupMedian": "Trung vị nhóm",
   "exercise.live.standing.groupCohort": "Cả nhóm",
+  "exercise.live.standing.board": "Mọi người đã làm bài",
   "exercise.live.standing.titleGroup": "Vị trí của bạn qua mọi lượt thi",
   "exercise.live.submitted.done": "Xong",
   "exercise.live.submitted.resultsReady": "Bài đã chữa của bạn đã sẵn sàng để xem.",

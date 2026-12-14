@@ -196,11 +196,16 @@ export function getParticipantFinishEndpoint(
 ): string {
     return `${getLiveSessionEndpoint(sessionKey)}/participants/${enc(participantKey)}/finish`;
 }
-export function getParticipantResultEndpoint(
-    sessionKey: string,
+/** Which room a student's board ranks: their run, or its results group. */
+export type BoardScope = "run" | "group";
+export function getParticipantResultEndpoint(participantKey: string): string {
+    return `${getEndpoint("users")}/me/participants/${enc(participantKey)}/result`;
+}
+export function getParticipantBoardEndpoint(
     participantKey: string,
+    scope: BoardScope,
 ): string {
-    return `${getLiveSessionEndpoint(sessionKey)}/participants/${enc(participantKey)}/result`;
+    return `${getEndpoint("users")}/me/participants/${enc(participantKey)}/board?scope=${scope}`;
 }
 // A participant's OWN submitted answers, ungraded — the read that restores the
 // runner after a refresh. Distinct from the `/result` route above, which carries

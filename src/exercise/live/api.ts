@@ -194,11 +194,16 @@ export function getParticipantFinishEndpoint(
 ): string {
     return `${getLiveSessionEndpoint(sessionKey)}/participants/${enc(participantKey)}/finish`;
 }
-export function getParticipantResultEndpoint(
-    sessionKey: string,
+/** Which room a student's board ranks: their run, or its results group. */
+export type BoardScope = "run" | "group";
+export function getParticipantResultEndpoint(participantKey: string): string {
+    return `${getEndpoint("users")}/me/participants/${enc(participantKey)}/result`;
+}
+export function getParticipantBoardEndpoint(
     participantKey: string,
+    scope: BoardScope,
 ): string {
-    return `${getLiveSessionEndpoint(sessionKey)}/participants/${enc(participantKey)}/result`;
+    return `${getEndpoint("users")}/me/participants/${enc(participantKey)}/board?scope=${scope}`;
 }
 // A participant's OWN submitted answers, ungraded — the read that restores the
 // runner after a refresh. Distinct from the `/result` route above, which carries
@@ -887,19 +892,39 @@ export function listParticipantAnswers(
   );
 }
 
-export function getParticipantResult(
-  sessionKey: string,
+export function getParticipantResult(participantKey: string): Promise<ParticipantResult> {
+  return getOne(getParticipantResultEndpoint(participantKey), "Get participant result");
+}
+
+/**
+ * The room a student sees beside their own released result: the counted
+ * attempts of their run, or of its results group, under short names. Null
+ * below the API's floor of five, or for `group` on a run in no group.
+ */
+export async function getParticipantBoard(
   participantKey: string,
-): Promise<ParticipantResult> {
-  return getOne(
-    getParticipantResultEndpoint(sessionKey, participantKey),
-    "Get participant result",
+  scope: BoardScope,
+): Promise<ParticipantBoard | null> {
+  const rows = await listAll<ParticipantBoard>(
+    getParticipantBoardEndpoint(participantKey, scope),
+    "Get participant board",
   );
+  return rows[0] ?? null;
 }
 
 // The teacher's results view for a session. One read, straight from Postgres,
 // and deliberately NOT subject to the answer_visibility gate that gates the
 // student's own result — so it still works for a test set to `never`.
+/**
+ * A student's board: the counted attempts of their run or its results group,
+ * best first, each under a short name ("An N.") with nothing that reaches an
+ * account. `max_points` is the paper's.
+ */
+export interface ParticipantBoard {
+  max_points: number;
+  participants: SessionParticipantResult[];
+}
+
 export interface SessionParticipantResult {
   participant_key: string;
   display_name: string | null;

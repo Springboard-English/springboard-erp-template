@@ -2,7 +2,7 @@ import { useState } from "react";
 import { DetailTabs, ScoreDistributionChart } from "../../exports";
 import { SKILL_LABELS, type SkillTag } from "../lib/exercises";
 
-import type { ScoreStanding } from "./api";
+import type { ParticipantBoard, ScoreStanding } from "./api";
 import { valueLabel } from "./i18n";
 import { useStableI18n } from "./i18n";
 import { SKILL_ACCENTS } from "./icons";
@@ -34,6 +34,8 @@ export interface StandingScope {
   averageLabel?: string;
   medianLabel?: string;
   cohortLabel?: string;
+  /** This room's board, when the student may read one. */
+  board?: ParticipantBoard | null;
 }
 
 /**
@@ -46,12 +48,18 @@ export function StandingPanel({
   title,
   subject,
   scopes,
+  board: runBoard,
+  ownKeys,
   className,
 }: {
   standing: ScoreStanding | null | undefined;
   bySkill: ScoreStanding[] | undefined;
   title: string;
   subject: string;
+  /** The run's board, listed under the chart; a scope carries its own. */
+  board?: ParticipantBoard | null;
+  /** The viewer's own attempt keys, whose board row is marked `subject`. */
+  ownKeys?: readonly string[];
   /** More rooms than the run, switched in the header; the run is the first. */
   scopes?: StandingScope[];
   className?: string;
@@ -63,6 +71,7 @@ export function StandingPanel({
   const scope = offered.find((row) => row.key === scopeKey) ?? offered[0];
   const standing = scope ? scope.standing : runStanding;
   const bySkill = scope ? scope.bySkill : runBySkill;
+  const board = scope ? scope.board : runBoard;
   if (!standing) return null;
   const skills = (bySkill ?? []).filter((row) => row.skill);
   // One figure row and one chart at a time, switched like the results
@@ -132,8 +141,62 @@ export function StandingPanel({
           highlight: subject,
         }}
       />
+      {board && board.participants.length > 0 ? (
+        <StandingBoard board={board} ownKeys={ownKeys ?? []} subject={subject} />
+      ) : null}
     </section>
   );
+}
+
+/**
+ * Everyone's counted attempt in the room, best first, under short names: the
+ * practice app's board. Ties share a place; the viewer's own row is marked.
+ */
+function StandingBoard({
+  board,
+  ownKeys,
+  subject,
+}: {
+  board: ParticipantBoard;
+  ownKeys: readonly string[];
+  subject: string;
+}) {
+  const { t } = useStableI18n();
+  const places = boardPlaces(board.participants.map((row) => Number(row.points)));
+  return (
+    <div className="mt-6">
+      <h3 className="mb-2 text-xs font-bold text-muted-foreground">
+        {t("exercise.live.standing.board", "Everyone who sat it")}
+      </h3>
+      <ol className="divide-y">
+        {board.participants.map((row, index) => {
+          const own = ownKeys.includes(row.participant_key);
+          return (
+            <li
+              key={row.participant_key}
+              className={cn("flex items-center gap-3 py-2 text-sm", own && "font-bold text-foreground")}
+            >
+              <span className="w-8 shrink-0 text-right font-bold tabular-nums text-muted-foreground">
+                #{places[index]}
+              </span>
+              <span className="min-w-0 flex-1 truncate">
+                {row.display_name || "–"}
+                {own ? <span className="ml-2 text-xs text-primary">{subject}</span> : null}
+              </span>
+              <span className="shrink-0 tabular-nums">
+                {formatMarks(row.points)}/{formatMarks(board.max_points)}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+/** Each score's place in a best-first list, ties sharing the higher place. */
+export function boardPlaces(points: readonly number[]): number[] {
+  return points.map((value) => 1 + points.filter((other) => other > value).length);
 }
 
 /**

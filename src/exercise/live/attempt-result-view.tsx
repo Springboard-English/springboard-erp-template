@@ -20,6 +20,7 @@ import { SkillBreakdown } from "./skill-breakdown-panel";
 import { StandingPanel, type StandingScope } from "./standing-panel";
 import type {
   AnswerResultItem,
+  ParticipantBoard,
   ParticipantResult,
 } from "./api";
 import type { CollectionStub } from "./api";
@@ -63,11 +64,17 @@ export function AttemptResultView({
   studentName,
   footer,
   collectionByNode,
+  boards,
+  ownAttemptKeys,
 }: {
   nodes: ExerciseNode[];
   result: ParticipantResult;
   studentName?: string;
   footer?: ReactNode;
+  /** The run's and its results group's boards, when the page has read them. */
+  boards?: { run?: ParticipantBoard | null; group?: ParticipantBoard | null };
+  /** The viewer's own attempt keys, marked on a board. */
+  ownAttemptKeys?: readonly string[];
   /** Each node's collection stub. An error hunt's pick is an offset into its
    * section's passage, so without this the word they marked can't be named. */
   collectionByNode?: Map<string, CollectionStub | null>;
@@ -108,7 +115,9 @@ export function AttemptResultView({
         bySkill={result.standing_by_skill}
         title={t("exercise.live.standing.titleStudent", "Where you sit in the class")}
         subject={t("exercise.live.standing.you", "You")}
-        scopes={standingScopes(result, t)}
+        scopes={standingScopes(result, t, boards)}
+        board={boards?.run}
+        ownKeys={ownAttemptKeys}
       />
       <ResultTable rows={rows} showKey={result.answer_key_released === true} />
       {footer}
@@ -127,6 +136,7 @@ export const GROUP_STANDING_MIN_COHORT = 5;
 function standingScopes(
   result: ParticipantResult,
   t: ReturnType<typeof useStableI18n>["t"],
+  boards?: { run?: ParticipantBoard | null; group?: ParticipantBoard | null },
 ): StandingScope[] {
   const group = result.results_group_standing;
   if (!group || group.cohort_size < GROUP_STANDING_MIN_COHORT) return [];
@@ -136,6 +146,7 @@ function standingScopes(
       label: t("exercise.live.standing.thisRun", "This run"),
       standing: result.standing,
       bySkill: result.standing_by_skill,
+      board: boards?.run,
     },
     {
       key: "group",
@@ -148,6 +159,7 @@ function standingScopes(
       averageLabel: t("exercise.live.standing.groupAverage", "Group average"),
       medianLabel: t("exercise.live.standing.groupMedian", "Group median"),
       cohortLabel: t("exercise.live.standing.groupCohort", "Group"),
+      board: boards?.group,
     },
   ];
 }

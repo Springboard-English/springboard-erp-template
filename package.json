@@ -1,7 +1,7 @@
 {
     "name": "@springboard-english/springboard-erp-template",
     "private": false,
-    "version": "8.29.0",
+    "version": "8.30.0",
     "type": "module",
     "repository": {
         "type": "git",

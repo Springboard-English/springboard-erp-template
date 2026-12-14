@@ -10,6 +10,7 @@ import {
   type UseMutationOptions,
 } from "@tanstack/react-query";
 import { useState } from "react";
+import type { BoardScope } from "./endpoints";
 import { partIndexOf, partsToOpen, paperState } from "../index";
 import { addQuestionToTest } from "./questions-part";
 
@@ -60,7 +61,9 @@ import {
   getLiveSessionResults,
   getStoredRunResults,
   getParticipantAttempt,
+  getParticipantBoard,
   getParticipantResult,
+  type ParticipantBoard,
   getTest,
   getClass,
   peekClasses,
@@ -209,8 +212,10 @@ export const testingKeys = {
     ["participant-attempt", sessionKey, participantKey] as const,
   participantProctorEvents: (sessionKey: string, participantKey: string) =>
     ["participant-proctor-events", sessionKey, participantKey] as const,
-  participantResult: (sessionKey: string, participantKey: string) =>
-    ["participant-result", sessionKey, participantKey] as const,
+  participantResult: (participantKey: string) =>
+    ["participant-result", participantKey] as const,
+  participantBoard: (participantKey: string, scope: BoardScope) =>
+    ["participant-board", participantKey, scope] as const,
   groups: () => ["groups"] as const,
   classes: () => ["classes"] as const,
   classPeek: () => ["classes", "peek"] as const,
@@ -588,27 +593,36 @@ export function useSessionExercises(
  * The runner does NOT use this — it calls `getParticipantResult` once, in the
  * submit flow, at the moment the score is first released.
  */
-export function useParticipantResult(
-  sessionKey: string | undefined,
-  participantKey: string | undefined,
-) {
+export function useParticipantResult(participantKey: string | undefined) {
   return useQuery<ParticipantResult | null>({
-    queryKey: testingKeys.participantResult(
-      sessionKey ?? "",
-      participantKey ?? "",
-    ),
+    queryKey: testingKeys.participantResult(participantKey ?? ""),
     queryFn: async () => {
       try {
-        return await getParticipantResult(
-          sessionKey as string,
-          participantKey as string,
-        );
+        return await getParticipantResult(participantKey as string);
       } catch (err) {
         if (err instanceof ApiError && err.status === 403) return null;
         throw err;
       }
     },
-    enabled: Boolean(sessionKey && participantKey),
+    enabled: Boolean(participantKey),
+    retry: false,
+  });
+}
+
+/**
+ * A student's board for one of their released attempts, the run's or its
+ * results group's. Null below the floor; read only when `enabled`, so a page
+ * asks for the group board only when the result names a group.
+ */
+export function useParticipantBoard(
+  participantKey: string | undefined,
+  scope: BoardScope,
+  enabled = true,
+) {
+  return useQuery<ParticipantBoard | null>({
+    queryKey: testingKeys.participantBoard(participantKey ?? "", scope),
+    queryFn: () => getParticipantBoard(participantKey as string, scope),
+    enabled: enabled && Boolean(participantKey),
     retry: false,
   });
 }

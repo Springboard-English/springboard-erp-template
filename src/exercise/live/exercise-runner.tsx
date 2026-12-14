@@ -373,7 +373,7 @@ export function ExerciseRunner({
   useEffect(() => {
     if (!join?.finished_at) return;
     let cancelled = false;
-    getParticipantResult(join.live_session_key, join.participant_key)
+    getParticipantResult(join.participant_key)
       .then((res) => {
         if (cancelled) return;
         setResult(res);
@@ -1082,10 +1082,7 @@ export function ExerciseRunner({
       toast.success(t("exercise.live.runner.submitted", "Answers submitted"));
       try {
         // 403 (gate closed) throws -> caught below -> plain confirmation.
-        const res = await getParticipantResult(
-          activeJoin.live_session_key,
-          activeJoin.participant_key,
-        );
+        const res = await getParticipantResult(activeJoin.participant_key);
         setResult(res);
         setStep("score");
       } catch {
