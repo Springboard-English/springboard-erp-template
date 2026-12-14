@@ -579,6 +579,12 @@ export interface ParticipantResult {
    * absent on an older API. */
   standing?: ScoreStanding | null;
   standing_by_skill?: ScoreStanding[];
+  /** The run's results group and where the student sits across it, from the
+   * attempt the group counts for them. Null and empty when the run is in no
+   * group, and absent on an older API. */
+  results_group_name?: string | null;
+  results_group_standing?: ScoreStanding | null;
+  results_group_standing_by_skill?: ScoreStanding[];
   items: AnswerResultItem[];
 }
 
