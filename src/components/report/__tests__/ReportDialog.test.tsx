@@ -75,6 +75,21 @@ describe("ReportDialog", () => {
     ).toBeInTheDocument();
   });
 
+  it("drops the Area picker and files under the default when categoryPicker is false", async () => {
+    const user = userEvent.setup();
+    submitReportMock.mockResolvedValueOnce({ id: "7c9e6efe-9e1b-48e3-83e9-b7146883c1d0" });
+    renderDialog({ defaultCategory: "content_data", categoryPicker: false, queue: "practice" });
+
+    expect(screen.queryByText("Area")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Summary"), "Audio missing");
+    await user.type(screen.getByLabelText("Details"), "No sound on part 1.");
+    await user.click(screen.getByRole("button", { name: "Send Report" }));
+
+    expect(submitReportMock).toHaveBeenCalledWith(
+      expect.objectContaining({ category: "content_data", queue: "practice" }),
+    );
+  });
+
   it("keeps the form and shows the error when sending fails", async () => {
     const user = userEvent.setup();
     submitReportMock.mockRejectedValueOnce(new Error("Failed to send the report"));

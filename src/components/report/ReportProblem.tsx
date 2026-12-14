@@ -29,6 +29,8 @@ export interface ReportProblemConfig {
   enabled?: boolean;
   /** The triage team its reports go to ("practice" for app.springboard.vn). Omitted, the API's `platform`. */
   queue?: FeedbackTicketQueue;
+  /** False drops the form's Area picker and files every report under `defaultCategory` (app.springboard.vn). Defaults to true. */
+  categoryPicker?: boolean;
   /**
    * False keeps the flow but draws none of the shell's entry points: no header
    * icon, no phone-menu row, no refresh nudge. The app opens it itself with
@@ -80,6 +82,7 @@ export function ReportProblemProvider({
   defaultCategory,
   enabled = true,
   queue,
+  categoryPicker = true,
   entryPoints = true,
   children,
 }: ReportProblemProviderProps) {
@@ -140,6 +143,7 @@ export function ReportProblemProvider({
             contextLabel={reportContextLabel(app, location.pathname)}
             defaultCategory={defaultCategory ?? defaultReportCategory(app)}
             queue={queue}
+            categoryPicker={categoryPicker}
             evidence={evidence}
             onEvidenceChange={setEvidence}
             onRequestCapture={() => setPhase("capturing")}
