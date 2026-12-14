@@ -543,12 +543,15 @@ function DashboardLayoutInner({
               </div>
             ) : null}
             {accountButton && account ? (
-              <Popover>
-                <PopoverTrigger asChild>{accountButton}</PopoverTrigger>
-                <PopoverContent align="end" className="w-72 p-3">
-                  <AccountPanel {...account} collapsed={false} />
-                </PopoverContent>
-              </Popover>
+              // The bar ignores the pointer so the page shows through it; each control opts back in.
+              <div className="pointer-events-auto">
+                <Popover>
+                  <PopoverTrigger asChild>{accountButton}</PopoverTrigger>
+                  <PopoverContent align="end" className="w-72 p-3">
+                    <AccountPanel {...account} collapsed={false} />
+                  </PopoverContent>
+                </Popover>
+              </div>
             ) : null}
           </div>
         </div>
