@@ -253,8 +253,8 @@ inner regions do. No view writes a `100dvh` calc.
 
 - **`DashboardLayout` publishes its pads** as `--page-pad-top` and
   `--page-pad-bottom` on the content column: 3rem and 1.25rem on desktop in
-  both nav modes; on a phone 1rem and 5rem plus the safe-area inset (3.5rem and
-  1.25rem plus the inset in menu mode).
+  every nav mode; on a phone 1rem and 5rem plus the safe-area inset (3.5rem and
+  1.25rem plus the inset in menu and header mode, which have no bottom bar).
 - **A list page is `<PageFrame>`** (`variant="list"`, the default): the
   window's height less both pads, so every list's table ends at the same
   bottom edge. Put the `PageHeader` first and give the table `fill`.
@@ -510,6 +510,8 @@ An app passes a `registry` of `WidgetDefinition`s and a `defaults(user)`.
   would just keep whatever fits now.
   `WidgetList` pages its rows with back and next there; widgets never show a
   "+N more" or show-all link (the header's Open arrow goes to the full page).
+  Its `pageSize` caps a page at any size, for a widget whose rows should stay
+  a glance however large the card.
 - **`normaliseLayout` repairs, it does not reject.** Unknown widgets, lost
   scopes and unsupported sizes are dropped or reset one at a time. Never rename
   a widget `id`: it is what users' saved layouts point at.

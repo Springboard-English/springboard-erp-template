@@ -46,6 +46,23 @@ function initialsOf(name: string | undefined) {
     .join("");
 }
 
+/** The signed-in user's initials in a circle: the account panel's avatar, and the header's account button. */
+export function AccountAvatar({ className }: { className?: string }) {
+  const { user } = useAuth();
+  return (
+    <span
+      aria-hidden="true"
+      // An app tints this from CSS with the two variables.
+      className={cn(
+        "flex size-9 items-center justify-center rounded-full bg-[var(--account-avatar-bg,var(--muted))] text-xs font-semibold tracking-tight text-[var(--account-avatar-fg,inherit)]",
+        className,
+      )}
+    >
+      {initialsOf(user?.name)}
+    </span>
+  );
+}
+
 /** The build tag and push toggle: what the phone sheet can't draw for itself. */
 export function AccountExtras({
   buildTag,
@@ -144,13 +161,7 @@ export default function AccountPanel({
 
       <div className={cn(sidebarRowGrid, "min-h-12")} title={identity}>
         <SidebarIconCell>
-          <span
-            aria-hidden="true"
-            // An app tints this from CSS with the two variables.
-            className="flex size-9 items-center justify-center rounded-full bg-[var(--account-avatar-bg,var(--muted))] text-xs font-semibold tracking-tight text-[var(--account-avatar-fg,inherit)]"
-          >
-            {initialsOf(user?.name)}
-          </span>
+          <AccountAvatar />
         </SidebarIconCell>
         <SidebarText collapsed={collapsed} className="pl-1">
           {/* Name and role on their own lines, so a long role isn't cut off after the name. */}
