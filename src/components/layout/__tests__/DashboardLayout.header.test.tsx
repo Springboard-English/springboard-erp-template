@@ -69,6 +69,11 @@ describe("DashboardLayout header mode", () => {
     const [desktop] = screen.getAllByRole("button", { name: "Account" });
     expect(desktop).toHaveAttribute("data-tour", "header-account");
     expect(desktop).toHaveTextContent("BS");
+    // The top bar is pointer-events-none; the button must sit in a part that opts back in.
+    const passive = desktop.closest(".pointer-events-none");
+    const active = desktop.closest(".pointer-events-auto");
+    expect(active).not.toBeNull();
+    expect(passive?.contains(active)).toBe(true);
     await user.click(desktop);
     expect(await screen.findByRole("button", { name: "Logout" })).toBeInTheDocument();
   });
