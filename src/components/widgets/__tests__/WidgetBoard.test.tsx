@@ -76,12 +76,12 @@ const DEFAULTS: WidgetDefaults = () => [
     { id: "secret", widget: "secret", size: "M" },
 ];
 
-function renderBoard(info: Record<string, unknown> = {}) {
+function renderBoard(info: Record<string, unknown> = {}, editable?: boolean) {
     currentUser = { name: "N", username: "n", sub: "s1", account_type: "employee", roles: "tasks_get", info };
     return render(
         <I18nProvider>
             <MemoryRouter>
-                <WidgetBoard storageKey="dashboard_test" registry={REGISTRY} defaults={DEFAULTS} />
+                <WidgetBoard storageKey="dashboard_test" registry={REGISTRY} defaults={DEFAULTS} editable={editable} />
             </MemoryRouter>
         </I18nProvider>,
     );
@@ -99,6 +99,14 @@ describe("WidgetBoard", () => {
         expect(screen.getByText("body a at M")).toBeInTheDocument();
         expect(screen.getByText("body b at M")).toBeInTheDocument();
         expect(screen.queryByText(/body secret/)).not.toBeInTheDocument();
+    });
+
+    it("locks a non-editable board to the defaults, ignoring a saved layout", () => {
+        renderBoard({ dashboard_test: { v: 1, items: [{ id: "c", widget: "c", size: "S" }] } }, false);
+        expect(screen.queryByRole("button", { name: "Edit Home" })).not.toBeInTheDocument();
+        expect(screen.queryByText(/body c/)).not.toBeInTheDocument();
+        expect(screen.getByText("body a at M")).toBeInTheDocument();
+        expect(screen.getByText("body b at M")).toBeInTheDocument();
     });
 
     it("saves nothing when Done follows no change", async () => {

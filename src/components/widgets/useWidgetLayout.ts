@@ -11,6 +11,8 @@ export interface UseWidgetLayoutOptions {
     storageKey: string;
     registry: WidgetRegistry;
     defaults: WidgetDefaults;
+    /** False shows the defaults and ignores any saved layout. Default true. */
+    editable?: boolean;
 }
 
 export interface WidgetLayoutState {
@@ -38,6 +40,7 @@ export default function useWidgetLayout({
     storageKey,
     registry,
     defaults,
+    editable = true,
 }: UseWidgetLayoutOptions): WidgetLayoutState {
     const { user, setAuthenticatedUser } = useAuth();
     const status = useGlobalStatusOptional();
@@ -53,8 +56,8 @@ export default function useWidgetLayout({
         [user, defaults, registry],
     );
     const savedItems = useMemo(
-        () => (user ? normaliseLayout(stored, registry, user) : null),
-        [user, stored, registry],
+        () => (user && editable ? normaliseLayout(stored, registry, user) : null),
+        [user, stored, registry, editable],
     );
     const resolved = savedItems ?? defaultItems;
 

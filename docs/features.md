@@ -492,6 +492,8 @@ An app passes a `registry` of `WidgetDefinition`s and a `defaults(user)`.
   `logout()` runs `localStorage.clear()`, and a home should follow the user to
   another device. A user who never customises stores nothing and keeps getting
   the app's current defaults; saving a layout equal to the defaults stores `null`.
+- **`editable={false}` locks the board.** No Edit button, and any saved layout
+  is ignored, so the user sees the current defaults (e.g. a student home).
 - **Order, not coordinates.** The layout is a list packed with
   `grid-flow-row-dense`, so one saved layout fits four columns and two.
 - **Fixed rows, snapped heights.** Rows are a fixed 8.5rem, unlimited in
