@@ -41,6 +41,8 @@ export interface WidgetBoardProps {
     header?: ReactNode;
     /** Extra attributes for a widget's frame, e.g. a tour anchor, keyed by widget id. */
     frameAttributes?: (widgetId: string) => Record<string, string> | undefined;
+    /** False locks the board to the defaults: no Edit button, any saved layout ignored. Default true. */
+    editable?: boolean;
 }
 
 /**
@@ -49,10 +51,17 @@ export interface WidgetBoardProps {
  * The layout is an ordered list packed densely, never x/y positions, so one
  * saved layout reads the same at four columns and at two.
  */
-export default function WidgetBoard({ storageKey, registry, defaults, header, frameAttributes }: WidgetBoardProps) {
+export default function WidgetBoard({
+    storageKey,
+    registry,
+    defaults,
+    header,
+    frameAttributes,
+    editable = true,
+}: WidgetBoardProps) {
     const { user } = useAuth();
     const { t } = useI18n();
-    const layout = useWidgetLayout({ storageKey, registry, defaults });
+    const layout = useWidgetLayout({ storageKey, registry, defaults, editable });
     const [gallery, setGallery] = useState<{ stackId?: string; stackSize?: WidgetSize } | null>(null);
     const [configTarget, setConfigTarget] = useState<WidgetConfigTarget | null>(null);
 
@@ -109,7 +118,7 @@ export default function WidgetBoard({ storageKey, registry, defaults, header, fr
                             {layout.saving ? t("widgets.saving") : t("widgets.done")}
                         </Button>
                     </div>
-                ) : (
+                ) : editable ? (
                     <Button
                         type="button"
                         variant="ghost"
@@ -120,7 +129,7 @@ export default function WidgetBoard({ storageKey, registry, defaults, header, fr
                         <Pencil aria-hidden />
                         {t("widgets.edit")}
                     </Button>
-                )}
+                ) : null}
             </div>
 
             {items.length === 0 ? (
