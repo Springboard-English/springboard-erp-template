@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 
 import {
     knownRowCount,
     toPageSize,
+    type CursorPage,
     type FetchCursorPage,
     type PageSize,
     DEFAULT_PAGE_SIZE,
@@ -15,17 +16,19 @@ import {
     writeCursorTrail,
 } from "../utils/cursorTrail";
 import { usePersistentFilter } from "../utils/viewFilterState";
-import useInfiniteList, { type InfiniteList } from "./useInfiniteList";
+import type { InfiniteList } from "./useInfiniteList";
 import useIsMobile from "./useIsMobile";
 
-// On a phone the table's query is disabled and has no data, so a fresh `[]`
-// each render would hand callers a new `rows` every time — and any caller
-// syncing it into state through an effect loops forever.
+// While a page loads there is no data, so a fresh `[]` each render would hand
+// callers a new `rows` every time — and any caller syncing it into state
+// through an effect loops forever.
 const NO_ROWS: never[] = [];
 
 /**
- * One server-paged list: the desktop table, the phone's infinite list, and the
- * state between them.
+ * One server-paged list: the desktop table and the phone's cards, read through
+ * ONE set of page queries. The table shows the page it is on; the phone shows
+ * every page up to it, and its Load more is Next. Crossing the breakpoint
+ * keeps what was read instead of fetching it again.
  *
  * **It keeps the cursors instead of re-walking them.** An offset read reaches
  * page `p` by fetching and discarding the `p` pages before it, every single
@@ -91,12 +94,10 @@ export interface UseServerListOptions<T> {
     keepPreviousPage?: boolean;
 
     /**
-     * Also drive a phone list from the same key and closure.
-     *
-     * Only ONE surface ever fetches: the numbered-page query is suppressed on a
-     * phone and the infinite list is suppressed off it, on `useIsMobile`. Pass
-     * `false` for a table that has no phone list at all — a detail panel, say —
-     * and nothing but the paged query runs.
+     * Fill `mobile` with every page up to the current one on a phone. It reads
+     * the same page queries as the table, so it never fetches a page twice;
+     * only a page that dropped out of the cache (a restored trail) is read
+     * again. Pass `false` for a table with no phone list, such as a detail panel.
      */
     mobile?: boolean;
 }
@@ -134,7 +135,10 @@ export interface ServerList<T> {
         onPageSizeChange: (pageSize: number) => void;
     };
 
-    /** The phone's copy, walked forward. Pass to `MobileCardList`. */
+    /**
+     * The phone's cards: every page up to the current one, from the same
+     * queries as `rows`; `loadMore` is Next. Pass to `MobileCardList`.
+     */
     mobile: InfiniteList<T>;
 }
 
@@ -171,17 +175,26 @@ export default function useServerList<T>({
     const page = cursors.length - 1;
     const cursor = cursors[page];
 
-    // Which surface is on screen. Both are mounted — the table is `hidden
-    // md:block` and the card list the reverse — so without this BOTH would
-    // fetch page one, doubling the request every list makes on open.
-    const isMobile = useIsMobile();
-    const showMobile = mobile && isMobile;
-
     const query = useQuery({
         queryKey: [...queryKey, pageSize, cursor],
         queryFn: ({ signal }) => fetchPage(pageSize, cursor, signal),
-        enabled: enabled && !showMobile,
+        enabled,
         ...(keepPreviousPage ? { placeholderData: keepPreviousData } : {}),
+    });
+
+    // The pages before this one, which only the phone's cards show. They share
+    // the table's query keys, so after a phone has walked forward they are
+    // cache hits; off a phone they stay idle and a restored page 3 costs one
+    // request, not three.
+    const isMobile = useIsMobile();
+    const accumulate = mobile && isMobile;
+    const earlier = useQueries({
+        queries: cursors.slice(0, page).map((pageCursor) => ({
+            queryKey: [...queryKey, pageSize, pageCursor],
+            queryFn: ({ signal }: { signal: AbortSignal }) => fetchPage(pageSize, pageCursor, signal),
+            enabled: enabled && accumulate,
+        })),
+        combine: combineEarlierPages<T>,
     });
 
     const settled = query.isPlaceholderData ? undefined : query.data;
@@ -199,9 +212,11 @@ export default function useServerList<T>({
     // strand the table on an empty page whose only way out is Previous. A 5xx is
     // NOT this — it is transient, and stepping back would hide the retry.
     const status = (query.error as { status?: number } | null)?.status;
+    // On the phone an empty page is just the end of the cards, not a page to
+    // leave: stepping back would offer Load more onto the same empty page.
     const pageGone =
         page > 0 &&
-        ((settled !== undefined && settled.items.length === 0) ||
+        ((!accumulate && settled !== undefined && settled.items.length === 0) ||
             (typeof status === "number" && status >= 400 && status < 500));
 
     useEffect(() => {
@@ -231,25 +246,8 @@ export default function useServerList<T>({
 
     const resetPage = useCallback(() => setStoredTrail(""), [setStoredTrail]);
 
-    // The phone walks forward by CURSOR, not by page index. Paging by index
-    // through an offset read costs N(N+1)/2 requests for N pages; this costs N.
-    const mobileList = useInfiniteList<T, string>({
-        queryKey: [...queryKey, pageSize, "infinite"],
-        enabled: enabled && showMobile,
-        initialPageParam: null,
-        fetchPage: async ({ pageParam, signal }) => {
-            const result = await fetchPage(pageSize, pageParam, signal);
-            return {
-                items: result.items,
-                // The fetcher's own answer, not `items.length < pageSize` — a
-                // short page can carry a cursor, and a FAILED page would read as
-                // the end of the list.
-                nextPageParam: result.items.length ? result.nextCursor : null,
-            };
-        },
-    });
-
     const rows = query.data?.items ?? NO_ROWS;
+    const mobileList = usePhoneCards({ query, earlier, settled, hasMore: nextCursor !== null, onNext: () => onPageChange(page + 1) });
 
     return {
         rows,
@@ -277,6 +275,56 @@ export default function useServerList<T>({
             onPageSizeChange,
         },
         mobile: mobileList,
+    };
+}
+
+/** The pages before the current one, folded into what the phone's cards need. */
+interface EarlierPages<T> {
+    rows: T[];
+    loading: boolean;
+    failed: { error: Error | null; refetch: () => unknown } | undefined;
+}
+
+/**
+ * Folds the earlier pages' results. react-query keeps a `combine` result's
+ * identity while its inputs are unchanged, so `rows` stays the same array
+ * across renders and a caller syncing it into state does not loop.
+ */
+function combineEarlierPages<T>(
+    results: Array<{ data?: CursorPage<T>; isLoading: boolean; error: Error | null; refetch: () => unknown }>,
+): EarlierPages<T> {
+    return {
+        rows: results.length ? results.flatMap((result) => result.data?.items ?? []) : NO_ROWS,
+        loading: results.some((result) => result.isLoading),
+        failed: results.find((result) => result.error),
+    };
+}
+
+interface PhoneCardsInput<T> {
+    query: { isLoading: boolean; isFetching: boolean; error: Error | null; refetch: () => unknown };
+    earlier: EarlierPages<T>;
+    settled: CursorPage<T> | undefined;
+    hasMore: boolean;
+    onNext: () => void;
+}
+
+/** The phone's cards: the earlier pages, then the current one once it has settled (never a placeholder). */
+function usePhoneCards<T>({ query, earlier, settled, hasMore, onNext }: PhoneCardsInput<T>): InfiniteList<T> {
+    const rows = useMemo(() => {
+        const current = settled?.items ?? [];
+        if (!current.length) return earlier.rows;
+        return earlier.rows.length ? [...earlier.rows, ...current] : current;
+    }, [earlier.rows, settled]);
+    const failed = earlier.failed ?? (query.error ? query : undefined);
+    return {
+        rows,
+        loading: earlier.loading || query.isLoading || (query.isFetching && settled === undefined),
+        hasMore,
+        loadMore: () => {
+            if (!query.isFetching && hasMore) onNext();
+        },
+        error: failed?.error ?? null,
+        retry: () => void failed?.refetch(),
     };
 }
 
