@@ -6,11 +6,12 @@ how a feature behaves and why, follow the links into `docs/features.md`.
 
 ## TL;DR: the contracts that bite
 
-1. **`useServerList` turns off its paged query on a phone.** Below `md`, only
-   `list.mobile` fetches, so `list.rows` is `[]` there. Render a
-   `MobileCardList` from `list.mobile.*`, or pass `mobile: false` when the list
-   has no phone surface (a table in a detail panel). If you skip both, the list
-   is blank on phones.
+1. **Pass a `useServerList` to `DataView` as `list`, and nothing else.** One
+   set of page queries feeds both layouts: `list.rows` is the page the table is
+   on, and `list.mobile.rows` is every page up to it, for the phone's cards
+   (Load more is Next). Don't map rows twice or hand `cards={{ rows }}` the
+   phone copy; `DataView` already does. Pass `mobile: false` when the list has
+   no phone cards (a table in a detail panel).
 2. **Every table is a `DataView`.** It draws the desktop table and the phone
    cards from one element, so neither can be forgotten. Don't render
    `SimpleDataTable` or `MobileCardList` in an app; they are `DataView`'s parts.
@@ -111,7 +112,7 @@ module config, not providers.
 
 | Export | Contract |
 | --- | --- |
-| `useServerList({ queryKey, fetchPage, scope?, defaultPageSize?, enabled?, keepPreviousPage?, mobile? })` | `queryKey[0]` must be the exact string that mutations invalidate. The hook appends the page size and cursor. Spread `tableProps` onto `SimpleDataTable` and feed `mobile` (`rows`, `loading`, `hasMore`, `loadMore`, `error`, `retry`) to `MobileCardList` with `infiniteScroll`. Only one surface fetches (point 1 above). `scope` remembers the page in sessionStorage. `enabled` is the caller's full gate. Use `keepPreviousPage: true` for new tables. Paging steps one page at a time, with no jump control. |
+| `useServerList({ queryKey, fetchPage, scope?, defaultPageSize?, enabled?, keepPreviousPage?, mobile? })` | `queryKey[0]` must be the exact string that mutations invalidate. The hook appends the page size and cursor. Spread `tableProps` onto `SimpleDataTable` and feed `mobile` (`rows`, `loading`, `hasMore`, `loadMore`, `error`, `retry`) to `MobileCardList` with `infiniteScroll`. Both read the same page queries (point 1 above); on a phone `mobile` holds every page up to the current one, and its `loadMore` is Next. `scope` remembers the page in sessionStorage. `enabled` is the caller's full gate. Use `keepPreviousPage: true` for new tables. Paging steps one page at a time, with no jump control. |
 | `useInfiniteList({ queryKey, fetchPage, initialPageParam?, enabled? })` | A phone or feed list on its own. A changed key resets it. |
 | `SimpleDataTable` | `columns`, `rows`, `rowKey`, `fill` (grows to the frame's foot), `selection`, `rowGroups`, `rowDetail`, column `group` and `stickyLeft`. Rows are one height. [features](features.md#row-groups-and-filter-pills-simpledatatable-filterpills-since-530) |
 | `DataView`, `DataViewSwitch` | The one data table. `display`: `table` (default), `cards`, `grouped` (a box per group) or `kanban` (a column per group). Rows come from one of three sources: `rows` in hand (paged here unless the caller passes `page`/`onPageChange`), `list` from the caller's `useServerList`, or `queryKey` + `fetchPage(size, cursor, group)` for the view to page. Every other `SimpleDataTable` prop (row groups, row detail, sorting, selection, hover, `fill`, `classNames`) passes straight through. `phone`: `cards` (default; `renderCard`, or a card built from the columns), `table`, or `none`. `cards={{…}}` overrides the phone list (its own rows, Load more, error). `wrapTable` wraps only the desktop table, e.g. beside a preview pane, so the phone cards stay outside a `hidden md:block` wrapper. `grouped`/`kanban` take `groups` (or `groupBy` over `rows`) and show `groupPageSize` (5) per box with Load more; fetched boxes read under `[...queryKey, "dataView:group", key]`. `cards` over a `list` pages on desktop and scrolls endlessly on a phone. `DataViewSwitch` is the segmented control between a page's displays. |

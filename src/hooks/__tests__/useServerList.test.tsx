@@ -225,12 +225,11 @@ describe("useServerList", () => {
     });
 
     /**
-     * Both surfaces are always MOUNTED — the table is `hidden md:block` and the
-     * card list the reverse — so the only thing keeping them from both fetching
-     * is the viewport gate. Without it every list in the suite opens with two
-     * requests for page one instead of one.
+     * The table and the phone's cards read the SAME page queries: the table the
+     * page it is on, the cards every page up to it. Neither ever asks for a page
+     * the other already has.
      */
-    describe("only one surface fetches", () => {
+    describe("one set of pages for the table and the phone", () => {
         function setViewport(isMobile: boolean) {
             window.matchMedia = ((query: string) =>
                 ({
@@ -245,43 +244,105 @@ describe("useServerList", () => {
                 }) as MediaQueryList) as typeof window.matchMedia;
         }
 
-        it("leaves the phone list alone on a desktop", async () => {
+        it("opens with one request on a desktop, and the phone copy holds the same page", async () => {
             setViewport(false);
             const fetchPage = listing(100);
             const { result } = renderList(fetchPage, { mobile: true });
 
             await waitFor(() => expect(result.current.rows).toHaveLength(25));
             expect(fetchPage).toHaveBeenCalledTimes(1);
-            expect(result.current.mobile.rows).toHaveLength(0);
+            expect(result.current.mobile.rows).toEqual(result.current.rows);
         });
 
-        it("leaves the numbered pages alone on a phone", async () => {
+        it("opens with one request on a phone, and the table rows are that page", async () => {
             setViewport(true);
             const fetchPage = listing(100);
             const { result } = renderList(fetchPage, { mobile: true });
 
-            await waitFor(() =>
-                expect(result.current.mobile.rows).toHaveLength(25),
-            );
+            await waitFor(() => expect(result.current.mobile.rows).toHaveLength(25));
             expect(fetchPage).toHaveBeenCalledTimes(1);
-            expect(result.current.rows).toHaveLength(0);
+            expect(result.current.rows).toEqual(result.current.mobile.rows);
         });
 
-        // A caller that copies `rows` into state from an effect re-runs it on
-        // every new reference; a fresh `[]` per render would loop it forever.
-        it("keeps the empty table rows the same array across renders on a phone", async () => {
+        it("walks the phone forward a page per request, keeping what it read", async () => {
+            setViewport(true);
+            const fetchPage = listing(60);
+            const { result } = renderList(fetchPage, { mobile: true, keepPreviousPage: true });
+
+            await waitFor(() => expect(result.current.mobile.rows).toHaveLength(25));
+            act(() => result.current.mobile.loadMore());
+            await waitFor(() => expect(result.current.mobile.rows).toHaveLength(50));
+            act(() => result.current.mobile.loadMore());
+            await waitFor(() => expect(result.current.mobile.rows).toHaveLength(60));
+
+            expect(fetchPage).toHaveBeenCalledTimes(3);
+            expect(fetchPage.mock.calls.slice(1).map((call) => call[1])).toEqual(["25", "50"]);
+            expect(result.current.mobile.rows.map((row) => row.id)).toEqual(Array.from({ length: 60 }, (_, i) => i));
+            expect(result.current.mobile.hasMore).toBe(false);
+            // The table is on the page the phone reached.
+            expect(result.current.page).toBe(2);
+        });
+
+        it("keeps the phone rows the same array across renders", async () => {
             setViewport(true);
             const { result, rerender } = renderList(listing(100), { mobile: true });
 
             await waitFor(() => expect(result.current.mobile.rows).toHaveLength(25));
-            const before = result.current.rows;
+            const before = result.current.mobile.rows;
             rerender();
-            expect(result.current.rows).toBe(before);
+            expect(result.current.mobile.rows).toBe(before);
+        });
+
+        it("reopens a remembered page on a desktop without reading the pages before it", async () => {
+            setViewport(false);
+            const first = listing(100);
+            const { result, unmount } = renderList(first, { scope: "walk", mobile: true });
+            await waitFor(() => expect(result.current.rows).toHaveLength(25));
+            act(() => result.current.tableProps.onPageChange(1));
+            await waitFor(() => expect(result.current.rows[0]?.id).toBe(25));
+            unmount();
+
+            const second = listing(100);
+            const { result: reopened } = renderList(second, { scope: "walk", mobile: true });
+            await waitFor(() => expect(reopened.current.rows[0]?.id).toBe(25));
+            expect(second).toHaveBeenCalledTimes(1);
+        });
+
+        it("refills the pages before a remembered page on a phone", async () => {
+            setViewport(true);
+            const first = listing(100);
+            const { result, unmount } = renderList(first, { scope: "walk-phone", mobile: true });
+            await waitFor(() => expect(result.current.mobile.rows).toHaveLength(25));
+            act(() => result.current.mobile.loadMore());
+            await waitFor(() => expect(result.current.mobile.rows).toHaveLength(50));
+            unmount();
+
+            const second = listing(100);
+            const { result: reopened } = renderList(second, { scope: "walk-phone", mobile: true });
+            await waitFor(() => expect(reopened.current.mobile.rows).toHaveLength(50));
+            expect(second).toHaveBeenCalledTimes(2);
+        });
+
+        it("ends the phone's cards at an empty page instead of stepping back", async () => {
+            setViewport(true);
+            // 25 rows, but the first page still hands back a cursor.
+            const fetchPage = vi.fn(async (_size: PageSize, cursor: string | null) =>
+                cursor
+                    ? { items: [] as Array<{ id: number }>, nextCursor: null }
+                    : { items: Array.from({ length: 25 }, (_, id) => ({ id })), nextCursor: "25" },
+            );
+            const { result } = renderList(fetchPage as unknown as ReturnType<typeof listing>, { mobile: true });
+
+            await waitFor(() => expect(result.current.mobile.rows).toHaveLength(25));
+            act(() => result.current.mobile.loadMore());
+            await waitFor(() => expect(result.current.mobile.hasMore).toBe(false));
+            expect(result.current.mobile.rows).toHaveLength(25);
+            expect(result.current.page).toBe(1);
         });
 
         // The caller's gate is the whole list's, not just the table's: it is
         // how a tabbed view keeps a list it is not showing from fetching.
-        it("fetches neither while the caller's gate is closed", async () => {
+        it("fetches nothing while the caller's gate is closed", async () => {
             setViewport(true);
             const fetchPage = listing(100);
             renderList(fetchPage, { mobile: true, enabled: false });
