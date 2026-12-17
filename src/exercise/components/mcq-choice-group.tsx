@@ -8,9 +8,11 @@ import { cn } from "../../lib/utils";
 import type { ExerciseNode } from "../lib/exercises";
 import { hasOptionImages } from "../lib/option-images";
 import { optionLetters } from "../lib/option-letters";
+import { plainText } from "../lib/passage-markup";
 import { promptDensity, promptTextClass } from "../lib/prompt-scale";
 
 import { Frame, type SubProps } from "./frame";
+import { PassageText } from "./passage-text";
 import { AddRow, EditableText, OptionImageControls, useNodeEdit } from "./exercise-edit";
 import { X } from "lucide-react";
 import { Button } from "../../components/ui/button";
@@ -97,11 +99,11 @@ export function McqChoiceGroup({ node, mode, value, onChange, lead }: SubProps<C
               mode === "result" && isWrong && "border-error bg-error-bg",
               mode === "result" && !isCorrect && !isWrong && "border-border",
             )}>
-              <RadioGroupItem value={option.id} aria-label={option.label || t("exercise.renderer.optionAria", "Option {letter}", { letter: letters[index] })} className="sr-only" />
+              <RadioGroupItem value={option.id} aria-label={plainText(option.label) || t("exercise.renderer.optionAria", "Option {letter}", { letter: letters[index] })} className="sr-only" />
               <span className={cn("grid size-7 shrink-0 place-items-center rounded-[9px] bg-muted text-[13px] font-extrabold text-ink-700", mode !== "result" && isSelected && (edit ? "bg-success text-white" : "bg-rose-600 text-white"), mode === "result" && isCorrect && "bg-success text-white")}>{letters[index]}</span>
               <span className={cn("flex min-w-0 flex-1 flex-col gap-2", pictured ? "items-center" : "items-start")}>
                 {option.image_url ? (
-                  <OptionImage url={option.image_url} alt={option.label || t("exercise.renderer.optionPicture", "Picture for option {letter}", { letter: letters[index] })} />
+                  <OptionImage url={option.image_url} alt={plainText(option.label) || t("exercise.renderer.optionPicture", "Picture for option {letter}", { letter: letters[index] })} />
                 ) : null}
                 {edit ? (
                   <EditableText
@@ -111,7 +113,7 @@ export function McqChoiceGroup({ node, mode, value, onChange, lead }: SubProps<C
                     placeholder={t("exercise.renderer.optionAria", "Option {letter}", { letter: letters[index] })}
                   />
                 ) : option.label ? (
-                  <span>{option.label}</span>
+                  <span><PassageText text={option.label} /></span>
                 ) : null}
               </span>
               {edit ? (

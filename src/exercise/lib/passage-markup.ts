@@ -167,3 +167,8 @@ function parseInto(text: string, style: Style): MarkupSpan[] {
 export function parseMarkup(text: string): MarkupSpan[] {
   return parseInto(text, {});
 }
+
+/** The text with its markup delimiters removed, for places that print plain text (aria labels, answer summaries). */
+export function plainText(text: string): string {
+  return parseMarkup(text).map((span) => span.text).join("");
+}

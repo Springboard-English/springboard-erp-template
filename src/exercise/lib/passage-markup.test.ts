@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { insertText, parseMarkup, toggleMarkup } from "./passage-markup";
+import { insertText, parseMarkup, plainText, toggleMarkup } from "./passage-markup";
 
 // The passage toolbar writes the markers so a teacher never has to type them;
 // what it writes must be exactly what `parseMarkup` reads back.
@@ -101,5 +101,13 @@ describe("parseMarkup", () => {
     expect(parseMarkup(source).map((span) => span.text).join("")).toBe(
       "A bold and an underlined word, 3 * 4, and a ______.",
     );
+  });
+});
+
+describe("plainText", () => {
+  it("drops the delimiters and keeps the words", () => {
+    expect(plainText("ab__oa__rd")).toBe("aboard");
+    expect(plainText("**a** *b* __c__")).toBe("a b c");
+    expect(plainText("no marks")).toBe("no marks");
   });
 });

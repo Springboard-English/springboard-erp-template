@@ -14,6 +14,7 @@
  * and `AttemptItem.correct` carries the verdict.
  */
 
+import { plainText } from "./passage-markup";
 import { answerSpan, spanText, wordAt } from "./error-correction";
 import {
   answerRecord,
@@ -42,7 +43,8 @@ function optionLabel(
   options: Array<{ id: string; label: string }> | undefined,
   id: string,
 ): string {
-  return options?.find((option) => option.id === id)?.label ?? id;
+  const label = options?.find((option) => option.id === id)?.label;
+  return label === undefined ? id : plainText(label);
 }
 
 /**
