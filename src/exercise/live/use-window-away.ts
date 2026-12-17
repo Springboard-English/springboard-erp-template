@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 
+import { examHasFocus, watchExamFocus } from "./window-focus";
+
 // Whether the exam window has lost the student: the tab is hidden, or the window
-// is open but focus is somewhere else. That covers a chat assistant in another
+// is open but focus is somewhere else (a frame in the page, the essay Doc,
+// still counts as here). That covers a chat assistant in another
 // window or in the browser's side panel, a snipping tool, and an app that reads
 // the screen for an assistant. The runner covers the paper while this is true
 // (`PrivacyScreen`), so what those see is a blurred page.
@@ -16,16 +19,9 @@ export function useWindowAway(enabled: boolean): boolean {
       setAway(false);
       return;
     }
-    const update = () => setAway(document.hidden || !document.hasFocus());
+    const update = () => setAway(!examHasFocus());
     update();
-    document.addEventListener("visibilitychange", update);
-    window.addEventListener("blur", update);
-    window.addEventListener("focus", update);
-    return () => {
-      document.removeEventListener("visibilitychange", update);
-      window.removeEventListener("blur", update);
-      window.removeEventListener("focus", update);
-    };
+    return watchExamFocus(update);
   }, [enabled]);
 
   return away;

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef } from "react";
 import { recordProctorEvent, type ProctorEventType } from "./api";
 import type { ExamBlockReason } from "./device-support";
 import { fromOwnWriting } from "./use-copy-guard";
+import { examHasFocus, watchExamFocus } from "./window-focus";
 
 // Client-side integrity signals for a live session, POSTed to
 // /v2/live-sessions/{sid}/proctor-events. The server applies a risk weight per
@@ -97,9 +98,8 @@ export function useProctoring(
       send("fullscreen-unsupported", { reason: unsupportedFullscreen });
     }
 
-    const onVisibility = () => setHidden(document.hidden);
-    const onBlur = () => setHidden(true);
-    const onFocus = () => setHidden(false);
+    // Focus moving into a frame in the page (the essay Doc) is not leaving it.
+    const stopWatchingFocus = watchExamFocus(() => setHidden(!examHasFocus()));
 
     // No paste listener: `use-copy-guard.ts` refuses every paste that did not
     // come from the student's own writing and reports those through the runner
@@ -123,9 +123,6 @@ export function useProctoring(
       if (document.fullscreenElement === null) send("fullscreen-exit");
     };
 
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("blur", onBlur);
-    window.addEventListener("focus", onFocus);
     // Capture phase, so a handler that stops propagation cannot hide a copy.
     document.addEventListener("copy", onCopy, true);
     document.addEventListener("cut", onCopy, true);
@@ -134,9 +131,7 @@ export function useProctoring(
 
     return () => {
       sendRef.current = null;
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("blur", onBlur);
-      window.removeEventListener("focus", onFocus);
+      stopWatchingFocus();
       document.removeEventListener("copy", onCopy, true);
       document.removeEventListener("cut", onCopy, true);
       document.removeEventListener("dragstart", onCopy, true);

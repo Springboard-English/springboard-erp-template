@@ -933,6 +933,13 @@ is an optional peer for this reason.
   type and by section task, one at a time behind pills, from the result's
   `by_skill`, `by_type` and `by_layout`. A view whose rows are missing is not
   offered. The task view shows only when some section has a task.
+- An essay answered in a Doc opens inside the runner, in a near full-screen
+  dialog framing Google's editor, on desktop Chrome and Edge
+  (`canEmbedDrive`). Phones, tablets, Safari, Firefox and Brave block Google's
+  sign-in cookies in a frame, so there it opens in a new tab as before. Both
+  carry `authuser=<sign-in email>` so the account the Doc is shared with
+  opens. Focus inside the Doc's frame counts as still in the exam for the
+  privacy screen and proctoring (`window-focus.ts`).
 - `configureLiveRunner({ playBase, homeHref, productName })` at boot: where
   the join screen and runner live (`<playBase>/<code>` and `/run`), where Home
   goes, and the product a sitting names in its tab title and AI notice.
