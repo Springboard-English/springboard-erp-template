@@ -17,7 +17,7 @@ import { type ExerciseAnswer, type SpringboardTest, fileAnswerKey } from "../lib
 import { MediaPlaybackProvider, type MediaPlayback } from "../lib/media-playback";
 import { clockSample, keepClockSample, mergeRoomWindows, type ClockSample, type WindowTimes } from "../lib/media-window";
 import { ignoreSpaceActivation } from "../lib/keyboard";
-import { AnswerFilesProvider } from "../lib/answer-files";
+import { AnswerFilesProvider, driveAccountOf } from "../lib/answer-files";
 import { useStableI18n } from "./i18n";
 import { StudentShell } from "./student-shell";
 import { AttemptExpired } from "./attempt-expired";
@@ -731,6 +731,7 @@ export function ExerciseRunner({
     paper.parts,
     answers,
     serverNow,
+    driveAccountOf(user),
   );
   // The timed part the paper stops at, waiting for the student to open it.
   const closedParts = paper.gate ? [paper.gate] : [];

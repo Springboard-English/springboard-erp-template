@@ -104,6 +104,7 @@ export function useRunAnswerFiles(
   parts: RunPart[] | undefined,
   answers: Record<string, ExerciseAnswer>,
   serverNow: () => number,
+  driveAccount: string | null = null,
 ): AnswerFiles {
   const { t } = useStableI18n();
   return useMemo<AnswerFiles>(() => {
@@ -116,6 +117,7 @@ export function useRunAnswerFiles(
       canStartRecording,
       recordingWindow: (nodeId) => partWindowFor(nodeId, paper, parts, answers),
       serverNow,
+      driveAccount,
       beginRecording: async (nodeId, contentType) => {
         if (!sessionKey || !participantKey) throw new Error(t("exercise.live.recorder.notJoined", "You’re not in this challenge yet."));
         const maxSeconds = byLink.get(nodeId)?.exercise.content?.max_seconds;
@@ -136,5 +138,5 @@ export function useRunAnswerFiles(
         };
       },
     };
-  }, [paper, canStartRecording, parts, answers, serverNow, sessionKey, participantKey, t]);
+  }, [paper, canStartRecording, parts, answers, serverNow, driveAccount, sessionKey, participantKey, t]);
 }

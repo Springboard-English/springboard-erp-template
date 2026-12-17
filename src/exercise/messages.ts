@@ -31,6 +31,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.essayDoc.ready": "Viết bài luận trong tài liệu này. Tài liệu tự lưu khi em gõ và được nộp khi em hoàn thành.",
   "exercise.essayDoc.view": "Xem Tài Liệu",
   "exercise.essayDoc.open": "Mở Tài Liệu",
+  "exercise.essayDoc.openInGoogle": "Mở Trong Google Docs",
   "exercise.speaking.stop": "Dừng Và Nộp",
   "exercise.speaking.again": "Ghi Âm Lại",
   "exercise.speaking.record": "Bắt Đầu Ghi Âm",

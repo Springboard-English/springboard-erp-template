@@ -1,14 +1,16 @@
+import { useState } from "react";
 import { CircleAlert, ExternalLink, FileText, Loader2, Lock } from "lucide-react";
 
 import { Textarea } from "../../components/ui/textarea";
 import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
-import { driveFileUrl, useAnswerFiles, type AnswerFile } from "../lib/answer-files";
+import { canEmbedDrive, driveFileUrl, useAnswerFiles, type AnswerFile } from "../lib/answer-files";
 import type { ExerciseNode } from "../lib/exercises";
 import { promptDensity, promptTextClass } from "../lib/prompt-scale";
 import { EditablePrompt } from "./exercise-edit";
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
 
+import { DocFrameDialog } from "./doc-frame-dialog";
 import { Frame, type SubProps } from "./frame";
 
 // An essay: written in the student's own Doc when the runner supplies one,
@@ -18,7 +20,8 @@ type EssayNode = Extract<ExerciseNode, { type: "essay" }>;
 /** Renders an essay question, in the student's Doc or inline. */
 export function EssayResponse({ node, mode, value, onChange }: SubProps<EssayNode>) {
   const { t } = useI18n();
-  const doc = useAnswerFiles().file(node.id);
+  const answerFiles = useAnswerFiles();
+  const doc = answerFiles.file(node.id);
   const answer = typeof value === "string" ? value : "";
   const wordCount = answer.trim() ? answer.trim().split(/\s+/).length : 0;
   const aim = node.content.min_words
@@ -29,7 +32,7 @@ export function EssayResponse({ node, mode, value, onChange }: SubProps<EssayNod
       <p className={cn(promptTextClass(promptDensity(node.content.prompt)), "text-foreground")}><EditablePrompt node={node} /></p>
       {doc ? (
         <>
-          <EssayDocCard doc={doc} />
+          <EssayDocCard doc={doc} account={answerFiles.driveAccount} />
           <p className="mt-3 text-xs font-bold text-muted-foreground">{aim}</p>
         </>
       ) : (
@@ -42,10 +45,16 @@ export function EssayResponse({ node, mode, value, onChange }: SubProps<EssayNod
   );
 }
 
-/** The student's Doc for one essay: being made, open to write in, handed in, or failed. */
-export function EssayDocCard({ doc }: { doc: AnswerFile }) {
+/**
+ * The student's Doc for one essay: being made, open to write in, handed in, or
+ * failed. Opens inside the app where the browser can frame Google's editor
+ * (`canEmbedDrive`), else in a new tab; both as `account` when given.
+ */
+export function EssayDocCard({ doc, account }: { doc: AnswerFile; account?: string | null }) {
   const { t } = useI18n();
-  const link = doc.driveFileId ? driveFileUrl(doc.driveFileId) : null;
+  const [inApp] = useState(canEmbedDrive);
+  const [open, setOpen] = useState(false);
+  const link = doc.driveFileId ? driveFileUrl(doc.driveFileId, account) : null;
   const locked = Boolean(doc.handedInAt);
   const failed = doc.status === "failed";
   const pending = !failed && (doc.status === "pending" || !link);
@@ -73,11 +82,24 @@ export function EssayDocCard({ doc }: { doc: AnswerFile }) {
           href={link}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={(event) => {
+            // Cmd, Ctrl, Shift or a middle click still opens Google in a new tab.
+            if (!inApp || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+            event.preventDefault();
+            setOpen(true);
+          }}
           className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 md:pointer-fine:min-h-9"
         >
-          <ExternalLink className="size-4" />
+          {inApp ? <FileText className="size-4" /> : <ExternalLink className="size-4" />}
           {locked ? t("exercise.essayDoc.view", "View Doc") : t("exercise.essayDoc.open", "Open Doc")}
         </a>
+      ) : null}
+      {inApp && doc.driveFileId ? (
+        <DocFrameDialog
+          file={open ? { fileId: doc.driveFileId, title: t("exercise.essayDoc.title", "Your Essay Doc") } : null}
+          account={account}
+          onClose={() => setOpen(false)}
+        />
       ) : null}
     </div>
   );
