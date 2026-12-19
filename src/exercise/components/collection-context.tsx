@@ -18,18 +18,26 @@ import { PassageText } from "./passage-text";
 import { showsWordBank } from "../lib/collection-info";
 import { SectionWordBankField } from "../import/section-info-fields";
 
-// The part/section title lines for a stub, for surfaces that show the heading
+/** The heading lines of a part or section, as `collectionHeading` reads them. */
+export interface CollectionHeading {
+  /** The part's title, or "Part" when it has none; null outside a part. */
+  part: string | null;
+  /** The part's own instruction, when it has one. */
+  partInstruction: string | null;
+  /** The section's instruction, else its title; null when neither (or no section). */
+  section: string | null;
+}
+
+// The part/section heading lines for a stub, for surfaces that show the heading
 // somewhere other than inside the question flow (the runner puts it in the top
 // bar). `part` is the paper-level label, `section` the run's instruction.
-export function collectionHeading(stub: CollectionStub | null | undefined, t: Translate): {
-  part: string | null;
-  section: string | null;
-} {
+export function collectionHeading(stub: CollectionStub | null | undefined, t: Translate): CollectionHeading {
   const part = stub?.kind === "part" ? stub : stub?.parent ?? null;
   const section = stub?.kind === "section" ? stub : null;
   return {
     part: part ? part.title || t("exercise.renderer.part", "Part") : null,
-    section: section?.instruction || section?.title || null,
+    partInstruction: part?.instruction?.trim() || null,
+    section: section?.instruction?.trim() || section?.title?.trim() || null,
   };
 }
 

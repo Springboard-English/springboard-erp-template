@@ -452,6 +452,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.live.runnerHeading.partTitle": "Tiêu đề phần",
   "exercise.live.runnerHeading.part": "Phần",
   "exercise.live.runnerHeading.section": "Mục",
+  "exercise.live.runnerHeading.instructions": "Hướng dẫn",
   "exercise.live.runnerHeading.sectionTitle": "Tiêu đề mục",
   "exercise.live.runnerHeading.sectionTitlePlaceholder": "Tiêu đề mục (không bắt buộc)",
   "exercise.live.runnerHeading.settings": "Cài đặt {name}",

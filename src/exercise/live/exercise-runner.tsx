@@ -1208,9 +1208,10 @@ export function ExerciseRunner({
   const pagePart = pagePartKey && !pageSpeaks ? paper.parts.find((part) => part.part_key === pagePartKey) : undefined;
 
   // The part/section title moves into the top bar (the in-content header is
-  // suppressed). It's a compact two-liner that expands to the full instruction
-  // on click (RunnerHeading), so nothing is lost to truncation.
-  const heading = step === "answer" && !onGatePage ? <RunnerHeading stub={stub} /> : undefined;
+  // suppressed). Its one-line columns open the full instructions on click, and
+  // by themselves once per new part or section (RunnerHeading), so nothing is
+  // lost to truncation.
+  const heading = step === "answer" && !onGatePage ? <RunnerHeading stub={stub} announce /> : undefined;
 
   // The exam is locked to fullscreen. This return path is only ever the
   // answer/review steps (submitted/score/closed return earlier), so the gate is
