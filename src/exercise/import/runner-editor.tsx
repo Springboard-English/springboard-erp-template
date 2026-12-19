@@ -303,12 +303,14 @@ export function RunnerEditor({
     [onReorder],
   );
 
-  // Each matching task keeps its own page here: the page's section settings
-  // and "Add question" act on `page.stub`, which a paired page would leave
-  // pointing at the first task only.
+  // Editing keeps each matching task on its own page: the page's section
+  // settings and "New question" act on `page.stub`, which a paired page would
+  // leave pointing at the first task only. The preview edits nothing, so it
+  // pages exactly as the student's run does.
+  const pairMatching = mode === "preview";
   const pages = useMemo<RunPage[]>(
-    () => buildPages(nodes, collectionByNode, { pairMatching: false }),
-    [nodes, collectionByNode],
+    () => buildPages(nodes, collectionByNode, { pairMatching }),
+    [nodes, collectionByNode, pairMatching],
   );
   // A jump from the question list scrolls its question into view.
   const jumpScroll = useJumpScroll();
