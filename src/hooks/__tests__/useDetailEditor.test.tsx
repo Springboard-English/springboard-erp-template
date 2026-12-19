@@ -240,4 +240,38 @@ describe("useDetailEditor", () => {
         act(() => result.current.pendingSource.discard?.());
         expect(result.current.pendingSource.items).toEqual([]);
     });
+
+    it("keeps edits made while the PATCH is in flight", async () => {
+        let release!: (record: Post) => void;
+        const patch = vi.fn(() => new Promise<Post>((resolve) => (release = resolve)));
+        const { result } = setup(post(), patch);
+        act(() => result.current.setField("title", "B"));
+        let saving!: Promise<boolean>;
+        act(() => {
+            saving = result.current.save();
+        });
+        await waitFor(() => expect(patch).toHaveBeenCalled());
+        act(() => result.current.setField("title", "C"));
+        act(() => result.current.setField("seats", "9"));
+        await act(async () => {
+            release(post({ title: "B", edited_at: "2026-01-02T00:00:00Z" }));
+            await saving;
+        });
+        expect(result.current.original).toEqual({ title: "B", seats: "2" });
+        expect(result.current.form).toEqual({ title: "C", seats: "9" });
+        expect(result.current.changes).toEqual({ title: "C", seats: 9 });
+    });
+
+    it("makes the pending source throw when the save fails, so saveAll reports it", async () => {
+        const { result } = setup(
+            post(),
+            vi.fn(async () => {
+                throw new Error("Server unavailable");
+            }),
+        );
+        act(() => result.current.setField("title", "Mine"));
+        await act(async () => {
+            await expect(result.current.pendingSource.save?.()).rejects.toThrow();
+        });
+    });
 });

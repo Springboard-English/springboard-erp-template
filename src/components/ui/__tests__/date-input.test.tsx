@@ -63,4 +63,20 @@ describe("Input date fields", () => {
     render(<Controlled initial="2026-10-27T13:05" onValue={() => undefined} type="datetime-local" />);
     expect(screen.getByRole("textbox", { name: "Start" })).toHaveProperty("value", "27/10/2026 13:05");
   });
+
+  it("does not submit the old value when an uncontrolled field holds an impossible date", () => {
+    const { container } = render(
+      <form>
+        <Input aria-label="Start" type="date" name="start" defaultValue="2026-02-28" required />
+      </form>,
+    )
+    const native = container.querySelector('input[type="date"]') as HTMLInputElement
+    const field = screen.getByRole("textbox", { name: "Start" })
+    fireEvent.focus(field)
+    fireEvent.change(field, { target: { value: "31/02/2026" } })
+    expect(native.value).toBe("")
+    expect(native.checkValidity()).toBe(false)
+    fireEvent.change(field, { target: { value: "28/02/2026" } })
+    expect(native.value).toBe("2026-02-28")
+  })
 });
