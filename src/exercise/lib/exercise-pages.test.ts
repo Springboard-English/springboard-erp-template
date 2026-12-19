@@ -103,12 +103,51 @@ describe("buildPages", () => {
     expect(pages.map((p) => p.nodeIndices)).toEqual([[0], [1]]);
   });
 
-  it("does not group a question that hangs off a part", () => {
-    // Only a SECTION groups. Two questions under one part are two pages —
-    // grouping by part would put an entire reading part on a single screen.
+  it("puts a plain part's loose questions on one page", () => {
     const part = stub({ kind: "part", appsheet_key: "part-1" });
-    const pages = pagesOf([mcq("a"), mcq("b")], { a: part, b: part });
-    expect(pages.map((p) => p.nodeIndices)).toEqual([[0], [1]]);
+    const pages = pagesOf([mcq("a"), gap("b"), shortAnswer("c")], { a: part, b: part, c: part });
+    expect(pages.map((p) => p.nodeIndices)).toEqual([[0, 1, 2]]);
+    expect(pages[0].stub).toBe(part);
+  });
+
+  it("starts a new page when the part changes", () => {
+    const one = stub({ kind: "part", appsheet_key: "part-1" });
+    const two = stub({ kind: "part", appsheet_key: "part-2" });
+    const pages = pagesOf([mcq("a"), mcq("b"), mcq("c")], { a: one, b: two, c: two });
+    expect(pages.map((p) => p.nodeIndices)).toEqual([[0], [1, 2]]);
+  });
+
+  it("keeps an essay or speaking question in a part on its own page", () => {
+    const part = stub({ kind: "part", appsheet_key: "part-1" });
+    const essay = { ...mcq("b"), type: "essay" } as ExerciseNode;
+    const speaking = { ...mcq("c"), type: "speaking" } as ExerciseNode;
+    const pages = pagesOf([mcq("a"), essay, speaking, mcq("d"), mcq("e")], {
+      a: part,
+      b: part,
+      c: part,
+      d: part,
+      e: part,
+    });
+    expect(pages.map((p) => p.nodeIndices)).toEqual([[0], [1], [2], [3, 4]]);
+  });
+
+  it("keeps a full reading test in a part on its own page", () => {
+    const part = stub({ kind: "part", appsheet_key: "part-1" });
+    const full = { ...mcq("b"), type: "reading-full-test" } as ExerciseNode;
+    const pages = pagesOf([mcq("a"), full, mcq("c")], { a: part, b: part, c: part });
+    expect(pages.map((p) => p.nodeIndices)).toEqual([[0], [1], [2]]);
+  });
+
+  it("keeps a part's sections and its loose questions on separate pages", () => {
+    const part = stub({ kind: "part", appsheet_key: "part-1" });
+    const section = stub({ appsheet_key: "sec-1", parent: part });
+    const pages = pagesOf([mcq("a"), mcq("b"), mcq("c"), mcq("d")], {
+      a: part,
+      b: section,
+      c: section,
+      d: part,
+    });
+    expect(pages.map((p) => p.nodeIndices)).toEqual([[0], [1, 2], [3]]);
   });
 
   it("starts a new page when the section changes", () => {
@@ -418,12 +457,12 @@ describe("pageLayout", () => {
 describe("a part that holds its task itself", () => {
   const map = (stubs: Record<string, CollectionStub | null>) => new Map(Object.entries(stubs));
 
-  it("pages its questions together, and loose part questions one by one", () => {
+  it("pages its questions together, and a plain part's questions together", () => {
     const cloze = stub({ appsheet_key: "part-1", kind: "part", passage: ["A {gap} b {gap}."], info: { layout: "cloze" } });
     const loose = stub({ appsheet_key: "questions", kind: "part" });
     const nodes = [gap("q1"), gap("q2"), mcq("q3"), mcq("q4")];
     const pages = buildPages(nodes, map({ q1: cloze, q2: cloze, q3: loose, q4: loose }));
-    expect(pages.map((p) => p.nodeIndices)).toEqual([[0, 1], [2], [3]]);
+    expect(pages.map((p) => p.nodeIndices)).toEqual([[0, 1], [2, 3]]);
   });
 
   it("draws a cloze from the part's own passage, with no reading column beside it", () => {

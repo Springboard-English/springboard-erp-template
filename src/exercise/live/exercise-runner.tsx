@@ -13,6 +13,7 @@ import { PaginationBar } from "../runner/pagination-bar";
 import { NotesButton } from "../runner/notes-button";
 import { ExitConfirmDialog } from "../runner/exit-confirm-dialog";
 import { buildPages, pageLayout, type RunPage } from "../lib/exercise-pages";
+import { useJumpScroll } from "../lib/use-jump-scroll";
 import { type ExerciseAnswer, type SpringboardTest, fileAnswerKey } from "../lib/exercises";
 import { MediaPlaybackProvider, type MediaPlayback } from "../lib/media-playback";
 import { clockSample, keepClockSample, mergeRoomWindows, type ClockSample, type WindowTimes } from "../lib/media-window";
@@ -497,6 +498,8 @@ export function ExerciseRunner({
     () => (test ? buildPages(test.nodes, collectionByNode) : []),
     [test, collectionByNode],
   );
+  // A jump from the question list scrolls its question into view.
+  const jumpScroll = useJumpScroll();
   // The question on screen tells the paper which part to have open and which to preload.
   useEffect(() => {
     const onScreen = pages[Math.min(pageIndex, pages.length - 1)]?.nodeIndices[0];
@@ -1004,6 +1007,8 @@ export function ExerciseRunner({
     void saveAnswers();
     setPageIndex(pageOfNode(nodeIndex));
     setStep("answer");
+    const id = test.nodes[nodeIndex]?.id;
+    if (id) jumpScroll(id);
   };
   const setAnswerFor = (nodeId: string, value: ExerciseAnswer) => {
     // A recording is recorded as the answer by its own hand-in; sending the

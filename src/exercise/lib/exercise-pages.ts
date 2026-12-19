@@ -36,8 +36,9 @@ export interface BuildPagesOptions {
  *
  * A section — a run of questions sharing one passage — is ONE page: passage on
  * the left, its questions stacked on the right, so answering doesn't mean
- * scrolling back to the passage per question. Everything else is one question
- * per page.
+ * scrolling back to the passage per question. A plain part's loose questions
+ * share one page the same way, except a question type that needs a screen of
+ * its own (`SOLO_TYPES`). A question with no collection is its own page.
  *
  * Section questions are contiguous in paper order (the invariant `reorder.ts`
  * protects), so a page extends while the section key matches the one it opened
@@ -65,23 +66,40 @@ export function taskStub(stub: CollectionStub | null | undefined): CollectionStu
   return stub.info?.layout || stub.passage?.length ? stub : null;
 }
 
-/** One page per task run, one per other question: the grouping rule above. */
+// Question types that keep a page to themselves even inside a plain part: an
+// essay's writing frame, a speaking recorder that counts the part down, and a
+// full reading test each fill the screen.
+const SOLO_TYPES = new Set<ExerciseNode["type"]>(["essay", "speaking", "reading-full-test"]);
+
+/**
+ * The key a node's page groups by: its task's collection, else its plain part.
+ * Null when the node pages alone (no collection, or a `SOLO_TYPES` question
+ * loose in a part).
+ */
+function pageKey(node: ExerciseNode, stub: CollectionStub | null): string | null {
+  const task = taskStub(stub);
+  if (task) return task.appsheet_key;
+  if (stub?.kind === "part" && !SOLO_TYPES.has(node.type)) return stub.appsheet_key;
+  return null;
+}
+
+/** One page per task run and per plain part's run of questions: the grouping rule above. */
 function sectionPages(
   nodes: ExerciseNode[],
   collectionByNode: Map<string, CollectionStub | null>,
 ): RunPage[] {
   const pages: RunPage[] = [];
+  // The group key each page opened with, parallel to `pages`.
+  const keys: (string | null)[] = [];
   nodes.forEach((node, index) => {
     const stub = collectionByNode.get(node.id) ?? null;
-    // Only a task groups (a section, or a part that owns its task); a loose
-    // question is its own page.
-    const sectionKey = taskStub(stub)?.appsheet_key ?? null;
+    const key = pageKey(node, stub);
     const last = pages[pages.length - 1];
-    const lastKey = last ? (taskStub(last.stub)?.appsheet_key ?? null) : null;
-    if (sectionKey && sectionKey === lastKey) {
+    if (key && key === keys[keys.length - 1]) {
       last.nodeIndices.push(index);
     } else {
       pages.push({ stub, nodeIndices: [index] });
+      keys.push(key);
     }
   });
   return pages;
