@@ -416,6 +416,8 @@ export function RunnerEditor({
       key={page.stub?.appsheet_key ?? pageIndex}
       stub={page.stub}
       compact={Boolean(steps)}
+      // The preview opens each part's instructions as the student's runner does.
+      announce={mode === "preview" && !steps}
       edit={
         mode === "edit" && onCollectionChange
           ? {
