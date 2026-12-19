@@ -89,6 +89,17 @@ interface EditorState<TRecord, TForm> {
 const defaultEditedAt = (record: unknown): string | null | undefined =>
     (record as { edited_at?: string | null } | null)?.edited_at;
 
+/** Whether two form values are the same, by identity or by content. */
+function sameValue(a: unknown, b: unknown): boolean {
+    if (Object.is(a, b)) return true;
+    if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+    try {
+        return JSON.stringify(a) === JSON.stringify(b);
+    } catch {
+        return false;
+    }
+}
+
 /** A Review row's value: arrays by count, empty values as "(empty)". */
 function formatChangeValue(value: unknown): string {
     if (Array.isArray(value)) return String(value.length);
@@ -123,6 +134,27 @@ export function useDetailEditor<TRecord, TForm, TPatch extends object>(
         setState({ record, original: form, form });
     }, []);
 
+    // Re-seeds from a saved record but keeps what was typed while the PATCH was
+    // in flight: a field that differs from `sent` (the form at submit time) stays.
+    const rebase = useCallback((record: TRecord, sent: TForm) => {
+        const form = optionsRef.current.toForm(record);
+        setState((current) => {
+            let merged = form;
+            if (current && typeof form === "object" && form !== null && typeof current.form === "object" && current.form !== null) {
+                const typed = current.form as Record<string, unknown>;
+                const before = sent as Record<string, unknown>;
+                const kept: Record<string, unknown> = {};
+                for (const key of Object.keys(typed)) {
+                    if (!sameValue(typed[key], before[key])) kept[key] = typed[key];
+                }
+                if (Object.keys(kept).length > 0) merged = { ...form, ...kept };
+            } else if (current && !sameValue(current.form, sent)) {
+                merged = current.form;
+            }
+            return { record, original: form, form: merged };
+        });
+    }, []);
+
     useEffect(() => {
         const data = query.data;
         if (data === undefined || data === null) return;
@@ -153,7 +185,7 @@ export function useDetailEditor<TRecord, TForm, TPatch extends object>(
             try {
                 const answered = await mutateAsync({ body, record: state.record });
                 const next = answered ?? (await optionsRef.current.query.refetch()).data;
-                if (next !== undefined && next !== null) seed(next);
+                if (next !== undefined && next !== null) rebase(next, state.form);
                 await optionsRef.current.onSaved?.(next ?? undefined);
                 return true;
             } catch (error) {
@@ -165,7 +197,7 @@ export function useDetailEditor<TRecord, TForm, TPatch extends object>(
                 return false;
             }
         },
-        [mutateAsync, resetMutation, seed, state],
+        [mutateAsync, rebase, resetMutation, state],
     );
 
     const changes = useMemo(
@@ -256,8 +288,11 @@ export function useDetailEditor<TRecord, TForm, TPatch extends object>(
             section,
             items: pendingItems,
             saving,
+            // Throw on a failed save so `saveAll` reports it; the editor's own
+            // `error` / outdated dialog already told the user, and saveAll
+            // swallows the throw without showing it again.
             save: async () => {
-                await save();
+                if (!(await save())) throw new Error("Save failed");
             },
             discard: reset,
         },

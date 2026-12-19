@@ -42,6 +42,7 @@ import {
   useLiveEvent,
   type LiveEventMessage,
   ApiError,
+  errorMessage,
 } from "../../exports";
 import {
   useParticipants,
@@ -268,6 +269,9 @@ export function ExerciseRunner({
   // keeps sending, and the attempt finishes by itself once all are confirmed.
   const [handInPending, setHandInPending] = useState(false);
   const handInPendingRef = useRef(false);
+  // A finish the server never acknowledged (offline, 5xx): the autosave retry
+  // tick sends it again, and Submit in the dialog still works meanwhile.
+  const finishRetryRef = useRef<FinishReason | null>(null);
   // "Submit answers" opens a confirmation rather than finishing the attempt —
   // see SubmitConfirmDialog for the double-tap it guards against.
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -995,6 +999,8 @@ export function ExerciseRunner({
       handInPendingRef.current = false;
       setHandInPending(false);
       void completeHandIn("submit");
+    } else if (finishRetryRef.current && !submittingRef.current) {
+      void completeHandIn(finishRetryRef.current);
     }
     return outcome;
   }
@@ -1030,6 +1036,7 @@ export function ExerciseRunner({
     // A time-up overrides a Submit that was still retrying.
     handInPendingRef.current = false;
     setHandInPending(false);
+    finishRetryRef.current = null;
     try {
       // THE FINAL SEND: only what the server has not confirmed, each tried even
       // past a failure. Re-sending the whole paper made every student in a room
@@ -1077,14 +1084,17 @@ export function ExerciseRunner({
         // figure and hands the paper in again when time really is up.
         if (reason === "timeout" && err instanceof ApiError && err.status === 409) {
           autoSubmittedRef.current = false;
+          finishRetryRef.current = null;
           clock.resync();
           return;
         }
-        // Whatever else went wrong, the student has done all they can: the list
-        // of what they handed in is their record of it.
-        setStep("submitted");
+        // The attempt is NOT finished: don't show a receipt for it. Stay on the
+        // current step and retry on the next autosave tick (or their Submit).
+        finishRetryRef.current = reason;
+        toast.error(errorMessage(err, t("exercise.live.runner.finishFailed", "Could not hand in your answers. Retrying.")), { id: "hand-in-failed" });
         return;
       }
+      finishRetryRef.current = null;
       toast.success(t("exercise.live.runner.submitted", "Answers submitted"));
       try {
         // 403 (gate closed) throws -> caught below -> plain confirmation.
