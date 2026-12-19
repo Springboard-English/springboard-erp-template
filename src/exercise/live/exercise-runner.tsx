@@ -497,6 +497,19 @@ export function ExerciseRunner({
     () => (test ? buildPages(test.nodes, collectionByNode) : []),
     [test, collectionByNode],
   );
+  // The question a jump asked for. A page can hold a whole part, so after the
+  // page turns the question is scrolled into view rather than left below.
+  const [jumpTarget, setJumpTarget] = useState<{ id: string } | null>(null);
+  useEffect(() => {
+    if (!jumpTarget) return;
+    // After the shell's own scroll reset for the new page.
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-question-id="${CSS.escape(jumpTarget.id)}"]`)
+        ?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [jumpTarget, pageIndex]);
   // The question on screen tells the paper which part to have open and which to preload.
   useEffect(() => {
     const onScreen = pages[Math.min(pageIndex, pages.length - 1)]?.nodeIndices[0];
@@ -1004,6 +1017,9 @@ export function ExerciseRunner({
     void saveAnswers();
     setPageIndex(pageOfNode(nodeIndex));
     setStep("answer");
+    const id = test.nodes[nodeIndex]?.id;
+    // A fresh object, so a second jump to the same question scrolls again.
+    if (id) setJumpTarget({ id });
   };
   const setAnswerFor = (nodeId: string, value: ExerciseAnswer) => {
     // A recording is recorded as the answer by its own hand-in; sending the
