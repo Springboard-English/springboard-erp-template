@@ -303,12 +303,14 @@ export function RunnerEditor({
     [onReorder],
   );
 
-  // Each matching task keeps its own page here: the page's section settings
-  // and "Add question" act on `page.stub`, which a paired page would leave
-  // pointing at the first task only.
+  // Editing keeps each matching task on its own page: the page's section
+  // settings and "New question" act on `page.stub`, which a paired page would
+  // leave pointing at the first task only. The preview edits nothing, so it
+  // pages exactly as the student's run does.
+  const pairMatching = mode === "preview";
   const pages = useMemo<RunPage[]>(
-    () => buildPages(nodes, collectionByNode, { pairMatching: false }),
-    [nodes, collectionByNode],
+    () => buildPages(nodes, collectionByNode, { pairMatching }),
+    [nodes, collectionByNode, pairMatching],
   );
   // A jump from the question list scrolls its question into view.
   const jumpScroll = useJumpScroll();
@@ -529,7 +531,12 @@ export function RunnerEditor({
                 open={panel === "questions"}
                 onOpenChange={(next) => setPanel(next ? "questions" : null)}
                 collectionByNode={collectionByNode}
-                actions={navActions?.(page.stub, () => setPanel(null))}
+                // The selected question's task: on a paired preview page,
+                // `page.stub` is only the first task's.
+                actions={navActions?.(
+                  (selected ? collectionByNode.get(selected.id) : undefined) ?? page.stub,
+                  () => setPanel(null),
+                )}
                 states="keys"
                 // With a flow's steps, the count is the current step's status up there instead.
                 hideCount={Boolean(steps)}
