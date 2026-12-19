@@ -47,6 +47,7 @@ import { cn } from "../../lib/utils";
 import type { EditorChange, SaveTask } from "./editor-changes";
 import { retypedNode } from "./exercise-draft";
 import { sectionOf } from "./test-structure";
+import { useJumpScroll } from "../lib/use-jump-scroll";
 
 // The question editor IS the student runner.
 //
@@ -309,6 +310,8 @@ export function RunnerEditor({
     () => buildPages(nodes, collectionByNode, { pairMatching: false }),
     [nodes, collectionByNode],
   );
+  // A jump from the question list scrolls its question into view.
+  const jumpScroll = useJumpScroll();
   const selectedIndex = Math.max(0, nodes.findIndex((node) => node.id === selectedId));
   const pageIndex = Math.max(0, pages.findIndex((page) => page.nodeIndices.includes(selectedIndex)));
   const page = pages[pageIndex];
@@ -517,7 +520,12 @@ export function RunnerEditor({
                 test={test}
                 answers={keyed}
                 currentIndex={selectedIndex}
-                onJump={(index) => (nodes[index] ? onSelect(nodes[index].id) : undefined)}
+                onJump={(index) => {
+                  const node = nodes[index];
+                  if (!node) return;
+                  onSelect(node.id);
+                  jumpScroll(node.id);
+                }}
                 open={panel === "questions"}
                 onOpenChange={(next) => setPanel(next ? "questions" : null)}
                 collectionByNode={collectionByNode}
