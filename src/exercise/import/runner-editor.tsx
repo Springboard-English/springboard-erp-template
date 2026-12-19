@@ -531,7 +531,12 @@ export function RunnerEditor({
                 open={panel === "questions"}
                 onOpenChange={(next) => setPanel(next ? "questions" : null)}
                 collectionByNode={collectionByNode}
-                actions={navActions?.(page.stub, () => setPanel(null))}
+                // The selected question's task: on a paired preview page,
+                // `page.stub` is only the first task's.
+                actions={navActions?.(
+                  (selected ? collectionByNode.get(selected.id) : undefined) ?? page.stub,
+                  () => setPanel(null),
+                )}
                 states="keys"
                 // With a flow's steps, the count is the current step's status up there instead.
                 hideCount={Boolean(steps)}
