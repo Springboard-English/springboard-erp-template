@@ -171,7 +171,15 @@ export function GappedTextSection({
             {chunks ? (
               chunks.map((chunk, index) => (
                 <span key={index}>
-                  <span className="whitespace-pre-wrap">{chunkText(index, chunk)}</span>
+                  <span className="whitespace-pre-wrap">
+                    {/* A paragraph in full is a block, which ends its line
+                        itself: the newline after its marker would add an
+                        empty line below it. */}
+                    {chunkText(
+                      index,
+                      !onTextChange && index > 0 && isFull(index - 1, withSelect) ? chunk.replace(/^\r?\n/, "") : chunk,
+                    )}
+                  </span>
                   {index < nodes.length
                     ? slot(nodes[index].id, gapSlot(index, placeholder, withSelect), isFull(index, withSelect))
                     : null}
