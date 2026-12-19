@@ -14,7 +14,9 @@ import {
   DragOverlay,
   KeyboardSensor,
   PointerSensor,
+  closestCenter,
   pointerWithin,
+  type CollisionDetection,
   useDraggable,
   useDroppable,
   useSensor,
@@ -65,6 +67,13 @@ export interface DropItem {
 export type DropMode = "drag" | "select";
 
 const POOL_ID = "__pool__";
+
+/**
+ * Under the pointer for a mouse or touch drag; the nearest target for a
+ * keyboard drag, which has no pointer, so `pointerWithin` alone finds nothing.
+ */
+const collision: CollisionDetection = (args) =>
+  args.pointerCoordinates ? pointerWithin(args) : closestCenter(args);
 
 /**
  * Below this container width the slots become selects.
@@ -290,7 +299,8 @@ export function ParagraphDrop({
    * wants to be big) and a select in the other (which draws itself).
    */
   renderSlots: (
-    slot: (slotId: string, content: ReactNode) => ReactNode,
+    /** `block`: the content is a block (a paragraph in full), not inline. */
+    slot: (slotId: string, content: ReactNode, block?: boolean) => ReactNode,
     mode: DropMode,
   ) => ReactNode;
   disabled?: boolean;
@@ -416,7 +426,7 @@ export function ParagraphDrop({
         <TapContext.Provider value={{ armed, place }}>
         <DndContext
           sensors={sensors}
-          collisionDetection={pointerWithin}
+          collisionDetection={collision}
           onDragStart={(event: DragStartEvent) => {
             const item = itemById.get(String(event.active.id));
             if (!item) return;
@@ -449,8 +459,8 @@ export function ParagraphDrop({
           <div className="mx-auto grid max-w-[98rem] items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] @3xl:gap-6 @7xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
             <div className="min-w-0">
               {renderSlots(
-                (slotId, content) => (
-                  <Slot key={slotId} id={slotId}>
+                (slotId, content, block) => (
+                  <Slot key={slotId} id={slotId} className={block ? "block" : undefined}>
                     {content}
                   </Slot>
                 ),
@@ -615,6 +625,73 @@ function optionText(item: DropItem, placedIn: string | null, t: Translate): stri
 }
 
 /**
+ * A placed paragraph in full at its slot: the letter chip, the text, and a
+ * "remove" link when the answer can still change. `grip` carries the drag
+ * handle's props when the card can be picked up again.
+ */
+function PlacedParagraph({
+  item,
+  onClear,
+  grip,
+}: {
+  item: DropItem;
+  onClear?: () => void;
+  grip?: { ref: (node: HTMLElement | null) => void; props: Record<string, unknown>; dragging: boolean };
+}) {
+  const { t } = useI18n();
+  return (
+    <span className="flex min-w-0 flex-1 items-start gap-2 rounded-xl border-2 border-mint-500 bg-mint-bg p-2.5 text-left text-base leading-7">
+      {/* The drag handle is the card's body, not the whole card, so "remove"
+          is not a button nested inside another button. */}
+      <span
+        ref={grip?.ref}
+        {...grip?.props}
+        className={cn(
+          "flex min-w-0 flex-1 items-start gap-2",
+          grip && "cursor-grab active:cursor-grabbing",
+          grip?.dragging && "opacity-40",
+        )}
+      >
+        {/* Only the grip and letter block touch scrolling: a finger on the
+            text scrolls the passage, which cancels the drag. */}
+        <span className={cn("flex shrink-0 items-start gap-2", grip && "touch-none")}>
+          {grip ? <GripVertical className="mt-1.5 size-4 shrink-0 text-muted-foreground" /> : null}
+          <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-lg bg-mint-500 text-xs leading-none font-extrabold text-white">
+            {item.letter}
+          </span>
+        </span>
+        <span className="min-w-0 flex-1 whitespace-pre-wrap text-justify text-foreground">{item.label}</span>
+      </span>
+      {onClear ? (
+        <button
+          type="button"
+          // Kept from the slot, which would otherwise place a tapped paragraph here.
+          onClick={(event) => {
+            event.stopPropagation();
+            onClear();
+          }}
+          className={`${touchHitArea} relative mt-0.5 shrink-0 text-xs font-bold text-mint-700 underline-offset-2 hover:underline`}
+        >
+          {t("exercise.renderer.remove", "remove")}
+        </button>
+      ) : null}
+    </span>
+  );
+}
+
+/** A placed paragraph that can be dragged on to another slot or back to the pool. */
+function DraggablePlaced({ item, onClear }: { item: DropItem; onClear?: () => void }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: item.id });
+  return (
+    <PlacedParagraph
+      item={item}
+      onClear={onClear}
+      grip={{ ref: setNodeRef, props: { ...attributes, ...listeners }, dragging: isDragging }}
+    />
+  );
+}
+
+/**
  * What a filled slot shows: the letter, and — in select mode — the control that
  * fills it.
  *
@@ -627,15 +704,26 @@ export function SlotContent({
   placeholder,
   onClear,
   disabled,
+  showText = false,
 }: {
   item: DropItem | undefined;
   placeholder: string;
   onClear?: () => void;
   disabled?: boolean;
+  /**
+   * A filled slot shows the paragraph's whole text, not just its letter, so a
+   * gapped text reads through as a passage once its gaps are filled. Ignored
+   * where a select is drawn.
+   */
+  showText?: boolean;
 }) {
   const { t } = useI18n();
   const picker = useContext(PickerContext);
   const slotId = useContext(SlotIdContext);
+  const tap = useContext(TapContext);
+  // The editor keeps every paragraph in the pool, so a placed one is already a
+  // draggable there; a second with the same id would confuse dnd-kit.
+  const editing = Boolean(useExerciseEditor());
 
   // A review or a teacher preview is read-only, and a disabled select is a
   // worse way to show a settled answer than the chip below.
@@ -682,6 +770,15 @@ export function SlotContent({
       <span className="inline-flex min-h-9 min-w-[10rem] items-center rounded-xl border-2 border-dashed border-border bg-muted/40 px-3 py-1 text-xs font-bold text-muted-foreground">
         {placeholder}
       </span>
+    );
+  }
+  if (showText) {
+    // Drag mode has a DndContext around it (TapContext marks it), so a placed
+    // paragraph can be picked up again and moved to another gap or the pool.
+    return tap && !disabled && !editing ? (
+      <DraggablePlaced item={item} onClear={onClear} />
+    ) : (
+      <PlacedParagraph item={item} onClear={disabled ? undefined : onClear} />
     );
   }
   return (

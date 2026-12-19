@@ -114,19 +114,34 @@ export function GappedTextSection({
 
   // `placeholder` doubles as the select's empty option in select mode, so the
   // instruction has to match the control the student is actually looking at.
-  const gapSlot = (index: number, placeholder: string) => (
-    <span className="mx-1 inline-flex items-center gap-1.5 align-middle">
-      <QuestionMarker node={nodes[index]} number={numbers[index]} />
-      <SlotContent
-        item={itemById.get(assignment[nodes[index].id] ?? "")}
-        placeholder={placeholder}
-        disabled={mode !== "practice"}
-        onClear={() => onChange(nodes[index].id, null)}
-      />
-      {/* The gap's question settings, after its slot. */}
-      <QuestionSettingsButton node={nodes[index]} number={numbers[index]} />
-    </span>
-  );
+  // A filled gap shows its paragraph in full, as its own block in the passage,
+  // except where the gap is a select: that stays inline and the full text is in
+  // the list under the passage.
+  const isFull = (index: number, withSelect: boolean) =>
+    Boolean(assignment[nodes[index].id] && itemById.has(assignment[nodes[index].id] ?? "")) && !withSelect;
+  const gapSlot = (index: number, placeholder: string, withSelect: boolean) => {
+    const item = itemById.get(assignment[nodes[index].id] ?? "");
+    const inFull = isFull(index, withSelect);
+    return (
+      <span
+        className={cn(
+          "gap-1.5",
+          inFull ? "my-2 flex items-start" : "mx-1 inline-flex items-center align-middle",
+        )}
+      >
+        <QuestionMarker node={nodes[index]} number={numbers[index]} className={inFull ? "mt-2.5" : undefined} />
+        <SlotContent
+          item={item}
+          placeholder={placeholder}
+          disabled={mode !== "practice"}
+          onClear={() => onChange(nodes[index].id, null)}
+          showText={inFull}
+        />
+        {/* The gap's question settings, after its slot. */}
+        <QuestionSettingsButton node={nodes[index]} number={numbers[index]} />
+      </span>
+    );
+  };
 
   return (
     <ParagraphDrop
@@ -140,9 +155,10 @@ export function GappedTextSection({
       selectPoolLabel={t("exercise.renderer.poolChooseGap", "Paragraphs · choose one at each gap")}
       renderSlots={(slot, dropMode) => {
         // Only where a select is genuinely rendered — a read-only review keeps
-        // the chip and its old wording, whichever presentation it is in.
+        // the old wording, and shows each placed paragraph in full.
+        const withSelect = dropMode === "select" && mode === "practice";
         const placeholder =
-          dropMode === "select" && mode === "practice"
+          withSelect
             ? t("exercise.renderer.choosePlaceholder", "choose…")
             : t("exercise.renderer.dropParagraph", "drop a paragraph");
         return (
@@ -155,9 +171,17 @@ export function GappedTextSection({
             {chunks ? (
               chunks.map((chunk, index) => (
                 <span key={index}>
-                  <span className="whitespace-pre-wrap">{chunkText(index, chunk)}</span>
+                  <span className="whitespace-pre-wrap">
+                    {/* A paragraph in full is a block, which ends its line
+                        itself: the newline after its marker would add an
+                        empty line below it. */}
+                    {chunkText(
+                      index,
+                      !onTextChange && index > 0 && isFull(index - 1, withSelect) ? chunk.replace(/^\r?\n/, "") : chunk,
+                    )}
+                  </span>
                   {index < nodes.length
-                    ? slot(nodes[index].id, gapSlot(index, placeholder))
+                    ? slot(nodes[index].id, gapSlot(index, placeholder, withSelect), isFull(index, withSelect))
                     : null}
                 </span>
               ))
@@ -171,7 +195,7 @@ export function GappedTextSection({
                   <p className="whitespace-pre-wrap">{text}</p>
                 ) : null}
                 {nodes.map((node, index) => (
-                  <div key={node.id}>{slot(node.id, gapSlot(index, placeholder))}</div>
+                  <div key={node.id}>{slot(node.id, gapSlot(index, placeholder, withSelect), isFull(index, withSelect))}</div>
                 ))}
               </div>
             )}
