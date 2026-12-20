@@ -779,16 +779,17 @@ export function ExerciseRunner({
   }, [jumpToPart, sessionExercises, test, pages]);
 
   // The timed part whose clock is running holds the student: every way off its
-  // pages is shut until the clock ends. Re-read each second while one runs, and
-  // whenever the paper's stamps change.
+  // pages is shut until the clock ends. Re-read when the paper's stamps change
+  // and once more just after the running part's deadline.
   const [lockNow, setLockNow] = useState(() => serverNow());
   useEffect(() => setLockNow(serverNow()), [paper.parts, serverNow]);
   const lockedPart = runningTimedPart(paper.parts, lockNow);
+  const lockEndsAt = lockedPart?.deadline_at ? Date.parse(lockedPart.deadline_at) : null;
   useEffect(() => {
-    if (!lockedPart) return;
-    const id = window.setInterval(() => setLockNow(serverNow()), 1000);
-    return () => window.clearInterval(id);
-  }, [lockedPart?.part_key, serverNow]);
+    if (lockEndsAt === null) return;
+    const id = window.setTimeout(() => setLockNow(serverNow()), Math.max(0, lockEndsAt - serverNow()) + 250);
+    return () => window.clearTimeout(id);
+  }, [lockEndsAt, serverNow]);
   const partOfNode = useCallback(
     (nodeId: string) => sessionExercises?.find((item) => item.exercise_key === nodeId)?.part_key,
     [sessionExercises],

@@ -39,10 +39,10 @@ describe("runningTimedPart", () => {
 
 describe("pageInLockedPart", () => {
   const partOf = (id: string) => ({ a: "s", b: "s", c: "w" })[id];
-  it("allows only pages wholly inside the running part", () => {
+  it("allows only pages holding a question of the running part", () => {
     const locked = part("s");
     expect(pageInLockedPart(locked, ["a", "b"], partOf)).toBe(true);
-    expect(pageInLockedPart(locked, ["a", "c"], partOf)).toBe(false);
+    expect(pageInLockedPart(locked, ["c"], partOf)).toBe(false);
     expect(pageInLockedPart(locked, undefined, partOf)).toBe(false);
   });
   it("allows everything with no running part", () => {

@@ -16,8 +16,8 @@ export function runningTimedPart(parts: RunPart[], nowMs: number): RunPart | nul
 }
 
 /**
- * Whether a page may be shown while `locked` runs: every question on it is in
- * that part. Pages past the loaded paper (a part's gate, the review) never are.
+ * Whether a page may be shown while `locked` runs: it holds a question of that
+ * part. Pages past the loaded paper (a part's gate, the review) never do.
  */
 export function pageInLockedPart(
   locked: RunPart | null,
@@ -26,5 +26,5 @@ export function pageInLockedPart(
 ): boolean {
   if (!locked) return true;
   if (!nodeIds?.length) return false;
-  return nodeIds.every((id) => partOf(id) === locked.part_key);
+  return nodeIds.some((id) => partOf(id) === locked.part_key);
 }
