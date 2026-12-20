@@ -35,7 +35,7 @@ export function FullscreenGate({
           </p>
           <p className="text-sm font-semibold text-muted-foreground">
             {started
-              ? t("exercise.live.fullscreen.leftBody", "You left fullscreen. Re-enter to continue — leaving the test is recorded.")
+              ? t("exercise.live.fullscreen.leftBody", "You left fullscreen. Your test is still running and your answers are saved. Re-enter to continue. Leaving the test is recorded.")
               : t("exercise.live.fullscreen.body", "Fullscreen keeps the test distraction-free. Your answers are saved as you go.")}
           </p>
         </div>

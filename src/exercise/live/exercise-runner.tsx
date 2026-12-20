@@ -31,6 +31,7 @@ import { FullscreenGate } from "./fullscreen-gate";
 import { RetakeButton } from "./retake-button";
 import { PendingPaper } from "./pending-paper";
 import { PartClock, TimedPartGates } from "./timed-part-gates";
+import { checkMicrophone, partNeedsMicrophone, type MicrophoneCheck } from "./microphone-check";
 import { RunnerHeading } from "./runner-heading";
 import { AttemptResultView } from "./attempt-result-view";
 import { RunFacts } from "./run-facts";
@@ -744,10 +745,22 @@ export function ExerciseRunner({
   const closedParts = paper.gate ? [paper.gate] : [];
   // After a part opens and the paper comes back with its questions, go to the first.
   const [jumpToPart, setJumpToPart] = useState<string | null>(null);
-  /** Opens a timed part, starting its clock, then lands on its first question. */
-  const openTimedPart = (partKey: string) => {
+  /**
+   * Opens a timed part, starting its clock, then lands on its first question.
+   * A speaking part gets the microphone first, so the browser's prompt (which
+   * leaves fullscreen) comes before the clock runs, never in the middle of it.
+   */
+  const openTimedPart = async (partKey: string): Promise<MicrophoneCheck> => {
+    const part = paper.parts.find((entry) => entry.part_key === partKey);
+    if (part && partNeedsMicrophone(part)) {
+      const check = await checkMicrophone();
+      if (check !== "ok") return check;
+      // The prompt took the page out of fullscreen; the press may still carry the gesture to go back.
+      if (fullscreenSupported && !fullscreenExempt.exempt && !deviceBlockReason) void enterFullscreen();
+    }
     paper.openPart(partKey);
     setJumpToPart(partKey);
+    return "ok";
   };
   useEffect(() => {
     if (!jumpToPart || !test) return;
