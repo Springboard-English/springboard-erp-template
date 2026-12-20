@@ -970,12 +970,13 @@ hunt row wraps: the number, the marked words and the buttons share a line, and
 the fix box takes the line under them. Pressing the eraser leaves the active row
 where it is.
 
-- **On, the toggle stores `DELETE_FIX` (`Ø`)** as the fix, a sign nobody types
-  on the way to a word, and the box shows
-  "Delete these words" instead of the typed text. Off clears the fix.
+- **On, the toggle stores an explicit `fix: ""` (`DELETE_FIX`)**, and the box
+  shows "Delete these words" instead of the typed text. Off drops the fix.
+- **A missing fix is never a delete.** Clearing the typed box drops the `fix`
+  field rather than leaving `""`, and a new pick keeps an explicit `""`.
 - **`fixAccepted` mirrors the API's grading.** A key that accepts a delete sign
-  also takes any other sign, nothing typed on the right words, or a delete word
-  followed by the marked words ("remove but"). `isCorrectAnswer` and the result
+  also takes an explicit `""`, any other sign, or a delete word followed by the
+  marked words ("remove but"). A missing fix, or spaces, is a blank answer. `isCorrectAnswer` and the result
   screen both use it, so they agree with the API's mark.
 - **The delete signs are listed twice**, in `lib/error-correction.ts` and in the
   API's `grading.py`. Keys use a narrower set than students: "none" and

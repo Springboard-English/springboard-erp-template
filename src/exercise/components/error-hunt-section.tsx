@@ -152,7 +152,8 @@ export function ErrorHuntSection({
       const node = nodes[change.row];
       const { fix } = answerOf(node);
       // The typed correction stays whatever happens to the words.
-      const next = { ...spanAnswerFields(change.span), ...(fix ? { fix } : {}) };
+      // An explicit "" is the Delete toggle's fix, so it survives a new pick.
+      const next = { ...spanAnswerFields(change.span), ...(fix !== undefined ? { fix } : {}) };
       onChange(node.id, Object.keys(next).length ? next : null);
     }
     setActiveRowId(nodes[nextActive]?.id ?? null);
@@ -348,9 +349,12 @@ export function ErrorHuntSection({
                   disabled={mode !== "practice" || record.fix === DELETE_FIX}
                   placeholder={t("exercise.renderer.correctForm", "Correct form")}
                   onFocus={() => setActiveRowId(node.id)}
-                  onChange={(event) =>
-                    onChange(node.id, { ...record, fix: event.target.value })
-                  }
+                  onChange={(event) => {
+                    // Clearing the box drops the fix: an empty one is the Delete toggle's.
+                    const next: Record<string, string> = { ...record, fix: event.target.value };
+                    if (!event.target.value) delete next.fix;
+                    onChange(node.id, next);
+                  }}
                   className="h-11 w-full"
                 />
               </AnswerStack>
@@ -389,7 +393,7 @@ export function ErrorHuntSection({
                   type="button"
                   aria-label={t("exercise.renderer.clearMistake", "Clear mistake {n}", { n: numbers[index] })}
                   title={t("exercise.renderer.clearAnswer", "Clear this answer")}
-                  disabled={!word && !record.fix}
+                  disabled={!word && record.fix === undefined}
                   onClick={() => {
                     onChange(node.id, null);
                     setActiveRowId(node.id);

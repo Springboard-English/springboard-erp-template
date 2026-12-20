@@ -186,13 +186,20 @@ describe("deletion fixes", () => {
   });
 
   it("accepts any way of saying delete, as the API grades it", () => {
-    const fixes = [undefined, "", "x", "Omit", "-", "Ø", "bỏ", "remove", "none",
+    const fixes = ["", "x", "Omit", "-", "Ø", "bỏ", "remove", "none",
       'remove "but"', 'remove "but "', "“remove but”", "bỏ but", DELETE_FIX];
     for (const fix of fixes) {
       expect(isDeletionFix(fix, "but")).toBe(true);
       expect(fixAccepted(fix, deletion, { error: "but", pickOk: true })).toBe(true);
     }
     expect(isDeletionFix("remove and", "but")).toBe(false);
+  });
+
+  it("never reads a missing fix, or spaces, as a delete", () => {
+    expect(DELETE_FIX).toBe("");
+    expect(isDeletionFix(undefined, "but")).toBe(false);
+    expect(isDeletionFix("  ", "but")).toBe(false);
+    expect(fixAccepted(undefined, deletion, { error: "but", pickOk: true })).toBe(false);
   });
 
   it("keeps the apostrophes inside the marked words", () => {
@@ -209,6 +216,7 @@ describe("deletion fixes", () => {
     expect(fixAccepted(undefined, deletion, { error: "but", pickOk: false })).toBe(false);
     expect(fixAccepted("  ", deletion, { error: "but", pickOk: false })).toBe(false);
     expect(fixAccepted(undefined, [""], { error: "but", pickOk: false })).toBe(false);
+    // An explicit delete on the wrong words is still a right fix (a half mark).
     expect(fixAccepted(DELETE_FIX, deletion, { error: "but", pickOk: false })).toBe(true);
   });
 

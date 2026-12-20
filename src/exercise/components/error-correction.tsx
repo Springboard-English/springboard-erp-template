@@ -48,14 +48,15 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
   const fixOk =
     accepted_answers !== undefined &&
     fixAccepted(record.fix, accepted_answers, { error, caseSensitive: case_sensitive, pickOk });
-  // The Delete toggle stands in for typing: on, the fix is DELETE_FIX.
-  const deleting = fix === DELETE_FIX;
+  // The Delete toggle stands in for typing: on, the fix is an explicit "".
+  const deleting = record.fix === DELETE_FIX;
 
-  const emit = (next: { pick?: WordSpan | null; fix?: string }) => {
+  // `fix: null` drops the fix; DELETE_FIX ("") is kept, as the delete itself.
+  const emit = (next: { pick?: WordSpan | null; fix?: string | null }) => {
     const nextPick = next.pick !== undefined ? next.pick : picked;
-    const nextFix = next.fix !== undefined ? next.fix : fix;
+    const nextFix = next.fix !== undefined ? next.fix : record.fix;
     const merged: Record<string, string> = spanAnswerFields(nextPick);
-    if (nextFix) merged.fix = nextFix;
+    if (nextFix !== null && nextFix !== undefined) merged.fix = nextFix;
     onChange?.(merged);
   };
 
@@ -121,7 +122,7 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
             value={deleting ? t("exercise.renderer.deleted", "Delete these words") : fix}
             placeholder={node.content.placeholder ?? t("exercise.renderer.typeCorrection", "Type the correction")}
             disabled={mode !== "practice" || deleting}
-            onChange={(event) => emit({ fix: event.target.value })}
+            onChange={(event) => emit({ fix: event.target.value || null })}
             className={cn(
               "w-full font-bold",
               deleting && "italic",
@@ -136,7 +137,7 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
               variant={deleting ? "default" : "outline"}
               size="sm"
               aria-pressed={deleting}
-              onClick={() => emit({ fix: deleting ? "" : DELETE_FIX })}
+              onClick={() => emit({ fix: deleting ? null : DELETE_FIX })}
             >
               <Eraser className="size-4" />
               {t("exercise.renderer.deleteWords", "Delete")}

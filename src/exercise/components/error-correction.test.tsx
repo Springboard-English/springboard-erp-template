@@ -43,4 +43,16 @@ describe("ErrorCorrection's Delete toggle", () => {
     expect(screen.getByRole("button", { name: /delete/i }).getAttribute("aria-pressed")).toBe("false");
     expect((screen.getByDisplayValue("omit") as HTMLInputElement).disabled).toBe(false);
   });
+
+  it("drops the fix when the typed box is cleared, so it is not a delete", () => {
+    const onChange = renderWith({ pick: "4", pick_end: "7", fix: "a" });
+    fireEvent.change(screen.getByDisplayValue("a"), { target: { value: "" } });
+    expect(onChange).toHaveBeenCalledWith({ pick: "4", pick_end: "7" });
+  });
+
+  it("keeps the delete when the marked words change", () => {
+    const onChange = renderWith({ pick: "4", pick_end: "7", fix: DELETE_FIX });
+    fireEvent.click(screen.getByText("She"));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ fix: DELETE_FIX }));
+  });
 });

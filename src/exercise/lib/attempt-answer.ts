@@ -153,6 +153,8 @@ export function formatAnswer(
       if (picked) parts.push({ label: "Marked", value: picked });
       const fix = (record.fix ?? "").trim();
       if (fix) parts.push({ label: "Corrected to", value: fix });
+      // An explicit "" is the runner's Delete toggle.
+      else if (record.fix === "") parts.push({ label: "Corrected to", value: "(delete)" });
       return parts.length ? { kind: "pairs", value: parts } : NONE;
     }
   }
