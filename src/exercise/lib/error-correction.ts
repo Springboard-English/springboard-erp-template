@@ -225,3 +225,52 @@ export function relocateError(sentence: string, error: string): number | null {
   );
   return phrase ? phrase.offset : null;
 }
+
+// What a key or a student writes for "delete the marked words", as the API's
+// grading.py `_DELETE_SIGNS` lists them; keep the two in step.
+const DELETE_SIGNS = new Set([
+  "", "x", "omit", "-", "ø", "none", "remove", "delete", "bỏ", "bỏ trống", "xóa", "xoá",
+]);
+// Words that name the deletion before the marked words: "remove but".
+const DELETE_VERBS = new Set(["omit", "remove", "delete", "bỏ", "xóa", "xoá"]);
+
+/** The fix the runner's Delete toggle stores: a sign every deletion key accepts. */
+export const DELETE_FIX = "omit";
+
+/** Whether a key's fix is to delete the marked words: it accepts a delete sign. */
+export function isDeletionKey(accepted: readonly string[]): boolean {
+  return accepted.some((answer) => DELETE_SIGNS.has(answer.trim().toLowerCase()));
+}
+
+/** Whether a typed fix says "delete": nothing, a delete sign, or a delete word
+ * followed by the marked `error` ("remove but"). */
+export function isDeletionFix(fix: string, error: string | undefined): boolean {
+  const text = fix.trim().toLowerCase().replace(/["']/g, "");
+  if (DELETE_SIGNS.has(text)) return true;
+  const space = text.search(/\s/);
+  if (space < 0 || error === undefined) return false;
+  return (
+    DELETE_VERBS.has(text.slice(0, space)) &&
+    text.slice(space).trim() === error.trim().toLowerCase()
+  );
+}
+
+/**
+ * Whether a typed fix is accepted, as the API grades it: an accepted answer, or
+ * on a deletion key any way of saying delete. Typing nothing says "delete" only
+ * when `pickOk`; alone it is a blank answer.
+ */
+export function fixAccepted(
+  fix: string,
+  accepted: readonly string[],
+  options: { error?: string; caseSensitive?: boolean; pickOk: boolean },
+): boolean {
+  const norm = (value: string) =>
+    options.caseSensitive ? value.trim() : value.trim().toLowerCase();
+  if (accepted.some((answer) => norm(answer) === norm(fix))) return true;
+  return (
+    isDeletionKey(accepted) &&
+    isDeletionFix(fix, options.error) &&
+    (options.pickOk || fix.trim() !== "")
+  );
+}

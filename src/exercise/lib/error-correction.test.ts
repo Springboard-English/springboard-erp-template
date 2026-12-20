@@ -10,6 +10,10 @@ import {
   toggleSpanWord,
   tokenizeSentence,
   wordAt,
+  DELETE_FIX,
+  fixAccepted,
+  isDeletionFix,
+  isDeletionKey,
 } from "./error-correction";
 
 // The offset is the whole grading contract for error-correction: the teacher
@@ -165,5 +169,34 @@ describe("pickMatchesMark", () => {
   it("is false with no key or no pick", () => {
     expect(pickMatchesMark({ pick: "4", pick_end: "13" }, undefined, "will goes")).toBe(false);
     expect(pickMatchesMark({}, 4, "will goes")).toBe(false);
+  });
+});
+
+describe("deletion fixes", () => {
+  const deletion = ["x", "omit"];
+
+  it("reads a key as a deletion when it accepts a delete sign", () => {
+    expect(isDeletionKey(deletion)).toBe(true);
+    expect(isDeletionKey([""])).toBe(true);
+    expect(isDeletionKey(["has"])).toBe(false);
+  });
+
+  it("accepts any way of saying delete, as the API grades it", () => {
+    for (const fix of ["", "x", "Omit", "-", "bỏ", "remove", "none", 'remove "but"', "bỏ but", DELETE_FIX]) {
+      expect(isDeletionFix(fix, "but")).toBe(true);
+      expect(fixAccepted(fix, deletion, { error: "but", pickOk: true })).toBe(true);
+    }
+    expect(isDeletionFix("remove and", "but")).toBe(false);
+  });
+
+  it("never fixes an error that needs a word with a delete", () => {
+    expect(fixAccepted(DELETE_FIX, ["has"], { error: "have", pickOk: true })).toBe(false);
+    expect(fixAccepted("", ["has"], { error: "have", pickOk: true })).toBe(false);
+  });
+
+  it("counts nothing typed as a delete only on the right words", () => {
+    expect(fixAccepted("", deletion, { error: "but", pickOk: false })).toBe(false);
+    expect(fixAccepted("  ", deletion, { error: "but", pickOk: false })).toBe(false);
+    expect(fixAccepted(DELETE_FIX, deletion, { error: "but", pickOk: false })).toBe(true);
   });
 });

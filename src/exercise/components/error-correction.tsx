@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil } from "lucide-react";
+import { Eraser, Pencil } from "lucide-react";
 
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -7,6 +7,9 @@ import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import {
   answerSpan,
+  DELETE_FIX,
+  fixAccepted,
+  isDeletionKey,
   markSpan,
   pickMatchesMark,
   spanAnswerFields,
@@ -41,10 +44,12 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
   // Present only when the reader is allowed the key (teacher / gated result).
   const { error, error_offset, accepted_answers, case_sensitive } = node.content;
   const marked = markSpan(sentence, error_offset, error);
-  const norm = (v: string) => (case_sensitive ? v.trim() : v.trim().toLowerCase());
   const pickOk = pickMatchesMark(record, error_offset, error);
   const fixOk =
-    accepted_answers !== undefined && accepted_answers.some((a) => norm(a) === norm(fix));
+    accepted_answers !== undefined &&
+    fixAccepted(fix, accepted_answers, { error, caseSensitive: case_sensitive, pickOk });
+  // The Delete toggle stands in for typing: on, the fix is DELETE_FIX.
+  const deleting = fix === DELETE_FIX;
 
   const emit = (next: { pick?: WordSpan | null; fix?: string }) => {
     const nextPick = next.pick !== undefined ? next.pick : picked;
@@ -109,19 +114,35 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
           <p className="text-xs font-extrabold text-muted-foreground">
             {t("exercise.renderer.yourCorrection", "Your correction")}
           </p>
-          <AnswerStack node={node} className="max-w-xs">
+          <div className="flex flex-wrap items-center gap-2">
+          <AnswerStack node={node} className="w-full max-w-xs">
           <Input
             {...EXAM_FIELD_PROPS}
-            value={fix}
+            value={deleting ? t("exercise.renderer.deleted", "Delete these words") : fix}
             placeholder={node.content.placeholder ?? t("exercise.renderer.typeCorrection", "Type the correction")}
-            disabled={mode !== "practice"}
+            disabled={mode !== "practice" || deleting}
             onChange={(event) => emit({ fix: event.target.value })}
             className={cn(
               "w-full font-bold",
+              deleting && "italic",
               showResult && (fixOk ? "border-success bg-success-bg text-mint-700" : "border-error bg-error-bg text-error"),
             )}
           />
           </AnswerStack>
+          {mode === "practice" ? (
+            // Some mistakes are fixed by removing the words, which has nothing to type.
+            <Button
+              type="button"
+              variant={deleting ? "default" : "outline"}
+              size="sm"
+              aria-pressed={deleting}
+              onClick={() => emit({ fix: deleting ? "" : DELETE_FIX })}
+            >
+              <Eraser className="size-4" />
+              {t("exercise.renderer.deleteWords", "Delete")}
+            </Button>
+          ) : null}
+          </div>
         </div>
 
         {showResult ? (
@@ -134,7 +155,9 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
             <p className={fixOk ? "text-mint-700" : "text-error"}>
               {fixOk
                 ? t("exercise.renderer.correctionAccepted", "Your correction is accepted.")
-                : t("exercise.renderer.expected", "Expected: {answer}", { answer: accepted_answers?.[0] ?? "" })}
+                : accepted_answers !== undefined && isDeletionKey(accepted_answers)
+                  ? t("exercise.renderer.expectedDelete", "Expected: delete these words")
+                  : t("exercise.renderer.expected", "Expected: {answer}", { answer: accepted_answers?.[0] ?? "" })}
             </p>
           </div>
         ) : null}

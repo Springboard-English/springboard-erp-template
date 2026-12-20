@@ -1,5 +1,5 @@
 import { PASSAGE_TEXT_INLINE, SECTION_MARKER } from "../lib/type-scale";
-import { X } from "lucide-react";
+import { Eraser, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Input } from "../../components/ui/input";
@@ -7,6 +7,7 @@ import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import {
   answerSpan,
+  DELETE_FIX,
   pickMatchesMark,
   spanAnswerFields,
   spanText,
@@ -337,8 +338,12 @@ export function ErrorHuntSection({
               <AnswerStack node={node} className="min-w-0 flex-1">
                 <Input
                   {...EXAM_FIELD_PROPS}
-                  value={record.fix ?? ""}
-                  disabled={mode !== "practice"}
+                  value={
+                    record.fix === DELETE_FIX
+                      ? t("exercise.renderer.deleted", "Delete these words")
+                      : (record.fix ?? "")
+                  }
+                  disabled={mode !== "practice" || record.fix === DELETE_FIX}
                   placeholder={t("exercise.renderer.correctForm", "Correct form")}
                   onFocus={() => setActiveRowId(node.id)}
                   onChange={(event) =>
@@ -347,6 +352,30 @@ export function ErrorHuntSection({
                   className="h-11 w-full"
                 />
               </AnswerStack>
+              {mode === "practice" && (
+                // Some mistakes are fixed by removing the words, which has nothing to type.
+                <button
+                  type="button"
+                  aria-pressed={record.fix === DELETE_FIX}
+                  aria-label={t("exercise.renderer.deleteMistake", "Delete the words of mistake {n}", { n: numbers[index] })}
+                  title={t("exercise.renderer.deleteWordsHint", "Fix it by deleting these words")}
+                  onClick={() => {
+                    const next: Record<string, string> = { ...record };
+                    if (record.fix === DELETE_FIX) delete next.fix;
+                    else next.fix = DELETE_FIX;
+                    onChange(node.id, next);
+                    setActiveRowId(node.id);
+                  }}
+                  className={cn(
+                    "grid size-11 shrink-0 place-items-center rounded-lg transition-colors md:pointer-fine:size-9",
+                    record.fix === DELETE_FIX
+                      ? "bg-lav-500 text-white"
+                      : "text-muted-foreground hover:bg-lav-bg hover:text-lav-700",
+                  )}
+                >
+                  <Eraser className="size-4" />
+                </button>
+              )}
               {/* The question's settings, before the row's clear. */}
               {editor && mode === "practice" ? <QuestionSettingsButton node={node} number={numbers[index]} /> : null}
               {mode === "practice" && (
