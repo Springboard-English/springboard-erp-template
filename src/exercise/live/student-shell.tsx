@@ -148,7 +148,10 @@ export function StudentShell({
   return (
     <div
       ref={rootRef}
-      className={cn("flex flex-col overflow-hidden bg-background", fill ? "h-full" : "h-dvh", exam && "notranslate")}
+      // `overflow-clip`, not `hidden`: a hidden box can still be scrolled, and
+      // focusing a control past its edge (Next on a 320px phone) slid the whole
+      // runner sideways, cutting off the left of every option.
+      className={cn("flex flex-col overflow-clip bg-background", fill ? "h-full" : "h-dvh", exam && "notranslate")}
       translate={exam ? "no" : undefined}
       data-exam-paper={exam ? "" : undefined}
     >
