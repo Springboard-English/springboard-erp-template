@@ -981,9 +981,10 @@ where it is.
 - **`fixAccepted` mirrors the grading.** `isCorrectAnswer` and the result screen
   both use it, so they agree with the API's mark.
 - **The editor saves `""` for this field.** In the runner editor's accepted
-  answers, "Deleting these words is right" adds or drops `""`. A new blank row
-  stays in the editor until typed into, so it never reaches the key as a stray
-  `""`. The answer-key check accepts `""` and drops rows of only spaces. The
+  answers, "Deleting these words is right" adds or drops `""`, always first. A
+  blank row, there or in the page's "Add Another" stack, stays in the editor
+  until typed into, so it never reaches the key as a stray `""`; a cleared row
+  keeps its place. Saving drops rows of only spaces and keeps `""`. The answer-key check accepts `""` and drops rows of only spaces. The
   runner editor's Delete toggle writes `""` first, and a first answer of `""`
   shows as the toggle on. A released key shows `""` as "(delete)".
 - The result line for a deletion key reads "Expected: delete these words",

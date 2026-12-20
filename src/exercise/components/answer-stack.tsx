@@ -38,20 +38,35 @@ export function AnswerStack({
   const [open, setOpen] = useState(false);
   // The line to focus once it renders: a newly added one.
   const [focusAt, setFocusAt] = useState<number | null>(null);
+  // An error correction's "" is the delete sign, so its blank lines stay here
+  // until typed into, and never reach the key as a stray "".
+  const [blanks, setBlanks] = useState(0);
   if (!edit) return <>{children}</>;
 
+  const deletion = node.type === "error-correction";
   const accepted = node.content.accepted_answers ?? [];
-  const extras = accepted.slice(1);
+  const extras = deletion ? [...accepted.slice(1), ...Array<string>(blanks).fill("")] : accepted.slice(1);
   const write = (next: string[]) => edit({ accepted_answers: next.length ? next : undefined });
+  // Writes the lines under the box; an error correction holds its blank ones back.
+  const writeExtras = (next: string[]) => {
+    if (!deletion) {
+      write([accepted[0] ?? "", ...next]);
+      return;
+    }
+    setBlanks(next.filter((answer) => !answer.trim()).length);
+    write([...accepted.slice(0, 1), ...next.filter((answer) => answer.trim())]);
+  };
   const add = () => {
-    write([accepted[0] ?? "", ...extras, ""]);
+    if (deletion) setBlanks(blanks + 1);
+    else write([accepted[0] ?? "", ...extras, ""]);
     setFocusAt(extras.length);
   };
   const close = () => {
     setOpen(false);
     setFocusAt(null);
+    setBlanks(0);
     // Blank lines go when it closes; the first answer stays as typed.
-    if (extras.some((answer) => !answer.trim())) {
+    if (!deletion && extras.some((answer) => !answer.trim())) {
       write([accepted[0] ?? "", ...extras.filter((answer) => answer.trim())]);
     }
   };
@@ -82,7 +97,7 @@ export function AnswerStack({
             value={answer}
             placeholder={t("exercise.edit.otherAnswer", "Another accepted answer")}
             aria-label={t("exercise.edit.otherAnswerNo", "Accepted answer {n}", { n: index + 2 })}
-            onChange={(event) => write([accepted[0] ?? "", ...extras.map((a, i) => (i === index ? event.target.value : a))])}
+            onChange={(event) => writeExtras(extras.map((a, i) => (i === index ? event.target.value : a)))}
             onKeyDown={(event) => {
               if (event.key === "Enter" && index === extras.length - 1) {
                 event.preventDefault();
@@ -94,7 +109,7 @@ export function AnswerStack({
           <button
             type="button"
             onMouseDown={keepFocus}
-            onClick={() => write([accepted[0] ?? "", ...extras.filter((_, i) => i !== index)])}
+            onClick={() => writeExtras(extras.filter((_, i) => i !== index))}
             aria-label={t("exercise.edit.removeAnswer", "Remove this answer")}
             className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >

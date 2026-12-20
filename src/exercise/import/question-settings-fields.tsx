@@ -29,6 +29,12 @@ import { cn } from "../../lib/utils";
 
 type Content = Record<string, unknown>;
 
+/** Whether `rows`, blanks dropped, are exactly `words`, in order. */
+function sameWords(rows: string[], words: string[]): boolean {
+  const typed = rows.filter((row) => row.trim());
+  return typed.length === words.length && typed.every((row, i) => row === words[i]);
+}
+
 // The select's value for "no root": a Select item can't carry an empty value.
 const NO_ROOT = "__none__";
 
@@ -57,10 +63,11 @@ export function AcceptedAnswers({
   // An error correction's "" is the delete sign, so its blank rows live here
   // until typed into, and never reach the key as a stray "".
   const deletion = node.type === "error-correction";
-  const [blankRows, setBlankRows] = useState(0);
   const deleteOn = deletion && answers.includes(DELETE_FIX);
-  const words = deletion ? answers.filter((answer) => answer !== DELETE_FIX) : answers;
-  const rows = deletion ? [...words, ...Array<string>(blankRows).fill("")] : answers;
+  const words = deletion ? answers.filter((answer) => answer.trim()) : answers;
+  // The rows as typed, blanks in place, so clearing one doesn't shift the rest.
+  const [localRows, setLocalRows] = useState<string[]>(words);
+  const rows = deletion && sameWords(localRows, words) ? localRows : words;
   const shown = rows.length ? rows : [""];
   // Writes the rows; for an error correction, keeps the delete sign and holds blanks back.
   const writeRows = (next: string[]) => {
@@ -68,8 +75,8 @@ export function AcceptedAnswers({
       onChange(patch(node, { accepted_answers: next }));
       return;
     }
-    setBlankRows(next.filter((answer) => answer === "").length);
-    const typed = next.filter((answer) => answer !== "");
+    setLocalRows(next);
+    const typed = next.filter((answer) => answer.trim());
     onChange(patch(node, { accepted_answers: deleteOn ? [DELETE_FIX, ...typed] : typed }));
   };
   const root = "root" in node.content ? node.content.root : undefined;
@@ -133,7 +140,7 @@ export function AcceptedAnswers({
         type="button"
         size="sm"
         variant="outline"
-        onClick={() => (deletion ? setBlankRows(blankRows + 1) : writeRows([...answers, ""]))}
+        onClick={() => (deletion ? setLocalRows([...shown, ""]) : writeRows([...answers, ""]))}
       >
         <Plus className="size-4" />
         {t("exercise.import.extractCard.addAnswer", "Add Accepted Answer")}

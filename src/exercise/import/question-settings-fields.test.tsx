@@ -49,4 +49,14 @@ describe("AcceptedAnswers on an error correction", () => {
     fireEvent.change(screen.getByDisplayValue("has"), { target: { value: "" } });
     expect(written(onChange)).toEqual([""]);
   });
+
+  it("keeps a cleared row in place, so typing on doesn't edit the next word", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(<AcceptedAnswers node={node(["has", "had"])} onChange={onChange} />);
+    fireEvent.change(screen.getByDisplayValue("has"), { target: { value: "" } });
+    expect(written(onChange)).toEqual(["had"]);
+    rerender(<AcceptedAnswers node={node(["had"])} onChange={onChange} />);
+    const boxes = screen.getAllByRole("textbox") as HTMLInputElement[];
+    expect(boxes.map((box) => box.value)).toEqual(["", "had"]);
+  });
 });
