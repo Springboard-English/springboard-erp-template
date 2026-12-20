@@ -64,6 +64,17 @@ describe("answerFromKey / keyFromAnswer", () => {
     expect(answerFromKey(next)).toEqual({ pick: "4", pick_end: "8", fix: "has" });
   });
 
+  it("a teacher's Delete toggle writes the delete sign, not an empty key", () => {
+    const node = {
+      ...base,
+      type: "error-correction",
+      content: { sentence: "She but went.", placeholder: "", accepted_answers: [] },
+    } as ExerciseNode;
+    const next = keyFromAnswer(node, { pick: "4", pick_end: "7", fix: "" });
+    if (next.type !== "error-correction") throw new Error("type");
+    expect(next.content.accepted_answers).toEqual(["x"]);
+  });
+
   it("a hunt's pick is measured in the passage and stores its sentence", () => {
     const text = "It was fine. She have been here.";
     const node = { ...base, type: "error-correction", content: { sentence: "", placeholder: "", accepted_answers: ["has"] } } as ExerciseNode;

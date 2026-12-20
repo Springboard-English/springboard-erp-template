@@ -259,7 +259,8 @@ export function isDeletionKey(accepted: readonly unknown[]): boolean {
 /** Whether a fix says "delete": an explicit "", a delete sign, or a delete word
  * followed by the marked `error` ("remove but"). A missing fix doesn't. */
 export function isDeletionFix(fix: string | undefined, error: string | undefined): boolean {
-  if (fix === undefined) return false;
+  // A saved answer may hold null or another non-string; it is no fix.
+  if (typeof fix !== "string") return false;
   if (fix === DELETE_FIX) return true;
   const text = unquote(fix.trim().toLowerCase());
   if (DELETE_SIGNS.has(text)) return true;
@@ -273,19 +274,20 @@ export function isDeletionFix(fix: string | undefined, error: string | undefined
 
 /**
  * Whether a fix is accepted, as the API grades it: an accepted answer, or on a
- * deletion key any way of saying delete. A missing fix, or spaces, is accepted
- * only when `pickOk`; alone it is a blank answer. An explicit "" is a delete.
+ * deletion key any way of saying delete. A missing fix, or spaces, is never
+ * accepted; an explicit "" is a delete.
  */
 export function fixAccepted(
   fix: string | undefined,
   accepted: readonly string[],
-  options: { error?: string; caseSensitive?: boolean; pickOk: boolean },
+  options: { error?: string; caseSensitive?: boolean },
 ): boolean {
   const norm = (value: string) =>
     options.caseSensitive ? value.trim() : value.trim().toLowerCase();
-  const said =
-    (fix !== undefined && accepted.some((answer) => norm(answer) === norm(fix))) ||
-    (isDeletionKey(accepted) && isDeletionFix(fix, options.error));
-  const blank = fix === undefined || (fix !== DELETE_FIX && fix.trim() === "");
-  return said && (options.pickOk || !blank);
+  // A missing fix, or spaces, is blank: it never matches, even a key of "".
+  if (typeof fix !== "string" || (fix !== DELETE_FIX && fix.trim() === "")) return false;
+  return (
+    accepted.some((answer) => norm(answer) === norm(fix)) ||
+    (isDeletionKey(accepted) && isDeletionFix(fix, options.error))
+  );
 }

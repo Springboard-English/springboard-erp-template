@@ -1,4 +1,4 @@
-import { answerSpan, spanText } from "./error-correction";
+import { answerSpan, DELETE_FIX, spanText } from "./error-correction";
 import { markFromParagraph } from "./error-hunt";
 import { answerRecord, rootedAnswer, type ExerciseAnswer, type ExerciseNode } from "./exercises";
 
@@ -91,7 +91,11 @@ export function keyFromAnswer(
       const span = answerSpan(text, record);
       const content = {
         ...node.content,
-        accepted_answers: withFirstAnswer(node.content.accepted_answers, record.fix ?? ""),
+        // The Delete toggle's explicit "" writes the delete sign; a missing fix clears.
+        accepted_answers: withFirstAnswer(
+          node.content.accepted_answers,
+          record.fix === DELETE_FIX ? "x" : (record.fix ?? ""),
+        ),
         error: span ? spanText(text, span) : undefined,
         error_offset: span ? span.start : undefined,
       };

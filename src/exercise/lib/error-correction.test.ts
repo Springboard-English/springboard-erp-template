@@ -190,7 +190,7 @@ describe("deletion fixes", () => {
       'remove "but"', 'remove "but "', "“remove but”", "bỏ but", DELETE_FIX];
     for (const fix of fixes) {
       expect(isDeletionFix(fix, "but")).toBe(true);
-      expect(fixAccepted(fix, deletion, { error: "but", pickOk: true })).toBe(true);
+      expect(fixAccepted(fix, deletion, { error: "but" })).toBe(true);
     }
     expect(isDeletionFix("remove and", "but")).toBe(false);
   });
@@ -199,7 +199,7 @@ describe("deletion fixes", () => {
     expect(DELETE_FIX).toBe("");
     expect(isDeletionFix(undefined, "but")).toBe(false);
     expect(isDeletionFix("  ", "but")).toBe(false);
-    expect(fixAccepted(undefined, deletion, { error: "but", pickOk: true })).toBe(false);
+    expect(fixAccepted(undefined, deletion, { error: "but" })).toBe(false);
   });
 
   it("keeps the apostrophes inside the marked words", () => {
@@ -208,16 +208,17 @@ describe("deletion fixes", () => {
   });
 
   it("never fixes an error that needs a word with a delete", () => {
-    expect(fixAccepted(DELETE_FIX, ["has"], { error: "have", pickOk: true })).toBe(false);
-    expect(fixAccepted("", ["has"], { error: "have", pickOk: true })).toBe(false);
+    expect(fixAccepted(DELETE_FIX, ["has"], { error: "have" })).toBe(false);
+    expect(fixAccepted("", ["has"], { error: "have" })).toBe(false);
   });
 
-  it("counts nothing typed as a fix only on the right words", () => {
-    expect(fixAccepted(undefined, deletion, { error: "but", pickOk: false })).toBe(false);
-    expect(fixAccepted("  ", deletion, { error: "but", pickOk: false })).toBe(false);
-    expect(fixAccepted(undefined, [""], { error: "but", pickOk: false })).toBe(false);
-    // An explicit delete on the wrong words is still a right fix (a half mark).
-    expect(fixAccepted(DELETE_FIX, deletion, { error: "but", pickOk: false })).toBe(true);
+  it("never accepts a blank fix, even on a key of an empty string", () => {
+    expect(fixAccepted(undefined, deletion, { error: "but" })).toBe(false);
+    expect(fixAccepted("  ", deletion, { error: "but" })).toBe(false);
+    expect(fixAccepted(undefined, [""], { error: "but" })).toBe(false);
+    expect(fixAccepted("  ", [""], { error: "but" })).toBe(false);
+    expect(fixAccepted(null as unknown as string, deletion, { error: "but" })).toBe(false);
+    expect(fixAccepted(DELETE_FIX, [""], { error: "but" })).toBe(true);
+    expect(fixAccepted(DELETE_FIX, deletion, { error: "but" })).toBe(true);
   });
-
 });

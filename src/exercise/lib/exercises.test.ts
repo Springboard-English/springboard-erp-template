@@ -108,6 +108,17 @@ describe("grading a node whose answer key was withheld", () => {
     expect(isCorrectAnswer(node, "has")).toBe(false);
   });
 
+  it("grades a deletion on an explicit empty fix, never on a missing one", () => {
+    const node = {
+      id: "e", type: "error-correction", skillTag: "vocab-grammar",
+      title: "t", instruction: "i", points: 1,
+      content: { sentence: "She but went.", placeholder: "", error: "but", error_offset: 4, accepted_answers: [""] },
+    } as unknown as ExerciseNode;
+    expect(isCorrectAnswer(node, { pick: "4", pick_end: "7", fix: "" })).toBe(true);
+    expect(isCorrectAnswer(node, { pick: "4", pick_end: "7" })).toBe(false);
+    expect(isCorrectAnswer(node, { pick: "4", pick_end: "7", fix: "  " })).toBe(false);
+  });
+
   it("grades a banked word-formation on the root pick and the word", () => {
     const node = {
       id: "w", type: "gap-filling", skillTag: "vocab-grammar",

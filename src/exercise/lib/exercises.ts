@@ -386,7 +386,6 @@ export function isCorrectAnswer(node: ExerciseNode, answer: ExerciseAnswer) {
     const fixOk = fixAccepted(record.fix, accepted_answers, {
       error,
       caseSensitive: case_sensitive,
-      pickOk,
     });
     return pickOk && fixOk;
   }
