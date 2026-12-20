@@ -185,40 +185,31 @@ describe("deletion fixes", () => {
     expect(isDeletionKey([null])).toBe(false);
   });
 
-  it("accepts any way of saying delete, as the API grades it", () => {
-    const fixes = ["", "x", "Omit", "-", "Ø", "bỏ", "remove", "none",
-      'remove "but"', 'remove "but "', "“remove but”", "bỏ but", DELETE_FIX];
-    for (const fix of fixes) {
-      expect(isDeletionFix(fix, "but")).toBe(true);
-      expect(fixAccepted(fix, deletion, { error: "but" })).toBe(true);
-    }
-    expect(isDeletionFix("remove and", "but")).toBe(false);
-  });
-
-  it("never reads a missing fix, or spaces, as a delete", () => {
+  it("takes an explicit empty fix as removed on any deletion key", () => {
     expect(DELETE_FIX).toBe("");
-    expect(isDeletionFix(undefined, "but")).toBe(false);
-    expect(isDeletionFix("  ", "but")).toBe(false);
-    expect(fixAccepted(undefined, deletion, { error: "but" })).toBe(false);
+    for (const key of [["x"], ["omit"], ["-"], ["Ø"], ["bỏ"], ["xóa"], [""]]) {
+      expect(fixAccepted(DELETE_FIX, key)).toBe(true);
+    }
   });
 
-  it("keeps the apostrophes inside the marked words", () => {
-    expect(isDeletionFix("remove don't", "don't")).toBe(true);
-    expect(isDeletionFix("remove it's", "its")).toBe(false);
+  it("reads nothing but an explicit empty fix as removed, as grading.py does", () => {
+    for (const fix of [undefined, null, "  ", "Ø", "bỏ", "none", "remove", "omitted", "remove but"]) {
+      expect(isDeletionFix(fix)).toBe(false);
+      expect(fixAccepted(fix as string | undefined, deletion)).toBe(false);
+    }
   });
 
-  it("never fixes an error that needs a word with a delete", () => {
-    expect(fixAccepted(DELETE_FIX, ["has"], { error: "have" })).toBe(false);
-    expect(fixAccepted("", ["has"], { error: "have" })).toBe(false);
+  it("still matches a typed fix against the key exactly", () => {
+    expect(fixAccepted("Omit", deletion)).toBe(true);
+  });
+
+  it("never fixes an error that needs a word with an empty fix", () => {
+    expect(fixAccepted(DELETE_FIX, ["has"])).toBe(false);
   });
 
   it("never accepts a blank fix, even on a key of an empty string", () => {
-    expect(fixAccepted(undefined, deletion, { error: "but" })).toBe(false);
-    expect(fixAccepted("  ", deletion, { error: "but" })).toBe(false);
-    expect(fixAccepted(undefined, [""], { error: "but" })).toBe(false);
-    expect(fixAccepted("  ", [""], { error: "but" })).toBe(false);
-    expect(fixAccepted(null as unknown as string, deletion, { error: "but" })).toBe(false);
-    expect(fixAccepted(DELETE_FIX, [""], { error: "but" })).toBe(true);
-    expect(fixAccepted(DELETE_FIX, deletion, { error: "but" })).toBe(true);
+    expect(fixAccepted(undefined, [""])).toBe(false);
+    expect(fixAccepted("  ", [""])).toBe(false);
+    expect(fixAccepted(DELETE_FIX, [""])).toBe(true);
   });
 });

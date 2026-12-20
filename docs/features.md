@@ -974,12 +974,13 @@ where it is.
   shows "Delete these words" instead of the typed text. Off drops the fix.
 - **A missing fix is never a delete.** Clearing the typed box drops the `fix`
   field rather than leaving `""`, and a new pick keeps an explicit `""`.
-- **`fixAccepted` mirrors the API's grading.** A key that accepts a delete sign
-  also takes an explicit `""`, any other sign, or a delete word followed by the
-  marked words ("remove but"). A missing fix, or spaces, is a blank answer. `isCorrectAnswer` and the result
-  screen both use it, so they agree with the API's mark.
-- **The delete signs are listed twice**, in `lib/error-correction.ts` and in the
-  API's `grading.py`. Keys use a narrower set than students: "none" and
-  "remove" can be a key's real correction. Change both files together.
+- **Only an explicit `""` says removed**, as the API's `grading.py` rules. A
+  typed `Ø`, "bỏ", "none" or "remove" is not a delete; it is right only if it
+  matches the key exactly. A missing fix, or spaces, is a blank answer.
+- **`fixAccepted` mirrors the grading.** `isCorrectAnswer` and the result screen
+  both use it, so they agree with the API's mark.
+- **A deletion key is one that accepts a delete sign** (`x`, `omit`, `-`, `Ø`,
+  `bỏ`, `xóa` or `""`), listed in `lib/error-correction.ts` and in `grading.py`;
+  change both together. In the teacher editor the toggle writes a key of `""`.
 - The result line for a deletion key reads "Expected: delete these words",
   not the key's `x`.

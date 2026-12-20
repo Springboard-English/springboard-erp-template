@@ -32,7 +32,8 @@ export function answerFromKey(node: ExerciseNode): ExerciseAnswer {
         record.pick = String(error_offset);
         record.pick_end = String(error_offset + error.length);
       }
-      if (accepted_answers?.[0]) record.fix = accepted_answers[0];
+      // A key of "" is a delete, shown as the Delete toggle on.
+      if (accepted_answers?.[0] !== undefined) record.fix = accepted_answers[0];
       return Object.keys(record).length ? record : null;
     }
     case "essay":
@@ -91,11 +92,11 @@ export function keyFromAnswer(
       const span = answerSpan(text, record);
       const content = {
         ...node.content,
-        // The Delete toggle's explicit "" writes the delete sign; a missing fix clears.
-        accepted_answers: withFirstAnswer(
-          node.content.accepted_answers,
-          record.fix === DELETE_FIX ? "x" : (record.fix ?? ""),
-        ),
+        // The Delete toggle's explicit "" is kept as the key; a missing fix clears.
+        accepted_answers:
+          record.fix === DELETE_FIX
+            ? [DELETE_FIX, ...(node.content.accepted_answers ?? []).slice(1)]
+            : withFirstAnswer(node.content.accepted_answers, record.fix ?? ""),
         error: span ? spanText(text, span) : undefined,
         error_offset: span ? span.start : undefined,
       };

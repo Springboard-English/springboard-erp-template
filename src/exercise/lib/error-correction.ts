@@ -230,24 +230,11 @@ export function relocateError(sentence: string, error: string): number | null {
 // `_DELETE_KEY_SIGNS` lists them; keep the two in step. Words that can be a
 // real correction ("none", "remove") are not here, so such a key stays literal.
 const DELETE_KEY_SIGNS = new Set(["", "x", "omit", "-", "ø", "bỏ", "xóa", "xoá"]);
-// What a student types for it, as `_DELETE_SIGNS` lists them. An explicit ""
-// (DELETE_FIX) is a delete too; a missing fix or spaces are not.
-const DELETE_SIGNS = new Set(
-  [...DELETE_KEY_SIGNS, "none", "remove", "delete", "bỏ trống"].filter((sign) => sign !== ""),
-);
-// Words that name the deletion before the marked words: "remove but".
-const DELETE_VERBS = new Set(["omit", "remove", "delete", "bỏ", "xóa", "xoá"]);
-// Quotes a student may put around the fix or the marked words.
-const QUOTES = /^["'“”‘’]+|["'“”‘’]+$/g;
 
-/** The fix the runner's Delete toggle stores: an explicit "". Clearing a typed
- * fix drops the field instead, so a missing fix never reads as a delete. */
+/** The fix the runner's Delete toggle stores, and the only one that says the
+ * marked words are removed: an explicit "". Clearing a typed fix drops the
+ * field instead, so a missing fix never reads as removed. */
 export const DELETE_FIX = "";
-
-/** `value` without quotes or spaces around it, as Python's `.strip(q).strip()`. */
-function unquote(value: string): string {
-  return value.replace(QUOTES, "").trim();
-}
 
 /** Whether a key's fix is to delete the marked words: it accepts a key sign. */
 export function isDeletionKey(accepted: readonly unknown[]): boolean {
@@ -256,31 +243,20 @@ export function isDeletionKey(accepted: readonly unknown[]): boolean {
   );
 }
 
-/** Whether a fix says "delete": an explicit "", a delete sign, or a delete word
- * followed by the marked `error` ("remove but"). A missing fix doesn't. */
-export function isDeletionFix(fix: string | undefined, error: string | undefined): boolean {
-  // A saved answer may hold null or another non-string; it is no fix.
-  if (typeof fix !== "string") return false;
-  if (fix === DELETE_FIX) return true;
-  const text = unquote(fix.trim().toLowerCase());
-  if (DELETE_SIGNS.has(text)) return true;
-  const space = text.search(/\s/);
-  if (space < 0 || error === undefined) return false;
-  return (
-    DELETE_VERBS.has(text.slice(0, space)) &&
-    unquote(text.slice(space).trim()) === error.trim().toLowerCase()
-  );
+/** Whether a fix says "removed": only an explicit "", as grading.py rules. A
+ * missing fix, spaces or a typed sign such as "Ø" or "bỏ" never do. */
+export function isDeletionFix(fix: unknown): boolean {
+  return fix === DELETE_FIX;
 }
 
 /**
- * Whether a fix is accepted, as the API grades it: an accepted answer, or on a
- * deletion key any way of saying delete. A missing fix, or spaces, is never
- * accepted; an explicit "" is a delete.
+ * Whether a fix is accepted, as the API grades it: an exact accepted answer,
+ * or an explicit "" on a deletion key. A missing fix, or spaces, never is.
  */
 export function fixAccepted(
   fix: string | undefined,
   accepted: readonly string[],
-  options: { error?: string; caseSensitive?: boolean },
+  options: { caseSensitive?: boolean } = {},
 ): boolean {
   const norm = (value: string) =>
     options.caseSensitive ? value.trim() : value.trim().toLowerCase();
@@ -288,6 +264,6 @@ export function fixAccepted(
   if (typeof fix !== "string" || (fix !== DELETE_FIX && fix.trim() === "")) return false;
   return (
     accepted.some((answer) => norm(answer) === norm(fix)) ||
-    (isDeletionKey(accepted) && isDeletionFix(fix, options.error))
+    (isDeletionKey(accepted) && isDeletionFix(fix))
   );
 }

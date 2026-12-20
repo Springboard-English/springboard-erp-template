@@ -383,10 +383,7 @@ export function isCorrectAnswer(node: ExerciseNode, answer: ExerciseAnswer) {
     if (accepted_answers === undefined || error_offset === undefined) return false;
     const record = answerRecord(answer);
     const pickOk = pickMatchesMark(record, error_offset, error);
-    const fixOk = fixAccepted(record.fix, accepted_answers, {
-      error,
-      caseSensitive: case_sensitive,
-    });
+    const fixOk = fixAccepted(record.fix, accepted_answers, { caseSensitive: case_sensitive });
     return pickOk && fixOk;
   }
   if (node.type === "true-false-not-given") {
