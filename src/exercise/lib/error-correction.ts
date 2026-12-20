@@ -236,11 +236,17 @@ const DELETE_KEY_SIGNS = new Set(["", "x", "omit", "-", "ø", "bỏ", "xóa", "x
  * field instead, so a missing fix never reads as removed. */
 export const DELETE_FIX = "";
 
-/** Whether a key's fix is to delete the marked words: it accepts a key sign. */
+/** The sign the teacher editor's Delete toggle writes into a key. */
+export const KEY_DELETE_SIGN = "x";
+
+/** Whether a key's fix is to delete the marked words: it accepts a written
+ * sign, or every answer is "". A blank row beside a word ("has", "") is not. */
 export function isDeletionKey(accepted: readonly unknown[]): boolean {
-  return accepted.some(
-    (answer) => typeof answer === "string" && DELETE_KEY_SIGNS.has(answer.trim().toLowerCase()),
-  );
+  const signs = accepted
+    .filter((answer): answer is string => typeof answer === "string")
+    .map((answer) => answer.trim().toLowerCase());
+  if (signs.some((sign) => sign !== "" && DELETE_KEY_SIGNS.has(sign))) return true;
+  return accepted.length > 0 && signs.length === accepted.length && signs.every((sign) => sign === "");
 }
 
 /** Whether a fix says "removed": only an explicit "", as grading.py rules. A
@@ -263,7 +269,8 @@ export function fixAccepted(
   // A missing fix, or spaces, is blank: it never matches, even a key of "".
   if (typeof fix !== "string" || (fix !== DELETE_FIX && fix.trim() === "")) return false;
   return (
-    accepted.some((answer) => norm(answer) === norm(fix)) ||
+    // A blank key row matches nothing; "" is a delete, judged by the key.
+    accepted.some((answer) => norm(answer) !== "" && norm(answer) === norm(fix)) ||
     (isDeletionKey(accepted) && isDeletionFix(fix))
   );
 }

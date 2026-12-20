@@ -981,6 +981,8 @@ where it is.
   both use it, so they agree with the API's mark.
 - **A deletion key is one that accepts a delete sign** (`x`, `omit`, `-`, `Ø`,
   `bỏ`, `xóa` or `""`), listed in `lib/error-correction.ts` and in `grading.py`;
-  change both together. In the teacher editor the toggle writes a key of `""`.
+  change both together. A blank row beside a word (`["has", ""]`) is not a
+  deletion key, and a blank row never matches. In the teacher editor the toggle
+  writes `x` into the key, and a deletion key shows as the toggle on.
 - The result line for a deletion key reads "Expected: delete these words",
   not the key's `x`.

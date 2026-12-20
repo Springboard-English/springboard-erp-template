@@ -183,6 +183,9 @@ describe("deletion fixes", () => {
     expect(isDeletionKey(["none"])).toBe(false);
     expect(isDeletionKey(["remove"])).toBe(false);
     expect(isDeletionKey([null])).toBe(false);
+    // A blank row beside a word is not a deletion key.
+    expect(isDeletionKey(["has", ""])).toBe(false);
+    expect(fixAccepted(DELETE_FIX, ["has", ""])).toBe(false);
   });
 
   it("takes an explicit empty fix as removed on any deletion key", () => {
