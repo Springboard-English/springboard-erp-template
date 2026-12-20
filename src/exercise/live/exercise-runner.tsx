@@ -260,6 +260,11 @@ export function ExerciseRunner({
   const { isFullscreen, supported: fullscreenSupported, enter: enterFullscreen, exit: exitFullscreen } =
     useFullscreen();
   const [everFullscreen, setEverFullscreen] = useState(false);
+  // A paper with a speaking part asks for the microphone at the start gate, once,
+  // before fullscreen goes on: the browser's prompt leaves fullscreen, so it must
+  // never come mid-test.
+  const [micAsked, setMicAsked] = useState(false);
+  const [micRefusal, setMicRefusal] = useState<MicrophoneCheck | null>(null);
   // Set when a refresh re-join fails, so the runner stops retrying and hands
   // the student to the join screen rather than spinning forever.
   const [rejoinFailed, setRejoinFailed] = useState(false);
@@ -1290,6 +1295,21 @@ export function ExerciseRunner({
   // cannot type in fullscreen — on an iPad the gate would lock out typing.
   const showFullscreenGate =
     fullscreenSupported && !isFullscreen && !fullscreenExempt.exempt && !deviceBlockReason;
+  const paperSpeaks = paper.parts.some(partNeedsMicrophone);
+  /**
+   * The gate's button. On a paper with a speaking part, the first press asks for
+   * the microphone before fullscreen; a refusal is said on the gate and the next
+   * press goes on without it (Open Part asks again).
+   */
+  const enterFromGate = async () => {
+    if (paperSpeaks && !micAsked) {
+      setMicAsked(true);
+      const check = await checkMicrophone();
+      if (check !== "ok") return setMicRefusal(check);
+    }
+    setMicRefusal(null);
+    await enterFullscreen();
+  };
   // An essay written in its Doc counts as answered; the API records it at hand-in.
   const paperAnswers = withEssayDocs(answers, sessionExercises);
   const unansweredCount = unansweredNodeIds(test, paperAnswers).length;
@@ -1312,7 +1332,12 @@ export function ExerciseRunner({
       onLimitReached={(message) => toast.info(message)}
     >
       {showFullscreenGate ? (
-        <FullscreenGate started={everFullscreen} onEnter={() => void enterFullscreen()} />
+        <FullscreenGate
+          started={everFullscreen}
+          asksMicrophone={paperSpeaks && !micAsked}
+          micRefusal={micRefusal}
+          onEnter={() => void enterFromGate()}
+        />
       ) : away ? (
         <PrivacyScreen />
       ) : null}
