@@ -965,15 +965,20 @@ is an optional peer for this reason.
 Some find-the-error mistakes are fixed by removing the marked words, so there
 is nothing to type. Both runners show a **Delete** toggle (`Bỏ`) beside the fix
 box: on a single sentence it is a button after the box, and on a passage hunt
-it is an eraser icon on each row, before the row's clear button.
+it is an eraser icon on each row, before the row's clear button. Below `md` a
+hunt row wraps: the number, the marked words and the buttons share a line, and
+the fix box takes the line under them. Pressing the eraser leaves the active row
+where it is.
 
-- **On, the toggle stores `DELETE_FIX` (`omit`)** as the fix, and the box shows
+- **On, the toggle stores `DELETE_FIX` (`Ø`)** as the fix, a sign nobody types
+  on the way to a word, and the box shows
   "Delete these words" instead of the typed text. Off clears the fix.
 - **`fixAccepted` mirrors the API's grading.** A key that accepts a delete sign
   also takes any other sign, nothing typed on the right words, or a delete word
   followed by the marked words ("remove but"). `isCorrectAnswer` and the result
   screen both use it, so they agree with the API's mark.
 - **The delete signs are listed twice**, in `lib/error-correction.ts` and in the
-  API's `grading.py`. Change both.
+  API's `grading.py`. Keys use a narrower set than students: "none" and
+  "remove" can be a key's real correction. Change both files together.
 - The result line for a deletion key reads "Expected: delete these words",
   not the key's `x`.

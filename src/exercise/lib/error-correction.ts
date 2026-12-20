@@ -226,51 +226,61 @@ export function relocateError(sentence: string, error: string): number | null {
   return phrase ? phrase.offset : null;
 }
 
-// What a key or a student writes for "delete the marked words", as the API's
-// grading.py `_DELETE_SIGNS` lists them; keep the two in step.
-const DELETE_SIGNS = new Set([
-  "", "x", "omit", "-", "ø", "none", "remove", "delete", "bỏ", "bỏ trống", "xóa", "xoá",
-]);
+// What a key writes for "delete the marked words", as the API's grading.py
+// `_DELETE_KEY_SIGNS` lists them; keep the two in step. Words that can be a
+// real correction ("none", "remove") are not here, so such a key stays literal.
+const DELETE_KEY_SIGNS = new Set(["", "x", "omit", "-", "ø", "bỏ", "xóa", "xoá"]);
+// What a student writes for it, as `_DELETE_SIGNS` lists them.
+const DELETE_SIGNS = new Set([...DELETE_KEY_SIGNS, "none", "remove", "delete", "bỏ trống"]);
 // Words that name the deletion before the marked words: "remove but".
 const DELETE_VERBS = new Set(["omit", "remove", "delete", "bỏ", "xóa", "xoá"]);
+// Quotes a student may put around the fix or the marked words.
+const QUOTES = /^["'“”‘’]+|["'“”‘’]+$/g;
 
-/** The fix the runner's Delete toggle stores: a sign every deletion key accepts. */
-export const DELETE_FIX = "omit";
+/** The fix the runner's Delete toggle stores: a sign every deletion key
+ * accepts, and one nobody types on the way to a word. */
+export const DELETE_FIX = "Ø";
 
-/** Whether a key's fix is to delete the marked words: it accepts a delete sign. */
-export function isDeletionKey(accepted: readonly string[]): boolean {
-  return accepted.some((answer) => DELETE_SIGNS.has(answer.trim().toLowerCase()));
+/** `value` without quotes or spaces around it, as Python's `.strip(q).strip()`. */
+function unquote(value: string): string {
+  return value.replace(QUOTES, "").trim();
+}
+
+/** Whether a key's fix is to delete the marked words: it accepts a key sign. */
+export function isDeletionKey(accepted: readonly unknown[]): boolean {
+  return accepted.some(
+    (answer) => typeof answer === "string" && DELETE_KEY_SIGNS.has(answer.trim().toLowerCase()),
+  );
 }
 
 /** Whether a typed fix says "delete": nothing, a delete sign, or a delete word
  * followed by the marked `error` ("remove but"). */
-export function isDeletionFix(fix: string, error: string | undefined): boolean {
-  const text = fix.trim().toLowerCase().replace(/["']/g, "");
+export function isDeletionFix(fix: string | undefined, error: string | undefined): boolean {
+  if (fix === undefined) return true;
+  const text = unquote(fix.trim().toLowerCase());
   if (DELETE_SIGNS.has(text)) return true;
   const space = text.search(/\s/);
   if (space < 0 || error === undefined) return false;
   return (
     DELETE_VERBS.has(text.slice(0, space)) &&
-    text.slice(space).trim() === error.trim().toLowerCase()
+    unquote(text.slice(space).trim()) === error.trim().toLowerCase()
   );
 }
 
 /**
  * Whether a typed fix is accepted, as the API grades it: an accepted answer, or
- * on a deletion key any way of saying delete. Typing nothing says "delete" only
- * when `pickOk`; alone it is a blank answer.
+ * on a deletion key any way of saying delete. A blank fix is accepted only when
+ * `pickOk`; alone it is a blank answer. `fix` is undefined when none was typed.
  */
 export function fixAccepted(
-  fix: string,
+  fix: string | undefined,
   accepted: readonly string[],
   options: { error?: string; caseSensitive?: boolean; pickOk: boolean },
 ): boolean {
   const norm = (value: string) =>
     options.caseSensitive ? value.trim() : value.trim().toLowerCase();
-  if (accepted.some((answer) => norm(answer) === norm(fix))) return true;
-  return (
-    isDeletionKey(accepted) &&
-    isDeletionFix(fix, options.error) &&
-    (options.pickOk || fix.trim() !== "")
-  );
+  const said =
+    (fix !== undefined && accepted.some((answer) => norm(answer) === norm(fix))) ||
+    (isDeletionKey(accepted) && isDeletionFix(fix, options.error));
+  return said && (options.pickOk || (fix ?? "").trim() !== "");
 }

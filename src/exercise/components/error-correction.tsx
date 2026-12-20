@@ -47,7 +47,7 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
   const pickOk = pickMatchesMark(record, error_offset, error);
   const fixOk =
     accepted_answers !== undefined &&
-    fixAccepted(fix, accepted_answers, { error, caseSensitive: case_sensitive, pickOk });
+    fixAccepted(record.fix, accepted_answers, { error, caseSensitive: case_sensitive, pickOk });
   // The Delete toggle stands in for typing: on, the fix is DELETE_FIX.
   const deleting = fix === DELETE_FIX;
 

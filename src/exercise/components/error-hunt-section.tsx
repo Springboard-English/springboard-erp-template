@@ -272,7 +272,7 @@ export function ErrorHuntSection({
             <div
               key={node.id}
               className={cn(
-                "flex items-center gap-3 rounded-2xl border-2 p-3 transition-colors",
+                "flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3 transition-colors md:flex-nowrap",
                 isActive ? "border-lav-300 bg-lav-bg/40" : "border-border bg-card",
               )}
             >
@@ -334,7 +334,9 @@ export function ErrorHuntSection({
                       ? t("exercise.renderer.clickWord", "click a word")
                       : t("exercise.renderer.needsWord", "needs a word"))}
               </span>
-              <span className="shrink-0 text-muted-foreground">→</span>
+              <span className="shrink-0 text-muted-foreground max-md:hidden">→</span>
+              {/* Below md the fix box is a line of its own, after the row's buttons. */}
+              <div className="min-w-0 flex-1 max-md:order-last max-md:basis-full">
               <AnswerStack node={node} className="min-w-0 flex-1">
                 <Input
                   {...EXAM_FIELD_PROPS}
@@ -352,6 +354,7 @@ export function ErrorHuntSection({
                   className="h-11 w-full"
                 />
               </AnswerStack>
+              </div>
               {mode === "practice" && (
                 // Some mistakes are fixed by removing the words, which has nothing to type.
                 <button
@@ -363,11 +366,11 @@ export function ErrorHuntSection({
                     const next: Record<string, string> = { ...record };
                     if (record.fix === DELETE_FIX) delete next.fix;
                     else next.fix = DELETE_FIX;
+                    // The active row stays where it is: a filled row has moved it on.
                     onChange(node.id, next);
-                    setActiveRowId(node.id);
                   }}
                   className={cn(
-                    "grid size-11 shrink-0 place-items-center rounded-lg transition-colors md:pointer-fine:size-9",
+                    "grid size-11 shrink-0 place-items-center rounded-lg transition-colors max-md:ml-auto md:pointer-fine:size-9",
                     record.fix === DELETE_FIX
                       ? "bg-lav-500 text-white"
                       : "text-muted-foreground hover:bg-lav-bg hover:text-lav-700",
