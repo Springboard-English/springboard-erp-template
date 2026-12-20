@@ -782,7 +782,10 @@ export function ExerciseRunner({
   // pages is shut until the clock ends. Re-read when the paper's stamps change
   // and once more just after the running part's deadline.
   const [lockNow, setLockNow] = useState(() => serverNow());
-  useEffect(() => setLockNow(serverNow()), [paper.parts, serverNow]);
+  // `paper.parts` is a new array on every render, so the effect keys on the stamps themselves:
+  // keying on the array re-set the clock each render and looped until React gave up (white screen).
+  const partStamps = paper.parts.map((part) => `${part.opened_at}|${part.prep_ends_at}|${part.deadline_at}`).join(",");
+  useEffect(() => setLockNow(serverNow()), [partStamps, serverNow]);
   const lockedPart = runningTimedPart(paper.parts, lockNow);
   const lockEndsAt = lockedPart?.deadline_at ? Date.parse(lockedPart.deadline_at) : null;
   useEffect(() => {
