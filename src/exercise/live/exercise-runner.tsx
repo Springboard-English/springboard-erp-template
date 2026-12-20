@@ -32,6 +32,7 @@ import { RetakeButton } from "./retake-button";
 import { PendingPaper } from "./pending-paper";
 import { PartClock, TimedPartGates } from "./timed-part-gates";
 import { checkMicrophone, partNeedsMicrophone, type MicrophoneCheck } from "./microphone-check";
+import { pageInLockedPart, runningTimedPart } from "./timed-part-lock";
 import { RunnerHeading } from "./runner-heading";
 import { AttemptResultView } from "./attempt-result-view";
 import { RunFacts } from "./run-facts";
@@ -777,6 +778,45 @@ export function ExerciseRunner({
     setJumpToPart(null);
   }, [jumpToPart, sessionExercises, test, pages]);
 
+  // The timed part whose clock is running holds the student: every way off its
+  // pages is shut until the clock ends. Re-read each second while one runs, and
+  // whenever the paper's stamps change.
+  const [lockNow, setLockNow] = useState(() => serverNow());
+  useEffect(() => setLockNow(serverNow()), [paper.parts, serverNow]);
+  const lockedPart = runningTimedPart(paper.parts, lockNow);
+  useEffect(() => {
+    if (!lockedPart) return;
+    const id = window.setInterval(() => setLockNow(serverNow()), 1000);
+    return () => window.clearInterval(id);
+  }, [lockedPart?.part_key, serverNow]);
+  const partOfNode = useCallback(
+    (nodeId: string) => sessionExercises?.find((item) => item.exercise_key === nodeId)?.part_key,
+    [sessionExercises],
+  );
+  const pageAllowed = useCallback(
+    (index: number) =>
+      pageInLockedPart(
+        lockedPart,
+        pages[index]?.nodeIndices.map((i) => test?.nodes[i]?.id ?? ""),
+        partOfNode,
+      ),
+    [lockedPart, pages, test, partOfNode],
+  );
+  // A reload or a late open can leave the screen outside the running part: bring it back.
+  useEffect(() => {
+    // Only on the paper itself: a hand-in, a score or a closed room is never pulled back.
+    if (!lockedPart || !test || (step !== "answer" && step !== "review")) return;
+    if (step === "answer" && pageAllowed(pageIndex)) return;
+    const target = pages.findIndex((_, index) => pageAllowed(index));
+    if (target < 0) return;
+    setPageIndex(target);
+    setStep("answer");
+  }, [lockedPart, test, pages, pageIndex, step, pageAllowed]);
+  const lockedNotice = () =>
+    toast.info(
+      t("exercise.live.timedPart.locked", "Finish this timed part first. You can move on when its timer ends."),
+    );
+
   // A per-attempt deadline that is ALREADY past when the runner mounts. The
   // countdown can't catch this: a reload after expiry starts a fresh timer with
   // `autoSubmittedRef` back to false, so the paper renders for a tick and the
@@ -1019,10 +1059,12 @@ export function ExerciseRunner({
   }
 
   const goToPage = (next: number) => {
+    if (!pageAllowed(next)) return lockedNotice();
     void saveAnswers();
     setPageIndex(next);
   };
   const jumpToNode = (nodeIndex: number) => {
+    if (lockedPart && partOfNode(test.nodes[nodeIndex]?.id ?? "") !== lockedPart.part_key) return lockedNotice();
     void saveAnswers();
     setPageIndex(pageOfNode(nodeIndex));
     setStep("answer");
@@ -1334,9 +1376,12 @@ export function ExerciseRunner({
             // The next part is still on its way: Next waits for it rather
             // than offering the review of a paper that isn't all here.
             loading={paper.loadingMore}
+            prevDisabled={lockedPart !== null && !pageAllowed(clampedPage - 1)}
+            nextDisabled={lockedPart !== null && (isLastPage || !pageAllowed(clampedPage + 1))}
             onNext={() => {
               if (isLastPage && paper.loadingMore) return;
               if (isLastPage) {
+                if (lockedPart) return lockedNotice();
                 void saveAnswers();
                 setStep("review");
               } else {

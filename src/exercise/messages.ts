@@ -485,6 +485,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.live.submitted.title": "Đã nộp bài!",
   "exercise.live.timedPart.answer": "{time} làm bài",
   "exercise.live.timedPart.answerLeft": "Còn lại · {time}",
+  "exercise.live.timedPart.locked": "Hãy hoàn thành phần có giờ này trước. Bạn có thể chuyển sang phần khác khi hết giờ.",
   "exercise.live.timedPart.micBlocked": "Trình duyệt đã chặn micro. Hãy cho phép micro từ biểu tượng trên thanh địa chỉ, rồi bấm Mở Phần lần nữa. Đồng hồ chưa bắt đầu.",
   "exercise.live.timedPart.micFailed": "Không mở được micro. Hãy thử lại. Đồng hồ chưa bắt đầu.",
   "exercise.live.timedPart.micMissing": "Không tìm thấy micro. Hãy kết nối micro, rồi bấm Mở Phần lần nữa. Đồng hồ chưa bắt đầu.",
