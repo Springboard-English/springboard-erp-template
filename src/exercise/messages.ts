@@ -446,6 +446,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.live.runner.submit": "Nộp bài",
   "exercise.live.runner.submitAnswers": "Nộp bài",
   "exercise.live.runner.submitted": "Đã nộp bài",
+  "exercise.live.runner.finishFailed": "Chưa nộp được bài. Đang thử lại.",
   "exercise.live.runner.submitting": "Đang nộp bài…",
   "exercise.live.runner.timeUp": "Đã hết giờ — đang nộp bài của bạn.",
   "exercise.live.runnerHeading.partInstruction": "Hướng dẫn của phần",
