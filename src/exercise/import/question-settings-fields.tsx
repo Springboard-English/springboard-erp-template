@@ -16,7 +16,7 @@ import {
   SelectValue,
   Textarea,
 } from "../../exports";
-import { DELETE_FIX } from "../lib/error-correction";
+import { DELETE_FIX, rowsMatchWords } from "../lib/error-correction";
 import { useStableI18n } from "./i18n";
 import { caseSensitiveFlag, maxSecondsFromInput, minWordsFromInput } from "./content-fields";
 import { PassageEditor } from "./passage-editor";
@@ -28,12 +28,6 @@ import { cn } from "../../lib/utils";
 // student sees, and the type, skill and marks, are edited on the page itself.
 
 type Content = Record<string, unknown>;
-
-/** Whether `rows`, blanks dropped, are exactly `words`, in order. */
-function sameWords(rows: string[], words: string[]): boolean {
-  const typed = rows.filter((row) => row.trim());
-  return typed.length === words.length && typed.every((row, i) => row === words[i]);
-}
 
 // The select's value for "no root": a Select item can't carry an empty value.
 const NO_ROOT = "__none__";
@@ -67,7 +61,7 @@ export function AcceptedAnswers({
   const words = deletion ? answers.filter((answer) => answer.trim()) : answers;
   // The rows as typed, blanks in place, so clearing one doesn't shift the rest.
   const [localRows, setLocalRows] = useState<string[]>(words);
-  const rows = deletion && sameWords(localRows, words) ? localRows : words;
+  const rows = deletion && rowsMatchWords(localRows, words) ? localRows : words;
   const shown = rows.length ? rows : [""];
   // Writes the rows; for an error correction, keeps the delete sign and holds blanks back.
   const writeRows = (next: string[]) => {

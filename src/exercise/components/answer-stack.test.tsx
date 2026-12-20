@@ -33,11 +33,23 @@ function renderStack(accepted: string[]) {
   return onNodeChange;
 }
 
+/** The accepted answers the editor last wrote. */
+const written = (onNodeChange: ReturnType<typeof vi.fn>) =>
+  (onNodeChange.mock.calls[onNodeChange.mock.calls.length - 1][1] as ExerciseNode & {
+    content: { accepted_answers: string[] };
+  }).content.accepted_answers;
+
 describe("AnswerStack on an error correction", () => {
   it("adds a blank line without writing a stray \"\" into the key", () => {
-    const onNodeChange = renderStack([]);
+    const onNodeChange = renderStack(["has"]);
     fireEvent.click(screen.getByRole("button", { name: /add another/i }));
     expect(onNodeChange).not.toHaveBeenCalled();
+    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+  });
+
+  it("offers no further answer before a first one", () => {
+    renderStack([]);
+    expect(screen.queryByRole("button", { name: /add another/i })).toBeNull();
   });
 
   it("keeps the delete sign when the stack closes", () => {
@@ -46,14 +58,15 @@ describe("AnswerStack on an error correction", () => {
     expect(onNodeChange).not.toHaveBeenCalled();
   });
 
-  it("makes a word typed on a line with no first answer the first answer", () => {
-    const onNodeChange = renderStack([]);
-    fireEvent.click(screen.getByRole("button", { name: /add another/i }));
-    const line = screen.getAllByRole("textbox").find((box) => box.getAttribute("aria-label") !== "box");
-    if (!line) throw new Error(document.body.innerHTML);
-    fireEvent.change(line, { target: { value: "has" } });
-    const written = (onNodeChange.mock.calls[0][1] as ExerciseNode & { content: { accepted_answers: string[] } })
-      .content.accepted_answers;
-    expect(written).toEqual(["has"]);
+  it("keeps a \"\" among the further answers when another is edited", () => {
+    const onNodeChange = renderStack(["has", "", "had"]);
+    fireEvent.change(screen.getByDisplayValue("had"), { target: { value: "hads" } });
+    expect(written(onNodeChange)).toEqual(["has", "", "hads"]);
+  });
+
+  it("keeps a cleared line in place", () => {
+    const onNodeChange = renderStack(["has", "had", "have"]);
+    fireEvent.change(screen.getByDisplayValue("had"), { target: { value: "" } });
+    expect(written(onNodeChange)).toEqual(["has", "have"]);
   });
 });

@@ -121,7 +121,9 @@ export function ErrorCorrection({ node, mode, value, onChange }: SubProps<ErrorN
             {...EXAM_FIELD_PROPS}
             value={deleting ? t("exercise.renderer.deleted", "Delete these words") : fix}
             placeholder={node.content.placeholder ?? t("exercise.renderer.typeCorrection", "Type the correction")}
-            disabled={mode !== "practice" || deleting}
+            disabled={mode !== "practice"}
+            // Read-only, not disabled, so the editor's answer stack still opens on it.
+            readOnly={deleting}
             onChange={(event) => emit({ fix: event.target.value || null })}
             className={cn(
               "w-full font-bold",

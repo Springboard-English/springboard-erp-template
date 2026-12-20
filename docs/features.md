@@ -984,7 +984,10 @@ where it is.
   answers, "Deleting these words is right" adds or drops `""`, always first. A
   blank row, there or in the page's "Add Another" stack, stays in the editor
   until typed into, so it never reaches the key as a stray `""`; a cleared row
-  keeps its place. Saving drops rows of only spaces and keeps `""`. The answer-key check accepts `""` and drops rows of only spaces. The
+  keeps its place, and a `""` among further answers is kept when another is
+  edited. "Add Another" waits for a first answer. Saving drops rows of only
+  spaces and keeps `""`. While the toggle is on the fix box is read-only, not
+  disabled, so the editor's answer stack still opens on it. The answer-key check accepts `""` and drops rows of only spaces. The
   runner editor's Delete toggle writes `""` first, and a first answer of `""`
   shows as the toggle on. A released key shows `""` as "(delete)".
 - The result line for a deletion key reads "Expected: delete these words",

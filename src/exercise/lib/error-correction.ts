@@ -262,3 +262,10 @@ export function fixAccepted(
     (isDeletionKey(accepted) && isDeletionFix(fix))
   );
 }
+
+/** Whether `rows`, blanks dropped, are exactly `words` in order: an editor's
+ * local rows still match the key, so their blanks can stay in place. */
+export function rowsMatchWords(rows: readonly string[], words: readonly string[]): boolean {
+  const typed = rows.filter((row) => row.trim());
+  return typed.length === words.length && typed.every((row, i) => row === words[i]);
+}

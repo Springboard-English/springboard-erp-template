@@ -346,7 +346,9 @@ export function ErrorHuntSection({
                       ? t("exercise.renderer.deleted", "Delete these words")
                       : (record.fix ?? "")
                   }
-                  disabled={mode !== "practice" || record.fix === DELETE_FIX}
+                  disabled={mode !== "practice"}
+                  // Read-only, not disabled, so the editor's answer stack still opens on it.
+                  readOnly={record.fix === DELETE_FIX}
                   placeholder={t("exercise.renderer.correctForm", "Correct form")}
                   onFocus={() => setActiveRowId(node.id)}
                   onChange={(event) => {

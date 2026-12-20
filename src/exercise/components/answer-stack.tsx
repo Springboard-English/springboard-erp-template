@@ -6,6 +6,7 @@ import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import type { ExerciseNode } from "../lib/exercises";
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
+import { DELETE_FIX, rowsMatchWords } from "../lib/error-correction";
 
 import { useNodeEdit } from "./exercise-edit";
 
@@ -38,33 +39,43 @@ export function AnswerStack({
   const [open, setOpen] = useState(false);
   // The line to focus once it renders: a newly added one.
   const [focusAt, setFocusAt] = useState<number | null>(null);
-  // An error correction's "" is the delete sign, so its blank lines stay here
-  // until typed into, and never reach the key as a stray "".
-  const [blanks, setBlanks] = useState(0);
+  // An error correction's "" is the delete sign, so its lines are kept here,
+  // blanks in place, and only typed words reach the key.
+  const [localLines, setLocalLines] = useState<string[]>([]);
   if (!edit) return <>{children}</>;
 
   const deletion = node.type === "error-correction";
   const accepted = node.content.accepted_answers ?? [];
-  const extras = deletion ? [...accepted.slice(1), ...Array<string>(blanks).fill("")] : accepted.slice(1);
+  // A "" among the further answers is a delete the box doesn't show; it is kept.
+  const hiddenDelete = deletion && accepted.slice(1).includes(DELETE_FIX);
+  const words = accepted.slice(1).filter((answer) => answer.trim());
+  const extras = deletion
+    ? rowsMatchWords(localLines, words)
+      ? localLines
+      : words
+    : accepted.slice(1);
   const write = (next: string[]) => edit({ accepted_answers: next.length ? next : undefined });
-  // Writes the lines under the box; an error correction holds its blank ones back.
+  // Writes the lines under the box; an error correction keeps "" and its blank lines.
   const writeExtras = (next: string[]) => {
     if (!deletion) {
       write([accepted[0] ?? "", ...next]);
       return;
     }
-    setBlanks(next.filter((answer) => !answer.trim()).length);
-    write([...accepted.slice(0, 1), ...next.filter((answer) => answer.trim())]);
+    setLocalLines(next);
+    const typed = next.filter((answer) => answer.trim());
+    write([...accepted.slice(0, 1), ...(hiddenDelete ? [DELETE_FIX] : []), ...typed]);
   };
   const add = () => {
-    if (deletion) setBlanks(blanks + 1);
+    if (deletion) setLocalLines([...extras, ""]);
     else write([accepted[0] ?? "", ...extras, ""]);
     setFocusAt(extras.length);
   };
+  // A further answer needs a first one: typed into first, it would jump to the box.
+  const canAdd = !deletion || accepted.length > 0;
   const close = () => {
     setOpen(false);
     setFocusAt(null);
-    setBlanks(0);
+    setLocalLines([]);
     // Blank lines go when it closes; the first answer stays as typed.
     if (!deletion && extras.some((answer) => !answer.trim())) {
       write([accepted[0] ?? "", ...extras.filter((answer) => answer.trim())]);
@@ -117,6 +128,7 @@ export function AnswerStack({
           </button>
         </span>
       ))}
+      {canAdd ? (
       <button
         type="button"
         onMouseDown={keepFocus}
@@ -126,6 +138,7 @@ export function AnswerStack({
         <Plus className="size-3.5" />
         {t("exercise.edit.addAnotherAnswer", "Add Another")}
       </button>
+      ) : null}
     </span>
   );
 
