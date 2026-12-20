@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
-import { Hourglass, Loader2, Timer } from "lucide-react";
+import { CircleAlert, Hourglass, Loader2, Mic, Timer } from "lucide-react";
 import { Button } from "../../exports";
 import { formatClock } from "../lib/media-window";
 
 import type { RunPart } from "./api";
+import { partNeedsMicrophone, type MicrophoneCheck } from "./microphone-check";
 import { useStableI18n } from "./i18n";
 import { cn } from "../../lib/utils";
 
 /**
  * The timed parts a student hasn't opened yet, each as a card with its timers,
  * the rule the user worded, and Open Part. Opening starts the part's clock on
- * the server, so the button says so; its questions arrive only after.
+ * the server, so the button says so; its questions arrive only after. A part
+ * with a speaking question asks for the microphone first (`onOpen` does), and
+ * stays shut, saying why, when the browser refuses it.
  */
 export function TimedPartGates({
   parts,
@@ -20,49 +23,91 @@ export function TimedPartGates({
   parts: RunPart[];
   /** The part being opened, while its call is in flight. */
   opening: string | null;
-  onOpen: (partKey: string) => void;
+  /** Opens the part; resolves to what came of the microphone check, "ok" when none was needed. */
+  onOpen: (partKey: string) => Promise<MicrophoneCheck> | void;
 }) {
   const { t } = useStableI18n();
+  const [checking, setChecking] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ partKey: string; check: MicrophoneCheck } | null>(null);
   if (!parts.length) return null;
+  const open = async (partKey: string) => {
+    setRefused(null);
+    setChecking(partKey);
+    try {
+      const check = await onOpen(partKey);
+      if (check && check !== "ok") setRefused({ partKey, check });
+    } finally {
+      setChecking(null);
+    }
+  };
+  const busy = opening !== null || checking !== null;
   return (
     <div className="mt-6 space-y-4">
-      {parts.map((part) => (
-        <section key={part.part_key} className="rounded-2xl border-2 border-dashed bg-card p-5 text-center">
-          <p className="text-xs font-extrabold text-muted-foreground">{t("exercise.live.timedPart.next", "Timed part")}</p>
-          <h2 className="mt-1 text-lg font-extrabold text-foreground">
-            {part.title || t("exercise.live.timedPart.untitled", "Part {n}", { n: part.order + 1 })}
-          </h2>
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-sm font-bold text-foreground">
-            {part.preparation_seconds ? (
-              <span className="inline-flex items-center gap-1.5">
-                <Hourglass className="size-4" />
-                {t("exercise.live.timedPart.prepare", "{time} to prepare", { time: formatClock(part.preparation_seconds) })}
+      {parts.map((part) => {
+        const speaks = partNeedsMicrophone(part);
+        const refusal = refused?.partKey === part.part_key ? refused.check : null;
+        return (
+          <section key={part.part_key} className="rounded-2xl border-2 border-dashed bg-card p-5 text-center">
+            <p className="text-xs font-extrabold text-muted-foreground">{t("exercise.live.timedPart.next", "Timed part")}</p>
+            <h2 className="mt-1 text-lg font-extrabold text-foreground">
+              {part.title || t("exercise.live.timedPart.untitled", "Part {n}", { n: part.order + 1 })}
+            </h2>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-4 text-sm font-bold text-foreground">
+              {part.preparation_seconds ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Hourglass className="size-4" />
+                  {t("exercise.live.timedPart.prepare", "{time} to prepare", { time: formatClock(part.preparation_seconds) })}
+                </span>
+              ) : null}
+              {part.time_limit_seconds ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <Timer className="size-4" />
+                  {t("exercise.live.timedPart.answer", "{time} to answer", { time: formatClock(part.time_limit_seconds) })}
+                </span>
+              ) : null}
+              <span className="text-muted-foreground">
+                {part.questions.length === 1
+                  ? t("exercise.live.timedPart.questionOne", "1 question")
+                  : t("exercise.live.timedPart.questionOther", "{n} questions", { n: part.questions.length })}
               </span>
+            </div>
+            <p className="mx-auto mt-3 max-w-lg text-sm text-muted-foreground">
+              {t(
+                "exercise.live.timedPart.rule",
+                "The challenge's own time limit covers every part. A part's timer starts when the student opens it, and if they open it late they get only what is left of the challenge.",
+              )}
+            </p>
+            {speaks ? (
+              <p className="mx-auto mt-2 max-w-lg text-sm font-bold text-foreground">
+                {t(
+                  "exercise.live.timedPart.speakingRule",
+                  "Open this part only when you are ready to speak. Its timer can't be paused or restarted, and recording starts by itself when preparation ends. Your browser asks for the microphone first: choose Allow.",
+                )}
+              </p>
             ) : null}
-            {part.time_limit_seconds ? (
-              <span className="inline-flex items-center gap-1.5">
+            {refusal ? (
+              <p className="mx-auto mt-3 flex max-w-lg items-center justify-center gap-2 text-sm font-bold text-destructive" role="alert">
+                <CircleAlert className="size-4 shrink-0" />
+                {refusal === "blocked"
+                  ? t("exercise.live.timedPart.micBlocked", "The browser blocked the microphone. Allow it from the icon in the address bar, then press Open Part again. The timer has not started.")
+                  : refusal === "missing"
+                    ? t("exercise.live.timedPart.micMissing", "No microphone was found. Connect one, then press Open Part again. The timer has not started.")
+                    : t("exercise.live.timedPart.micFailed", "The microphone couldn't be opened. Try again. The timer has not started.")}
+              </p>
+            ) : null}
+            <Button className="mt-4" onClick={() => void open(part.part_key)} disabled={busy}>
+              {opening === part.part_key || checking === part.part_key ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : speaks ? (
+                <Mic className="size-4" />
+              ) : (
                 <Timer className="size-4" />
-                {t("exercise.live.timedPart.answer", "{time} to answer", { time: formatClock(part.time_limit_seconds) })}
-              </span>
-            ) : null}
-            <span className="text-muted-foreground">
-              {part.questions.length === 1
-                ? t("exercise.live.timedPart.questionOne", "1 question")
-                : t("exercise.live.timedPart.questionOther", "{n} questions", { n: part.questions.length })}
-            </span>
-          </div>
-          <p className="mx-auto mt-3 max-w-lg text-sm text-muted-foreground">
-            {t(
-              "exercise.live.timedPart.rule",
-              "The challenge's own time limit covers every part. A part's timer starts when the student opens it, and if they open it late they get only what is left of the challenge.",
-            )}
-          </p>
-          <Button className="mt-4" onClick={() => onOpen(part.part_key)} disabled={opening !== null}>
-            {opening === part.part_key ? <Loader2 className="size-4 animate-spin" /> : <Timer className="size-4" />}
-            {t("exercise.live.timedPart.open", "Open Part and Start Timer")}
-          </Button>
-        </section>
-      ))}
+              )}
+              {t("exercise.live.timedPart.open", "Open Part and Start Timer")}
+            </Button>
+          </section>
+        );
+      })}
     </div>
   );
 }
