@@ -173,46 +173,32 @@ describe("pickMatchesMark", () => {
 });
 
 describe("deletion fixes", () => {
-  const deletion = ["x", "omit"];
+  const deletion = [""];
 
-  it("reads a key as a deletion when it accepts a key sign", () => {
-    expect(isDeletionKey(deletion)).toBe(true);
+  it("reads only a key that lists \"\" as a deletion", () => {
     expect(isDeletionKey([""])).toBe(true);
-    expect(isDeletionKey(["has"])).toBe(false);
-    // A word that can be a real correction keeps the key literal.
-    expect(isDeletionKey(["none"])).toBe(false);
-    expect(isDeletionKey(["remove"])).toBe(false);
-    expect(isDeletionKey([null])).toBe(false);
-    // A blank row beside a word is not a deletion key.
-    expect(isDeletionKey(["has", ""])).toBe(false);
-    expect(fixAccepted(DELETE_FIX, ["has", ""])).toBe(false);
-  });
-
-  it("takes an explicit empty fix as removed on any deletion key", () => {
-    expect(DELETE_FIX).toBe("");
-    for (const key of [["x"], ["omit"], ["-"], ["Ø"], ["bỏ"], ["xóa"], [""]]) {
-      expect(fixAccepted(DELETE_FIX, key)).toBe(true);
+    expect(isDeletionKey(["has", ""])).toBe(true);
+    for (const key of [["x"], ["omit"], ["-"], ["Ø"], ["bỏ"], ["none"], [null], ["has"]]) {
+      expect(isDeletionKey(key)).toBe(false);
     }
   });
 
+  it("takes an explicit empty fix as removed on a deletion key, and only there", () => {
+    expect(DELETE_FIX).toBe("");
+    expect(fixAccepted(DELETE_FIX, deletion)).toBe(true);
+    expect(fixAccepted(DELETE_FIX, ["has", ""])).toBe(true);
+    expect(fixAccepted(DELETE_FIX, ["x"])).toBe(false);
+    expect(fixAccepted(DELETE_FIX, ["has"])).toBe(false);
+  });
+
   it("reads nothing but an explicit empty fix as removed, as grading.py does", () => {
-    for (const fix of [undefined, null, "  ", "Ø", "bỏ", "none", "remove", "omitted", "remove but"]) {
+    for (const fix of [undefined, null, "  ", "x", "Ø", "bỏ", "none", "remove", "omitted", "remove but"]) {
       expect(isDeletionFix(fix)).toBe(false);
       expect(fixAccepted(fix as string | undefined, deletion)).toBe(false);
     }
   });
 
-  it("still matches a typed fix against the key exactly", () => {
-    expect(fixAccepted("Omit", deletion)).toBe(true);
-  });
-
-  it("never fixes an error that needs a word with an empty fix", () => {
-    expect(fixAccepted(DELETE_FIX, ["has"])).toBe(false);
-  });
-
-  it("never accepts a blank fix, even on a key of an empty string", () => {
-    expect(fixAccepted(undefined, [""])).toBe(false);
-    expect(fixAccepted("  ", [""])).toBe(false);
-    expect(fixAccepted(DELETE_FIX, [""])).toBe(true);
+  it("still matches a typed fix against a word key exactly", () => {
+    expect(fixAccepted("Omit", ["omit"])).toBe(true);
   });
 });

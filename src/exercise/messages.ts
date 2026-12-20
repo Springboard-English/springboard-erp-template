@@ -659,6 +659,7 @@ export const EXERCISE_VIETNAMESE_MESSAGES: Record<string, string> = {
   "exercise.import.editorChanges.typeRuns": "Học sinh đã trả lời câu này theo dạng cũ. Đáp án đã lưu của họ không khớp với dạng mới, nên có thể hiển thị sai khi xem lại bài và khi chấm lại.",
   "exercise.import.extractCard.acceptedAnswers": "Đáp án được chấp nhận (đúng một trong số này là được)",
   "exercise.import.extractCard.addAnswer": "Thêm đáp án được chấp nhận",
+  "exercise.import.extractCard.deleteAccepted": "Bỏ các từ này là đúng",
   "exercise.import.extractCard.answerPlaceholder": "Một đáp án bạn chấp nhận",
   "exercise.import.extractCard.caseSensitive": "Phân biệt chữ hoa, chữ thường",
   "exercise.import.extractCard.explanation": "Giải thích",

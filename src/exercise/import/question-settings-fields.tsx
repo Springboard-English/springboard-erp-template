@@ -16,6 +16,7 @@ import {
   SelectValue,
   Textarea,
 } from "../../exports";
+import { DELETE_FIX } from "../lib/error-correction";
 import { useStableI18n } from "./i18n";
 import { caseSensitiveFlag, maxSecondsFromInput, minWordsFromInput } from "./content-fields";
 import { PassageEditor } from "./passage-editor";
@@ -53,7 +54,24 @@ export function AcceptedAnswers({
 }) {
   const { t } = useStableI18n();
   const answers = node.content.accepted_answers ?? [];
-  const shown = answers.length ? answers : [""];
+  // An error correction's "" is the delete sign, so its blank rows live here
+  // until typed into, and never reach the key as a stray "".
+  const deletion = node.type === "error-correction";
+  const [blankRows, setBlankRows] = useState(0);
+  const deleteOn = deletion && answers.includes(DELETE_FIX);
+  const words = deletion ? answers.filter((answer) => answer !== DELETE_FIX) : answers;
+  const rows = deletion ? [...words, ...Array<string>(blankRows).fill("")] : answers;
+  const shown = rows.length ? rows : [""];
+  // Writes the rows; for an error correction, keeps the delete sign and holds blanks back.
+  const writeRows = (next: string[]) => {
+    if (!deletion) {
+      onChange(patch(node, { accepted_answers: next }));
+      return;
+    }
+    setBlankRows(next.filter((answer) => answer === "").length);
+    const typed = next.filter((answer) => answer !== "");
+    onChange(patch(node, { accepted_answers: deleteOn ? [DELETE_FIX, ...typed] : typed }));
+  };
   const root = "root" in node.content ? node.content.root : undefined;
   return (
     <div className="mt-4 space-y-2">
@@ -95,13 +113,7 @@ export function AcceptedAnswers({
           <Input
             value={answer}
             onChange={(event) =>
-              onChange(
-                patch(node, {
-                  accepted_answers: shown.map((a, i) =>
-                    i === index ? event.target.value : a,
-                  ),
-                }),
-              )
+              writeRows(shown.map((a, i) => (i === index ? event.target.value : a)))
             }
             placeholder={t("exercise.import.extractCard.answerPlaceholder", "An answer you'll accept")}
             className="border-mint-300 bg-mint-bg font-bold text-mint-700"
@@ -110,12 +122,8 @@ export function AcceptedAnswers({
             type="button"
             size="sm"
             variant="ghost"
-            disabled={answers.length <= 1}
-            onClick={() =>
-              onChange(
-                patch(node, { accepted_answers: answers.filter((_, i) => i !== index) }),
-              )
-            }
+            disabled={shown.length <= 1}
+            onClick={() => writeRows(shown.filter((_, i) => i !== index))}
           >
             <X className="size-4" />
           </Button>
@@ -125,11 +133,29 @@ export function AcceptedAnswers({
         type="button"
         size="sm"
         variant="outline"
-        onClick={() => onChange(patch(node, { accepted_answers: [...answers, ""] }))}
+        onClick={() => (deletion ? setBlankRows(blankRows + 1) : writeRows([...answers, ""]))}
       >
         <Plus className="size-4" />
         {t("exercise.import.extractCard.addAnswer", "Add Accepted Answer")}
       </Button>
+      {deletion ? (
+        // The delete sign is "", the fix the runner's Delete toggle sends.
+        <label className="flex items-center gap-2 text-sm font-bold text-foreground">
+          <input
+            type="checkbox"
+            className="size-4 accent-lav-500"
+            checked={deleteOn}
+            onChange={(event) =>
+              onChange(
+                patch(node, {
+                  accepted_answers: event.target.checked ? [DELETE_FIX, ...words] : words,
+                }),
+              )
+            }
+          />
+          {t("exercise.import.extractCard.deleteAccepted", "Deleting these words is right")}
+        </label>
+      ) : null}
       <CaseSensitiveToggle
         checked={node.content.case_sensitive ?? false}
         onChange={(checked) =>

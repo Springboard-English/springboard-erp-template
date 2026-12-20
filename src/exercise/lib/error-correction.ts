@@ -226,27 +226,15 @@ export function relocateError(sentence: string, error: string): number | null {
   return phrase ? phrase.offset : null;
 }
 
-// What a key writes for "delete the marked words", as the API's grading.py
-// `_DELETE_KEY_SIGNS` lists them; keep the two in step. Words that can be a
-// real correction ("none", "remove") are not here, so such a key stays literal.
-const DELETE_KEY_SIGNS = new Set(["", "x", "omit", "-", "ø", "bỏ", "xóa", "xoá"]);
-
-/** The fix the runner's Delete toggle stores, and the only one that says the
- * marked words are removed: an explicit "". Clearing a typed fix drops the
- * field instead, so a missing fix never reads as removed. */
+/** The fix the runner's Delete toggle stores, and the only delete sign, in a
+ * key as in an answer: an explicit "". Clearing a typed fix drops the field
+ * instead, so a missing fix never reads as removed. */
 export const DELETE_FIX = "";
 
-/** The sign the teacher editor's Delete toggle writes into a key. */
-export const KEY_DELETE_SIGN = "x";
-
-/** Whether a key's fix is to delete the marked words: it accepts a written
- * sign, or every answer is "". A blank row beside a word ("has", "") is not. */
+/** Whether a key's fix is to delete the marked words: it lists "", as the API's
+ * grading.py rules. A key's `x` or `omit` is a plain word to match. */
 export function isDeletionKey(accepted: readonly unknown[]): boolean {
-  const signs = accepted
-    .filter((answer): answer is string => typeof answer === "string")
-    .map((answer) => answer.trim().toLowerCase());
-  if (signs.some((sign) => sign !== "" && DELETE_KEY_SIGNS.has(sign))) return true;
-  return accepted.length > 0 && signs.length === accepted.length && signs.every((sign) => sign === "");
+  return accepted.includes(DELETE_FIX);
 }
 
 /** Whether a fix says "removed": only an explicit "", as grading.py rules. A

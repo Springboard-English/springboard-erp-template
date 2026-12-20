@@ -64,7 +64,7 @@ describe("answerFromKey / keyFromAnswer", () => {
     expect(answerFromKey(next)).toEqual({ pick: "4", pick_end: "8", fix: "has" });
   });
 
-  it("a teacher's Delete toggle writes the key's x, and shows it again", () => {
+  it("a teacher's Delete toggle writes the delete sign \"\", and shows it again", () => {
     const node = {
       ...base,
       type: "error-correction",
@@ -72,7 +72,7 @@ describe("answerFromKey / keyFromAnswer", () => {
     } as ExerciseNode;
     const next = keyFromAnswer(node, { pick: "4", pick_end: "7", fix: "" });
     if (next.type !== "error-correction") throw new Error("type");
-    expect(next.content.accepted_answers).toEqual(["x"]);
+    expect(next.content.accepted_answers).toEqual([""]);
     expect(answerFromKey(next)).toEqual({ pick: "4", pick_end: "7", fix: "" });
   });
 

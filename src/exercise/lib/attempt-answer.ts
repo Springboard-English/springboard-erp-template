@@ -15,7 +15,7 @@
  */
 
 import { plainText } from "./passage-markup";
-import { answerSpan, isDeletionKey, spanText, wordAt } from "./error-correction";
+import { answerSpan, spanText, wordAt } from "./error-correction";
 import {
   answerRecord,
   fileAnswerKey,
@@ -200,8 +200,8 @@ export function formatAnswerKey(node: ExerciseNode): FormattedAnswer {
       }
       const accepted = node.content.accepted_answers;
       if (accepted?.length) {
-        // A deletion key reads as "(delete)", not as "x" or a blank.
-        const value = isDeletionKey(accepted) ? "(delete)" : accepted.join(" / ");
+        // The delete sign "" reads as "(delete)", not as a blank.
+        const value = accepted.map((answer) => (answer === "" ? "(delete)" : answer)).join(" / ");
         parts.push({ label: "Corrected to", value });
       }
       return parts.length ? { kind: "pairs", value: parts } : NONE;

@@ -974,15 +974,17 @@ where it is.
   shows "Delete these words" instead of the typed text. Off drops the fix.
 - **A missing fix is never a delete.** Clearing the typed box drops the `fix`
   field rather than leaving `""`, and a new pick keeps an explicit `""`.
-- **Only an explicit `""` says removed**, as the API's `grading.py` rules. A
-  typed `Ø`, "bỏ", "none" or "remove" is not a delete; it is right only if it
-  matches the key exactly. A missing fix, or spaces, is a blank answer.
+- **`""` is the only delete sign, in a key as in an answer**, as the API's
+  `grading.py` rules. A key that lists `""` is a deletion key; `x`, `omit`,
+  `Ø` or `bỏ` in a key are plain words to match. A typed `Ø`, "bỏ" or "none"
+  never says removed, and a missing fix, or spaces, is a blank answer.
 - **`fixAccepted` mirrors the grading.** `isCorrectAnswer` and the result screen
   both use it, so they agree with the API's mark.
-- **A deletion key is one that accepts a delete sign** (`x`, `omit`, `-`, `Ø`,
-  `bỏ`, `xóa` or `""`), listed in `lib/error-correction.ts` and in `grading.py`;
-  change both together. A blank row beside a word (`["has", ""]`) is not a
-  deletion key, and a blank row never matches. In the teacher editor the toggle
-  writes `x` into the key, and a deletion key shows as the toggle on.
+- **The editor saves `""` for this field.** In the runner editor's accepted
+  answers, "Deleting these words is right" adds or drops `""`. A new blank row
+  stays in the editor until typed into, so it never reaches the key as a stray
+  `""`. The answer-key check accepts `""` and drops rows of only spaces. The
+  runner editor's Delete toggle writes `""` first, and a first answer of `""`
+  shows as the toggle on. A released key shows `""` as "(delete)".
 - The result line for a deletion key reads "Expected: delete these words",
   not the key's `x`.

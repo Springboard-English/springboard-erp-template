@@ -1,4 +1,4 @@
-import { answerSpan, DELETE_FIX, isDeletionKey, KEY_DELETE_SIGN, spanText } from "./error-correction";
+import { answerSpan, DELETE_FIX, spanText } from "./error-correction";
 import { markFromParagraph } from "./error-hunt";
 import { answerRecord, rootedAnswer, type ExerciseAnswer, type ExerciseNode } from "./exercises";
 
@@ -32,8 +32,8 @@ export function answerFromKey(node: ExerciseNode): ExerciseAnswer {
         record.pick = String(error_offset);
         record.pick_end = String(error_offset + error.length);
       }
-      // A deletion key shows as the Delete toggle on.
-      if (accepted_answers?.length && isDeletionKey(accepted_answers)) record.fix = DELETE_FIX;
+      // A first answer of "" is the delete, shown as the Delete toggle on.
+      if (accepted_answers?.[0] === DELETE_FIX) record.fix = DELETE_FIX;
       else if (accepted_answers?.[0]) record.fix = accepted_answers[0];
       return Object.keys(record).length ? record : null;
     }
@@ -93,12 +93,11 @@ export function keyFromAnswer(
       const span = answerSpan(text, record);
       const content = {
         ...node.content,
-        // The Delete toggle writes the key's delete sign "x": an empty key fails
-        // save validation and reads like a blank row. A missing fix clears.
-        accepted_answers: withFirstAnswer(
-          node.content.accepted_answers,
-          record.fix === DELETE_FIX ? KEY_DELETE_SIGN : (record.fix ?? ""),
-        ),
+        // The Delete toggle writes "", the delete sign, first. A missing fix clears.
+        accepted_answers:
+          record.fix === DELETE_FIX
+            ? [DELETE_FIX, ...(node.content.accepted_answers ?? []).slice(1).filter((a) => a !== DELETE_FIX)]
+            : withFirstAnswer(node.content.accepted_answers, record.fix ?? ""),
         error: span ? spanText(text, span) : undefined,
         error_offset: span ? span.start : undefined,
       };
