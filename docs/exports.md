@@ -165,6 +165,7 @@ module config, not providers.
 | Export | Contract |
 | --- | --- |
 | `fetchWithRefresh`, `fetchWithRetryAfter` | The authed transport for every call. Don't build your own. |
+| `newIdempotencyKey`, `IDEMPOTENCY_KEY_HEADER` | One key per user action on a POST. `fetchWithRefresh` keys every POST to the API itself and reuses that key on its own re-sends (401 refresh, 429, 409 "still running"); make a key when the action starts and pass it on every send of that action, so a double click or "try again" runs once. |
 | `ApiError`, `NetworkError`, `throwIfNotOk(res, "Failed to …")`, `toApiError`, `errorMessage` | Check `.status`. |
 | `getArrayPayload`, `getSingleObjectPayload`, `parseCursorPage`, … | Read the v2 `{ attributes, objects }` envelope. They never unwrap `{ data }`. [features](features.md#shared-app-helpers) |
 | `getUserScopes`, `hasFieldScope`, `assertCanPatchPayload`, … | Scope checks. |

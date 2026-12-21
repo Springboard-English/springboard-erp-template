@@ -678,6 +678,8 @@ export {
   refreshAccessToken,
   configureSessionRenewal,
   AUTH_SESSION_EXPIRED_EVENT,
+  IDEMPOTENCY_KEY_HEADER,
+  newIdempotencyKey,
 } from "./api_calls/fetchWithRefresh";
 export {
   getAccessToken,

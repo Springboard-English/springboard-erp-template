@@ -18,6 +18,7 @@
 // session with no OIDC behind it — a Leap guest — renews through
 // `configureSessionRenewal`, which Leap owns.
 import { NetworkError } from "./apiErrors";
+import { API_CONFIG } from "../config/api";
 import { clearAccessToken, getAccessToken } from "../auth/accessToken";
 import { hasOidcSession, refreshSession } from "../auth/oidc/client";
 
@@ -28,6 +29,45 @@ export interface FetchWithRefreshOptions extends RequestInit {
 let sessionRenewal: (() => Promise<boolean>) | null = null;
 const RATE_LIMIT_STATUS = 429;
 const MAX_RETRY_AFTER_RETRIES = 1;
+const IN_FLIGHT_STATUS = 409;
+// A 409 with Retry-After on a keyed POST means the first send of this action is
+// still running; waiting it out ends in that send's replayed answer.
+const MAX_IN_FLIGHT_RETRIES = 10;
+
+/** The header the API replays a repeated action by. */
+export const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
+
+/**
+ * A fresh key for one user action. Pass it as `IDEMPOTENCY_KEY_HEADER` on every
+ * send of that action (a double click, a "try again") so the API runs it once;
+ * without one, `fetchWithRefresh` makes a key per call.
+ */
+export function newIdempotencyKey(): string {
+  return crypto.randomUUID();
+}
+
+/** `init` carrying an `Idempotency-Key` if it is a POST to the API without one. */
+function withIdempotencyKey(input: string, init: RequestInit): RequestInit {
+  if ((init.method ?? "GET").toUpperCase() !== "POST") return init;
+  // Only the API answers the header; another host's CORS may refuse it.
+  if (!input.startsWith(`${API_CONFIG.baseURL}/`)) return init;
+  // A copy either way, so a caller editing its headers mid-refresh cannot
+  // change the key the re-send carries.
+  const headers = new Headers(init.headers);
+  if (!headers.has(IDEMPOTENCY_KEY_HEADER)) {
+    headers.set(IDEMPOTENCY_KEY_HEADER, newIdempotencyKey());
+  }
+  return { ...init, headers };
+}
+
+/** Whether `init` is a keyed POST to the API, the only request a 409 is waited out for. */
+function isKeyedApiPost(input: string, init?: RequestInit): boolean {
+  return (
+    (init?.method ?? "GET").toUpperCase() === "POST" &&
+    input.startsWith(`${API_CONFIG.baseURL}/`) &&
+    new Headers(init?.headers).has(IDEMPOTENCY_KEY_HEADER)
+  );
+}
 
 export const AUTH_SESSION_EXPIRED_EVENT = "auth:session-expired";
 
@@ -92,17 +132,28 @@ async function sendRequest(input: string, init: RequestInit): Promise<Response> 
   }
 }
 
+/**
+ * `sendRequest`, waiting out a 429's Retry-After once, and a keyed request's
+ * 409 "still running" up to `MAX_IN_FLIGHT_RETRIES` times. The same `init`
+ * goes out again, so a key on it is reused.
+ */
 export async function fetchWithRetryAfter(
   input: string,
   init?: RequestInit,
   retriesRemaining = MAX_RETRY_AFTER_RETRIES,
+  inFlightRetriesRemaining = MAX_IN_FLIGHT_RETRIES,
 ): Promise<Response> {
   const response = await sendRequest(input, {
     ...init,
     cache: init?.cache ?? "no-store",
   });
 
-  if (response.status !== RATE_LIMIT_STATUS || retriesRemaining <= 0) {
+  const rateLimited = response.status === RATE_LIMIT_STATUS && retriesRemaining > 0;
+  const inFlight =
+    response.status === IN_FLIGHT_STATUS &&
+    inFlightRetriesRemaining > 0 &&
+    isKeyedApiPost(input, init);
+  if (!rateLimited && !inFlight) {
     return response;
   }
 
@@ -112,7 +163,12 @@ export async function fetchWithRetryAfter(
   }
 
   await delay(retryAfterMs);
-  return fetchWithRetryAfter(input, init, retriesRemaining - 1);
+  return fetchWithRetryAfter(
+    input,
+    init,
+    rateLimited ? retriesRemaining - 1 : retriesRemaining,
+    inFlight ? inFlightRetriesRemaining - 1 : inFlightRetriesRemaining,
+  );
 }
 
 /**
@@ -177,7 +233,10 @@ export async function fetchWithRefresh(
   input: string,
   options: FetchWithRefreshOptions = {},
 ): Promise<Response> {
-  const { skipRefresh = false, ...init } = options;
+  const { skipRefresh = false, ...rest } = options;
+  // Keyed before the first send, so the retry after a refresh carries the same
+  // key and the API answers it from the first send if that one got through.
+  const init = withIdempotencyKey(input, rest);
   const response = await fetchWithRetryAfter(input, authedInit(init));
 
   if (skipRefresh || !shouldAttemptRefresh(response)) {
