@@ -29,10 +29,6 @@ export interface FetchWithRefreshOptions extends RequestInit {
 let sessionRenewal: (() => Promise<boolean>) | null = null;
 const RATE_LIMIT_STATUS = 429;
 const MAX_RETRY_AFTER_RETRIES = 1;
-const IN_FLIGHT_STATUS = 409;
-// A 409 with Retry-After on a keyed POST means the first send of this action is
-// still running; waiting it out ends in that send's replayed answer.
-const MAX_IN_FLIGHT_RETRIES = 10;
 
 /** The header the API replays a repeated action by. */
 export const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
@@ -58,15 +54,6 @@ function withIdempotencyKey(input: string, init: RequestInit): RequestInit {
     headers.set(IDEMPOTENCY_KEY_HEADER, newIdempotencyKey());
   }
   return { ...init, headers };
-}
-
-/** Whether `init` is a keyed POST to the API, the only request a 409 is waited out for. */
-function isKeyedApiPost(input: string, init?: RequestInit): boolean {
-  return (
-    (init?.method ?? "GET").toUpperCase() === "POST" &&
-    input.startsWith(`${API_CONFIG.baseURL}/`) &&
-    new Headers(init?.headers).has(IDEMPOTENCY_KEY_HEADER)
-  );
 }
 
 export const AUTH_SESSION_EXPIRED_EVENT = "auth:session-expired";
@@ -132,28 +119,17 @@ async function sendRequest(input: string, init: RequestInit): Promise<Response> 
   }
 }
 
-/**
- * `sendRequest`, waiting out a 429's Retry-After once, and a keyed request's
- * 409 "still running" up to `MAX_IN_FLIGHT_RETRIES` times. The same `init`
- * goes out again, so a key on it is reused.
- */
 export async function fetchWithRetryAfter(
   input: string,
   init?: RequestInit,
   retriesRemaining = MAX_RETRY_AFTER_RETRIES,
-  inFlightRetriesRemaining = MAX_IN_FLIGHT_RETRIES,
 ): Promise<Response> {
   const response = await sendRequest(input, {
     ...init,
     cache: init?.cache ?? "no-store",
   });
 
-  const rateLimited = response.status === RATE_LIMIT_STATUS && retriesRemaining > 0;
-  const inFlight =
-    response.status === IN_FLIGHT_STATUS &&
-    inFlightRetriesRemaining > 0 &&
-    isKeyedApiPost(input, init);
-  if (!rateLimited && !inFlight) {
+  if (response.status !== RATE_LIMIT_STATUS || retriesRemaining <= 0) {
     return response;
   }
 
@@ -163,12 +139,7 @@ export async function fetchWithRetryAfter(
   }
 
   await delay(retryAfterMs);
-  return fetchWithRetryAfter(
-    input,
-    init,
-    rateLimited ? retriesRemaining - 1 : retriesRemaining,
-    inFlight ? inFlightRetriesRemaining - 1 : inFlightRetriesRemaining,
-  );
+  return fetchWithRetryAfter(input, init, retriesRemaining - 1);
 }
 
 /**

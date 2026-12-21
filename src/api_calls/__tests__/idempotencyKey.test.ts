@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Every POST to the API carries an `Idempotency-Key`, and every re-send the
- * transport makes on its own (after a refresh, a 429, a 409 "still running")
+ * transport makes on its own (after a refresh, a 429)
  * carries the same one, so the API runs the action once.
  */
 const BASE = "https://api.test";
@@ -89,39 +89,6 @@ describe("Idempotency-Key", () => {
         expect(fetchSpy.mock.calls.map(keyOf)).toEqual([null, null]);
     });
 
-    it("waits out a 409 still running and returns the replay", async () => {
-        const busy = () =>
-            new Response(null, { status: 409, headers: { "Retry-After": "1" } });
-        const fetchSpy = vi
-            .spyOn(globalThis, "fetch")
-            .mockResolvedValueOnce(busy())
-            .mockResolvedValueOnce(busy())
-            .mockResolvedValueOnce(
-                new Response("{}", { status: 201, headers: { "Idempotent-Replayed": "true" } }),
-            );
-        const { fetchWithRefresh } = await load();
-
-        const pending = fetchWithRefresh(`${BASE}/v2/things`, { method: "POST" });
-        await vi.runAllTimersAsync();
-        const response = await pending;
-
-        expect(response.status).toBe(201);
-        expect(new Set(fetchSpy.mock.calls.map(keyOf)).size).toBe(1);
-        expect(fetchSpy).toHaveBeenCalledTimes(3);
-    });
-
-    it("returns a 409 without a key as it came", async () => {
-        const fetchSpy = vi
-            .spyOn(globalThis, "fetch")
-            .mockResolvedValue(new Response(null, { status: 409, headers: { "Retry-After": "1" } }));
-        const { fetchWithRetryAfter } = await load();
-
-        const response = await fetchWithRetryAfter(`${BASE}/v2/things`, { method: "POST" });
-
-        expect(response.status).toBe(409);
-        expect(fetchSpy).toHaveBeenCalledOnce();
-    });
-
     it("reuses the key after a 429", async () => {
         const fetchSpy = vi
             .spyOn(globalThis, "fetch")
@@ -135,47 +102,5 @@ describe("Idempotency-Key", () => {
 
         expect(fetchSpy).toHaveBeenCalledTimes(2);
         expect(keyOf(fetchSpy.mock.calls[1])).toBe(keyOf(fetchSpy.mock.calls[0]));
-    });
-
-    it("returns a keyed 409 without Retry-After as it came", async () => {
-        const fetchSpy = vi
-            .spyOn(globalThis, "fetch")
-            .mockResolvedValue(new Response(null, { status: 409 }));
-        const { fetchWithRefresh } = await load();
-
-        const response = await fetchWithRefresh(`${BASE}/v2/things`, { method: "POST" });
-
-        expect(response.status).toBe(409);
-        expect(fetchSpy).toHaveBeenCalledOnce();
-    });
-
-    it("gives up on a 409 after ten waits", async () => {
-        const fetchSpy = vi
-            .spyOn(globalThis, "fetch")
-            .mockImplementation(
-                async () => new Response(null, { status: 409, headers: { "Retry-After": "1" } }),
-            );
-        const { fetchWithRefresh } = await load();
-
-        const pending = fetchWithRefresh(`${BASE}/v2/things`, { method: "POST" });
-        await vi.runAllTimersAsync();
-
-        expect((await pending).status).toBe(409);
-        expect(fetchSpy).toHaveBeenCalledTimes(11);
-    });
-
-    it("never waits out a 409 from another host, keyed or not", async () => {
-        const fetchSpy = vi
-            .spyOn(globalThis, "fetch")
-            .mockResolvedValue(new Response(null, { status: 409, headers: { "Retry-After": "1" } }));
-        const { fetchWithRefresh, IDEMPOTENCY_KEY_HEADER } = await load();
-
-        const response = await fetchWithRefresh("https://elsewhere.test/x", {
-            method: "POST",
-            headers: { [IDEMPOTENCY_KEY_HEADER]: "k" },
-        });
-
-        expect(response.status).toBe(409);
-        expect(fetchSpy).toHaveBeenCalledOnce();
     });
 });
