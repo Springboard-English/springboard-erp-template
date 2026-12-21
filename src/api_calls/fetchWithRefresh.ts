@@ -18,7 +18,7 @@
 // session with no OIDC behind it — a Leap guest — renews through
 // `configureSessionRenewal`, which Leap owns.
 import { NetworkError } from "./apiErrors";
-import { API_CONFIG } from "../config/api";
+import { IDEMPOTENCY_KEY_HEADER, nextOperationKey } from "./idempotency";
 import { clearAccessToken, getAccessToken } from "../auth/accessToken";
 import { hasOidcSession, refreshSession } from "../auth/oidc/client";
 
@@ -29,32 +29,6 @@ export interface FetchWithRefreshOptions extends RequestInit {
 let sessionRenewal: (() => Promise<boolean>) | null = null;
 const RATE_LIMIT_STATUS = 429;
 const MAX_RETRY_AFTER_RETRIES = 1;
-
-/** The header the API replays a repeated action by. */
-export const IDEMPOTENCY_KEY_HEADER = "Idempotency-Key";
-
-/**
- * A fresh key for one user action. Pass it as `IDEMPOTENCY_KEY_HEADER` on every
- * send of that action (a double click, a "try again") so the API runs it once;
- * without one, `fetchWithRefresh` makes a key per call.
- */
-export function newIdempotencyKey(): string {
-  return crypto.randomUUID();
-}
-
-/** `init` carrying an `Idempotency-Key` if it is a POST to the API without one. */
-function withIdempotencyKey(input: string, init: RequestInit): RequestInit {
-  if ((init.method ?? "GET").toUpperCase() !== "POST") return init;
-  // Only the API answers the header; another host's CORS may refuse it.
-  if (!input.startsWith(`${API_CONFIG.baseURL}/`)) return init;
-  // A copy either way, so a caller editing its headers mid-refresh cannot
-  // change the key the re-send carries.
-  const headers = new Headers(init.headers);
-  if (!headers.has(IDEMPOTENCY_KEY_HEADER)) {
-    headers.set(IDEMPOTENCY_KEY_HEADER, newIdempotencyKey());
-  }
-  return { ...init, headers };
-}
 
 export const AUTH_SESSION_EXPIRED_EVENT = "auth:session-expired";
 
@@ -200,14 +174,36 @@ function authedInit(init: RequestInit): RequestInit {
   return { ...init, headers, credentials: "omit" };
 }
 
+/**
+ * The authed `fetch` every app calls. A POST to the API made while a dialog's
+ * Save runs (`runOperation`) carries that action's `Idempotency-Key`, the same
+ * on the re-send after a refresh, and its outcome decides whether the action's
+ * key rotates.
+ */
 export async function fetchWithRefresh(
   input: string,
   options: FetchWithRefreshOptions = {},
 ): Promise<Response> {
-  const { skipRefresh = false, ...rest } = options;
-  // Keyed before the first send, so the retry after a refresh carries the same
-  // key and the API answers it from the first send if that one got through.
-  const init = withIdempotencyKey(input, rest);
+  const keyed = nextOperationKey(input, options.method ?? "GET");
+  if (!keyed) return sendWithRefresh(input, options);
+  const headers = new Headers(options.headers);
+  headers.set(IDEMPOTENCY_KEY_HEADER, keyed.key);
+  try {
+    const response = await sendWithRefresh(input, { ...options, headers });
+    if (!response.ok) keyed.op.allOk = false;
+    return response;
+  } catch (error) {
+    keyed.op.allOk = false;
+    throw error;
+  }
+}
+
+/** One request with a 401 answered by one refresh and one re-send. */
+async function sendWithRefresh(
+  input: string,
+  options: FetchWithRefreshOptions,
+): Promise<Response> {
+  const { skipRefresh = false, ...init } = options;
   const response = await fetchWithRetryAfter(input, authedInit(init));
 
   if (skipRefresh || !shouldAttemptRefresh(response)) {
@@ -233,5 +229,5 @@ export async function fetchWithRefresh(
   }
 
   // Retry exactly once, now carrying the token the refresh just handed us.
-  return fetchWithRefresh(input, { ...init, skipRefresh: true });
+  return sendWithRefresh(input, { ...init, skipRefresh: true });
 }
