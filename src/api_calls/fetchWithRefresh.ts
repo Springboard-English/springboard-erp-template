@@ -184,9 +184,12 @@ export async function fetchWithRefresh(
   input: string,
   options: FetchWithRefreshOptions = {},
 ): Promise<Response> {
-  const keyed = nextOperationKey(input, options.method ?? "GET");
-  if (!keyed) return sendWithRefresh(input, options);
   const headers = new Headers(options.headers);
+  // A key the caller set itself is the caller's to manage.
+  const keyed = headers.has(IDEMPOTENCY_KEY_HEADER)
+    ? null
+    : nextOperationKey(input, options.method ?? "GET", options.body);
+  if (!keyed) return sendWithRefresh(input, options);
   headers.set(IDEMPOTENCY_KEY_HEADER, keyed.key);
   try {
     const response = await sendWithRefresh(input, { ...options, headers });

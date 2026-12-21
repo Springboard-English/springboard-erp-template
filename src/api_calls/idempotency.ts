@@ -38,12 +38,13 @@ export async function runOperation(
 ): Promise<IdempotentOperation> {
   op.sent = new Map();
   op.allOk = true;
-  const previous = current;
   current = op;
   try {
     await run();
   } finally {
-    current = previous;
+    // Only our own: an overlapping attempt that started later owns it now, and
+    // restoring an older one would leave it keying unrelated POSTs.
+    if (current === op) current = null;
   }
   return op.allOk && op.sent.size > 0 ? newOperation() : op;
 }
@@ -56,14 +57,31 @@ export interface OperationKey {
 
 /**
  * The key for a request about to go out, or null when it is not a POST to the
- * API inside an operation. The n-th POST to a URL in an attempt gets the n-th
+ * API inside an operation. The n-th identical POST in an attempt gets the n-th
  * key, so a retry of the whole attempt lines up with the first.
  */
-export function nextOperationKey(input: string, method: string): OperationKey | null {
+export function nextOperationKey(
+  input: string,
+  method: string,
+  body?: BodyInit | null,
+): OperationKey | null {
   const op = current;
   if (!op || method.toUpperCase() !== "POST") return null;
   if (!input.startsWith(`${API_CONFIG.baseURL}/`)) return null;
-  const n = op.sent.get(input) ?? 0;
-  op.sent.set(input, n + 1);
-  return { op, key: `${op.key}:${n}:${input.slice(API_CONFIG.baseURL.length)}`.slice(0, 255) };
+  // The body is part of the request's identity, so a Save re-sent after the
+  // user edited the form is a new request, not a replay of the old one.
+  const id = `${input}#${typeof body === "string" ? hash(body) : ""}`;
+  const n = op.sent.get(id) ?? 0;
+  op.sent.set(id, n + 1);
+  return { op, key: `${op.key}:${n}:${id.slice(API_CONFIG.baseURL.length)}`.slice(0, 255) };
+}
+
+/** A short FNV-1a digest of `text`; identity, not security. */
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
 }

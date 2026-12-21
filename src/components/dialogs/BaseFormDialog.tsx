@@ -196,20 +196,30 @@ export default function BaseFormDialog({
 function useOperationSubmit(open: boolean): (run: () => void | Promise<void>) => void {
     const operation = useRef<IdempotentOperation | null>(null);
     const running = useRef(false);
+    const opening = useRef(0);
     useEffect(() => {
-        // A fresh action each time the dialog opens.
+        // A fresh action each time the dialog opens; a Save still running from
+        // the last opening no longer counts.
+        opening.current += 1;
         operation.current = open ? newOperation() : null;
+        running.current = false;
     }, [open]);
     return useCallback((run) => {
         if (running.current) return;
         running.current = true;
+        const mine = opening.current;
         const op = operation.current ?? newOperation();
-        void runOperation(op, run)
-            .then((next) => {
+        runOperation(op, run).then(
+            (next) => {
+                if (opening.current !== mine) return;
                 operation.current = next;
-            })
-            .finally(() => {
                 running.current = false;
-            });
+            },
+            (error: unknown) => {
+                // A thrown Save keeps its key, so the retry lines up with it.
+                if (opening.current === mine) running.current = false;
+                console.error(error);
+            },
+        );
     }, []);
 }

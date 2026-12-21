@@ -107,4 +107,49 @@ describe("idempotent operations", () => {
 
         expect(fetchSpy.mock.calls.map(keyOf)).toEqual([null, null]);
     });
+
+    it("gives an edited body a new key", async () => {
+        const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(status(400));
+        const { fetchWithRefresh, newOperation, runOperation } = await load();
+        const op = newOperation();
+
+        for (const text of ["old", "old", "new"]) {
+            await runOperation(op, async () => {
+                await fetchWithRefresh(`${BASE}/v2/things`, { method: "POST", body: JSON.stringify({ text }) });
+            });
+        }
+
+        const [first, retry, edited] = fetchSpy.mock.calls.map(keyOf);
+        expect(retry).toBe(first);
+        expect(edited).not.toBe(first);
+    });
+
+    it("keeps a key the caller set itself", async () => {
+        const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(status(201));
+        const { fetchWithRefresh, newOperation, runOperation, IDEMPOTENCY_KEY_HEADER } = await load();
+
+        await runOperation(newOperation(), async () => {
+            await fetchWithRefresh(`${BASE}/v2/things`, {
+                method: "POST",
+                headers: { [IDEMPOTENCY_KEY_HEADER]: "mine" },
+            });
+        });
+
+        expect(keyOf(fetchSpy.mock.calls[0])).toBe("mine");
+    });
+
+    it("leaves no operation behind when two overlap", async () => {
+        const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(status(201));
+        const { fetchWithRefresh, newOperation, runOperation } = await load();
+        let releaseA = () => {};
+        const a = runOperation(newOperation(), () => new Promise<void>((r) => (releaseA = r)));
+        const b = runOperation(newOperation(), async () => {});
+        await b;
+        releaseA();
+        await a;
+
+        await fetchWithRefresh(`${BASE}/v2/things`, { method: "POST" });
+
+        expect(keyOf(fetchSpy.mock.calls[0])).toBeNull();
+    });
 });
