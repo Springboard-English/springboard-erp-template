@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Columns3, LayoutGrid, Rows3, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardField } from "@/components/MobileCardList";
@@ -129,7 +129,7 @@ function useCard<T>({ columns, renderCard, onOpen, onRowClick }: DataViewProps<T
       if (renderCard) return renderCard(row);
       const body = <ColumnCard row={row} columns={columns} />;
       return open ? (
-        <OpenCard onOpen={() => open(row)}>{body}</OpenCard>
+        <ColumnOpenCard row={row} columns={columns} onOpen={() => open(row)} />
       ) : (
         <div className={CARD_SHELL}>{body}</div>
       );
@@ -138,14 +138,24 @@ function useCard<T>({ columns, renderCard, onOpen, onRowClick }: DataViewProps<T
   );
 }
 
+/** A column card that opens its row, its View Details button named after the card's title. */
+function ColumnOpenCard<T>({ row, columns, onOpen }: { row: T; columns: Array<SimpleDataTableColumn<T>>; onOpen: () => void }) {
+  const titleId = useId();
+  return (
+    <OpenCard onOpen={onOpen} titleId={titleId}>
+      <ColumnCard row={row} columns={columns} titleId={titleId} />
+    </OpenCard>
+  );
+}
+
 /** A row's card built from its columns: the first is the title, each other one with a text header a field. */
-function ColumnCard<T>({ row, columns }: { row: T; columns: Array<SimpleDataTableColumn<T>> }) {
+function ColumnCard<T>({ row, columns, titleId }: { row: T; columns: Array<SimpleDataTableColumn<T>>; titleId?: string }) {
   const [title, ...rest] = columns;
   // A column with no text header is a row control, such as a delete button.
   const fields = rest.filter((column) => typeof column.header === "string" && column.header);
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="font-semibold leading-snug text-foreground">{title?.render(row)}</div>
+      <div id={titleId} className="font-semibold leading-snug text-foreground">{title?.render(row)}</div>
       {fields.length ? (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
           {fields.map((column) => (

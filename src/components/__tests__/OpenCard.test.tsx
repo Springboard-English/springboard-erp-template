@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import OpenCard from "../OpenCard";
 import { I18nProvider } from "@/context/I18nContext";
@@ -31,6 +32,45 @@ describe("OpenCard", () => {
         expect(button.textContent).toBe("View Details");
         fireEvent.click(button);
         expect(onOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it("still opens when the card itself sits inside a control", () => {
+        const onOpen = vi.fn();
+        render(
+            <I18nProvider>
+                <div role="button">
+                    <OpenCard onOpen={onOpen}>
+                        <p>Class B</p>
+                    </OpenCard>
+                </div>
+            </I18nProvider>,
+        );
+        fireEvent.click(screen.getByText("Class B"));
+        expect(onOpen).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores a click that bubbles out of a portal", () => {
+        const onOpen = vi.fn();
+        render(
+            <I18nProvider>
+                <OpenCard onOpen={onOpen}>
+                    {createPortal(<p>Menu item</p>, document.body)}
+                </OpenCard>
+            </I18nProvider>,
+        );
+        fireEvent.click(screen.getByText("Menu item"));
+        expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it("names its button after the card's title", () => {
+        render(
+            <I18nProvider>
+                <OpenCard onOpen={vi.fn()} titleId="card-title">
+                    <p id="card-title">Class C</p>
+                </OpenCard>
+            </I18nProvider>,
+        );
+        expect(screen.getByRole("button", { name: "View Details Class C" })).toBeTruthy();
     });
 
     it("leaves a tap on an inner control to that control", () => {

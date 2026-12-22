@@ -102,7 +102,7 @@ describe("DataView kanban", () => {
         );
         fireEvent.click(await screen.findByText("a-1"));
         expect(onOpen).toHaveBeenCalledWith({ key: "a-1", name: "a-1" });
-        fireEvent.click(screen.getByRole("button", { name: "View Details" }));
+        fireEvent.click(screen.getByRole("button", { name: "View Details a-1" }));
         expect(onOpen).toHaveBeenCalledTimes(2);
         expect(document.querySelectorAll("[data-group]")).toHaveLength(3);
         expect(await screen.findAllByText("Nothing here yet.")).toHaveLength(2);

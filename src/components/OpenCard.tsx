@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import { type MouseEvent, type ReactNode, useId } from "react";
 import { ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,19 @@ export const CARD_SHELL_CLASS =
 
 // A tap on one of the card's own controls (a record chevron, a link, a menu)
 // belongs to that control, not to the card.
-const INTERACTIVE = "a, button, input, select, textarea, label, [role='button'], [role='checkbox'], [role='menuitem'], [contenteditable='true']";
+const INTERACTIVE = [
+  "a",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "label",
+  "summary",
+  "[contenteditable='true']",
+  ...["button", "checkbox", "radio", "switch", "tab", "option", "menuitem", "menuitemcheckbox", "menuitemradio", "link", "slider", "combobox"].map(
+    (role) => `[role='${role}']`,
+  ),
+].join(", ");
 
 export interface OpenCardProps {
   /** Opens the card's record, usually its details page. */
@@ -21,6 +33,8 @@ export interface OpenCardProps {
   openLabel?: string;
   /** Names the record for screen readers, as "View Details: <name>". */
   name?: string;
+  /** The id of the card's title, for a name that is not plain text; `name` wins. */
+  titleId?: string;
   className?: string;
 }
 
@@ -30,13 +44,18 @@ export interface OpenCardProps {
  * screen-reader route, so the card itself takes no focus. Controls inside the
  * card keep their own taps.
  */
-export default function OpenCard({ onOpen, children, openLabel, name, className }: OpenCardProps) {
+export default function OpenCard({ onOpen, children, openLabel, name, titleId, className }: OpenCardProps) {
   const { t } = useI18n();
+  const buttonId = useId();
   const label = openLabel ?? t("openCard.viewDetails", "View Details");
 
   const onCardClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
-    if (target.closest(INTERACTIVE)) return;
+    // React bubbles a click out of a portal (a menu, a dialog) to here, though it landed elsewhere.
+    if (!event.currentTarget.contains(target)) return;
+    // Only a control inside this card counts; `closest` would also find one the card sits in.
+    const control = target.closest(INTERACTIVE);
+    if (control && event.currentTarget.contains(control)) return;
     // A drag that selected text is a copy, not a tap.
     if (window.getSelection()?.toString()) return;
     onOpen();
@@ -54,7 +73,9 @@ export default function OpenCard({ onOpen, children, openLabel, name, className 
           type="button"
           variant="outline"
           size="sm"
+          id={buttonId}
           aria-label={name ? `${label}: ${name}` : undefined}
+          aria-labelledby={!name && titleId ? `${buttonId} ${titleId}` : undefined}
           onClick={(event) => {
             event.stopPropagation();
             onOpen();
