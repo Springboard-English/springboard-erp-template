@@ -45,46 +45,76 @@ function writeScrollPosition(name: string, key: string, top: number): void {
   }
 }
 
+/** React Router's key for an entry it did not make (a fresh load), shared by every such entry. */
+const UNKEYED = "default";
+/** Where a fresh load's own key is kept, in its history entry's state. */
+const ENTRY_ID_FIELD = "sbScrollEntry";
+
+/**
+ * The key positions are kept under for the current entry: the router's, or
+ * for a fresh load (which the router leaves `"default"`) an id of our own
+ * written into that entry's history state, so Back to it finds it again.
+ * `null` when history cannot be read or written.
+ */
+export function entryKey(routerKey: string): string | null {
+  if (routerKey !== UNKEYED) return routerKey;
+  try {
+    const state: unknown = window.history.state;
+    const held = state && typeof state === "object" ? (state as Record<string, unknown>)[ENTRY_ID_FIELD] : undefined;
+    if (typeof held === "string") return held;
+    const id = `load-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    window.history.replaceState({ ...(state && typeof state === "object" ? state : {}), [ENTRY_ID_FIELD]: id }, "");
+    return id;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Scroll memory for the element `ref` scrolls, per history entry. Every scroll
  * is kept under `name` and the entry's `location.key` (per tab, in
  * sessionStorage, so it survives a reload). `DashboardLayout` uses it on its
- * main area as `"main"`; an app pane that scrolls itself passes its own name. A new page opens at the top; Back or Forward to an entry
- * puts it back where it was left, retrying for a moment while the page's rows
- * render, and giving up as soon as the reader scrolls. Only a path change
- * moves the scroll, as before: a query-string change leaves it alone.
+ * main area as `"main"`; an app pane that scrolls itself passes its own name.
+ * A new path opens at the top; Back or Forward puts it where it was left,
+ * retrying while rows render and giving up once the reader scrolls. A
+ * query-string change leaves the scroll alone and carries it to the new entry.
  */
 export function useScrollRestoration(ref: RefObject<HTMLElement | null>, name: string): void {
   const location = useLocation();
   const navigationType = useNavigationType();
   const keyRef = useRef(location.key);
+  const entryRef = useRef<string | null>(null);
+  const pathRef = useRef(location.pathname);
   // Before paint, so a scroll the new page causes is filed under its own entry.
   useLayoutEffect(() => {
+    const moved = keyRef.current !== location.key;
+    const samePath = pathRef.current === location.pathname;
     keyRef.current = location.key;
-  }, [location.key]);
+    pathRef.current = location.pathname;
+    entryRef.current = entryKey(location.key);
+    // A query-only change keeps the scroll but makes a new entry, which would otherwise hold nothing.
+    if (moved && samePath && entryRef.current && ref.current) {
+      writeScrollPosition(name, entryRef.current, ref.current.scrollTop);
+    }
+  }, [location.key, location.pathname, name, ref]);
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    let pending = 0;
+    // Written at once: browsers already send at most one scroll event a frame, and a
+    // deferred write could land after a navigation, under the next entry's key.
     const onScroll = () => {
-      if (pending) return;
-      pending = window.requestAnimationFrame(() => {
-        pending = 0;
-        writeScrollPosition(name, keyRef.current, node.scrollTop);
-      });
+      if (entryRef.current) writeScrollPosition(name, entryRef.current, node.scrollTop);
     };
     node.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      node.removeEventListener("scroll", onScroll);
-      window.cancelAnimationFrame(pending);
-    };
+    return () => node.removeEventListener("scroll", onScroll);
   }, [name, ref]);
 
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const target = navigationType === "POP" ? (readScrollPositions(name)[location.key] ?? 0) : 0;
+    const entry = entryRef.current;
+    const target = navigationType === "POP" && entry ? (readScrollPositions(name)[entry] ?? 0) : 0;
     node.scrollTo({ top: target, left: 0, behavior: "auto" });
     if (target === 0) return;
 

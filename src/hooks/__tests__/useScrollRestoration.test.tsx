@@ -46,6 +46,7 @@ describe("useScrollRestoration", () => {
     let top = 0;
     beforeEach(() => {
         sessionStorage.clear();
+        window.history.replaceState(null, "");
         top = 0;
         // jsdom lays nothing out, so the element scrolls wherever it is told.
         Object.defineProperty(HTMLElement.prototype, "scrollTop", {
@@ -65,14 +66,19 @@ describe("useScrollRestoration", () => {
     });
     afterEach(() => vi.restoreAllMocks());
 
-    it("opens a new page at the top and puts Back where it was left", async () => {
+    /** The harness on `/list`, the second entry: the first gets React Router's shared `"default"` key. */
+    function renderOnList() {
         let navigate: NavigateFunction = () => undefined;
         const { getByTestId } = render(
-            <MemoryRouter initialEntries={["/list"]}>
+            <MemoryRouter initialEntries={["/start", "/list"]} initialIndex={1}>
                 <Harness onNavigate={(n) => (navigate = n)} />
             </MemoryRouter>,
         );
-        const main = getByTestId("main");
+        return { main: getByTestId("main"), navigate: (to: string | number) => navigate(to as string) };
+    }
+
+    it("opens a new page at the top and puts Back where it was left", async () => {
+        const { main, navigate } = renderOnList();
 
         top = 640;
         act(() => {
@@ -83,5 +89,36 @@ describe("useScrollRestoration", () => {
 
         await act(async () => navigate(-1));
         expect(top).toBe(640);
+    });
+
+    it("carries the scroll across a query-only change", async () => {
+        const { main, navigate } = renderOnList();
+        top = 300;
+        act(() => {
+            main.dispatchEvent(new Event("scroll"));
+        });
+        await act(async () => navigate("/list?q=x"));
+        expect(top).toBe(300);
+        await act(async () => navigate("/item"));
+        await act(async () => navigate(-1));
+        expect(top).toBe(300);
+    });
+
+    it("gives a fresh load an entry key of its own", async () => {
+        let navigate: NavigateFunction = () => undefined;
+        const { getByTestId } = render(
+            <MemoryRouter initialEntries={["/list"]}>
+                <Harness onNavigate={(n) => (navigate = n)} />
+            </MemoryRouter>,
+        );
+        top = 500;
+        act(() => {
+            getByTestId("main").dispatchEvent(new Event("scroll"));
+        });
+        expect(readScrollPositions("main").default).toBeUndefined();
+        expect(Object.values(readScrollPositions("main"))).toEqual([500]);
+        await act(async () => navigate("/item"));
+        await act(async () => navigate(-1));
+        expect(top).toBe(500);
     });
 });
