@@ -70,7 +70,8 @@ export function nodeToExercisePost(
         answer_key: {
           error,
           error_offset,
-          accepted_answers,
+          // "" is the delete sign and stays; a row of only spaces is dropped.
+          accepted_answers: accepted_answers?.filter((answer) => answer === "" || answer.trim()),
           ...(case_sensitive ? { case_sensitive } : {}),
           ...(partial_credit ? { partial_credit } : {}),
         },

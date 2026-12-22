@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Columns3, LayoutGrid, Rows3, Table2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CardField } from "@/components/MobileCardList";
@@ -16,6 +16,7 @@ import type { MobileCardListProps } from "./MobileCardList";
 import type { CursorPage } from "../utils/cursorPagination";
 import { cn } from "../lib/utils";
 import { buttonTarget, touchTargetHeight } from "@/lib/touchTarget";
+import OpenCard, { CARD_SHELL_CLASS } from "@/components/OpenCard";
 
 /** How a `DataView` lays its rows out. */
 export type DataViewDisplay = "table" | "cards" | "grouped" | "kanban";
@@ -76,6 +77,8 @@ export interface DataViewProps<T> extends DataViewTableProps<T> {
   groupsFooter?: ReactNode;
   /** Opens a row: the table's row click and a built card's tap. */
   onOpen?: (row: T) => void;
+  /** Whether a row opens; a built card for a row that doesn't has no tap or Details. */
+  canOpen?: (row: T) => boolean;
   /** A row as a card. Defaults to one built from the columns. */
   renderCard?: (row: T) => ReactNode;
   /** What a phone shows in `table`: cards (default), the table itself, or nothing. */
@@ -94,8 +97,15 @@ export interface DataViewProps<T> extends DataViewTableProps<T> {
 
 const noop = () => undefined;
 
-const CARD_SHELL =
-  "w-full rounded-2xl border border-border/70 bg-card p-4 text-left shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)]";
+/** A row click that skips rows `canOpen` refuses; unchanged without `canOpen`. */
+function openableOnly<T>(open: ((row: T) => void) | undefined, canOpen: ((row: T) => boolean) | undefined) {
+  if (!open || !canOpen) return open;
+  return (row: T) => {
+    if (canOpen(row)) open(row);
+  };
+}
+
+const CARD_SHELL = CARD_SHELL_CLASS;
 
 /**
  * One data table, drawn the way `display` says: a paged table with phone
@@ -121,33 +131,41 @@ export default function DataView<T>(props: DataViewProps<T>) {
 }
 
 /** The card for a row: the caller's, or the first column as its title over the rest as fields. */
-function useCard<T>({ columns, renderCard, onOpen, onRowClick }: DataViewProps<T>) {
+function useCard<T>({ columns, renderCard, onOpen, onRowClick, canOpen }: DataViewProps<T>) {
   const open = onOpen ?? onRowClick;
   return useCallback(
     (row: T): ReactNode => {
       // A caller's own card brings its own surface and tap.
       if (renderCard) return renderCard(row);
       const body = <ColumnCard row={row} columns={columns} />;
-      return open ? (
-        <button type="button" className={cn(CARD_SHELL, "transition-colors hover:bg-muted/30")} onClick={() => open(row)}>
-          {body}
-        </button>
+      return open && (canOpen?.(row) ?? true) ? (
+        <ColumnOpenCard row={row} columns={columns} onOpen={() => open(row)} />
       ) : (
         <div className={CARD_SHELL}>{body}</div>
       );
     },
-    [columns, renderCard, open],
+    [columns, renderCard, open, canOpen],
+  );
+}
+
+/** A column card that opens its row, its Details link named after the card's title. */
+function ColumnOpenCard<T>({ row, columns, onOpen }: { row: T; columns: Array<SimpleDataTableColumn<T>>; onOpen: () => void }) {
+  const titleId = useId();
+  return (
+    <OpenCard onOpen={onOpen} titleId={titleId}>
+      <ColumnCard row={row} columns={columns} titleId={titleId} />
+    </OpenCard>
   );
 }
 
 /** A row's card built from its columns: the first is the title, each other one with a text header a field. */
-function ColumnCard<T>({ row, columns }: { row: T; columns: Array<SimpleDataTableColumn<T>> }) {
+function ColumnCard<T>({ row, columns, titleId }: { row: T; columns: Array<SimpleDataTableColumn<T>>; titleId?: string }) {
   const [title, ...rest] = columns;
   // A column with no text header is a row control, such as a delete button.
   const fields = rest.filter((column) => typeof column.header === "string" && column.header);
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="font-semibold leading-snug text-foreground">{title?.render(row)}</div>
+      <div id={titleId} className="font-semibold leading-snug text-foreground">{title?.render(row)}</div>
       {fields.length ? (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
           {fields.map((column) => (
@@ -187,6 +205,8 @@ function TableSurface<T>({ props, resolved }: { props: DataViewProps<T>; resolve
     hideEmptyGroups: _hideEmptyGroups,
     groupsFooter: _groupsFooter,
     onOpen,
+    canOpen,
+    onRowClick,
     renderCard: _renderCard,
     phone = "cards",
     cards,
@@ -210,8 +230,8 @@ function TableSurface<T>({ props, resolved }: { props: DataViewProps<T>; resolve
       onPageChange={noop}
       onPageSizeChange={noop}
       {...resolved.paging}
-      onRowClick={onOpen}
       {...tableProps}
+      onRowClick={openableOnly(onRowClick ?? onOpen, canOpen)}
       desktopOnly={phone !== "table"}
     />
   );
@@ -529,7 +549,7 @@ function GroupBox<T>(
 ) {
   const { t } = useI18n();
   const { group, columns, rowKey, hideWhenEmpty, onSettled } = props;
-  const onOpen = props.onOpen ?? props.onRowClick;
+  const onOpen = openableOnly(props.onOpen ?? props.onRowClick, props.canOpen);
   const [open, setOpen] = useState(true);
   const list = useGroupRows(props);
   const card = useCard(props);

@@ -199,6 +199,8 @@ export { default as SimpleDataTable, groupTableRows } from "./components/SimpleD
 export type { SimpleDataTableColumn, SimpleDataTableColumnGroup, SimpleDataTableSortOrder, SimpleDataTableProps, SimpleDataTableClassNames, SimpleDataTableRowGroups, SimpleDataTableRowGroup } from "./components/SimpleDataTable";
 export { default as MobileCardList, CardField } from "./components/MobileCardList";
 export type { MobileCardListProps } from "./components/MobileCardList";
+export { default as OpenCard, CARD_SHELL_CLASS, DetailsLink } from "./components/OpenCard";
+export type { OpenCardProps, DetailsLinkProps } from "./components/OpenCard";
 export { default as DataView, DataViewSwitch } from "./components/DataView";
 export type { DataViewDisplay, DataViewGroup, DataViewFetchPage, DataViewProps, DataViewSwitchProps } from "./components/DataView";
 export { Timeline, TimelineGroup, TimelineEntry, TIMELINE_ROW } from "./components/timeline/Timeline";
@@ -235,6 +237,7 @@ export { default as useServerList } from "./hooks/useServerList";
 export type { UseServerListOptions, ServerList } from "./hooks/useServerList";
 export { default as useMappedServerList } from "./hooks/useMappedServerList";
 export { default as useInfiniteList } from "./hooks/useInfiniteList";
+export { useScrollRestoration } from "./hooks/useScrollRestoration";
 export type {
   InfiniteList,
   InfiniteListPage,

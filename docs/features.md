@@ -143,6 +143,11 @@ rules that keep it that way; a per-app copy of any of them is the bug.
   with `usePullToRefresh`. `pullToRefresh={false}` on the layout turns it off.
   A pull that starts inside a dialog, sheet or popover, or below the top of a
   scrolled area, is left alone.
+- **Back puts the page where it was left.** `DashboardLayout` keeps its
+  scroll position per history entry (per tab, in sessionStorage, so a reload or
+  a trip off-site keeps it). A new path opens at the top; Back or Forward
+  restores the entry's position, retrying briefly while rows render and giving
+  up once the reader scrolls. A query-string change leaves the scroll alone.
 - **One Refresh, in the layout.** On desktop, `DashboardLayout` draws a Refresh
   icon in its header that runs the same refresh as the pull (`usePageRefresh`).
   Pages don't draw their own; `RefreshButton` is deprecated.
@@ -959,3 +964,36 @@ is an optional peer for this reason.
   disabled with a spinner, instead of offering "Review answers".
 - Strings are `exercise.live.*`, with Vietnamese in `EXERCISE_VIETNAMESE_MESSAGES`.
 
+
+## Find-the-error deletions (`ErrorCorrection`, `ErrorHuntSection`)
+
+Some find-the-error mistakes are fixed by removing the marked words, so there
+is nothing to type. Both runners show a **Delete** toggle (`Bỏ`) beside the fix
+box: on a single sentence it is a button after the box, and on a passage hunt
+it is an eraser icon on each row, before the row's clear button. Below `md` a
+hunt row wraps: the number, the marked words and the buttons share a line, and
+the fix box takes the line under them. Pressing the eraser leaves the active row
+where it is.
+
+- **On, the toggle stores an explicit `fix: ""` (`DELETE_FIX`)**, and the box
+  shows "Delete these words" instead of the typed text. Off drops the fix.
+- **A missing fix is never a delete.** Clearing the typed box drops the `fix`
+  field rather than leaving `""`, and a new pick keeps an explicit `""`.
+- **`""` is the only delete sign, in a key as in an answer**, as the API's
+  `grading.py` rules. A key that lists `""` is a deletion key; `x`, `omit`,
+  `Ø` or `bỏ` in a key are plain words to match. A typed `Ø`, "bỏ" or "none"
+  never says removed, and a missing fix, or spaces, is a blank answer.
+- **`fixAccepted` mirrors the grading.** `isCorrectAnswer` and the result screen
+  both use it, so they agree with the API's mark.
+- **The editor saves `""` for this field.** In the runner editor's accepted
+  answers, "Deleting these words is right" adds or drops `""`, always first. A
+  blank row, there or in the page's "Add Another" stack, stays in the editor
+  until typed into, so it never reaches the key as a stray `""`; a cleared row
+  keeps its place, and a `""` among further answers is kept when another is
+  edited. "Add Another" waits for a first answer. Saving drops rows of only
+  spaces and keeps `""`. While the toggle is on the fix box is read-only, not
+  disabled, so the editor's answer stack still opens on it. The answer-key check accepts `""` and drops rows of only spaces. The
+  runner editor's Delete toggle writes `""` first, and a first answer of `""`
+  shows as the toggle on. A released key shows `""` as "(delete)".
+- The result line for a deletion key reads "Expected: delete these words",
+  not the key's `x`.
