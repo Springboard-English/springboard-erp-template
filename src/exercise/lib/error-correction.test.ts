@@ -10,6 +10,10 @@ import {
   toggleSpanWord,
   tokenizeSentence,
   wordAt,
+  DELETE_FIX,
+  fixAccepted,
+  isDeletionFix,
+  isDeletionKey,
 } from "./error-correction";
 
 // The offset is the whole grading contract for error-correction: the teacher
@@ -165,5 +169,36 @@ describe("pickMatchesMark", () => {
   it("is false with no key or no pick", () => {
     expect(pickMatchesMark({ pick: "4", pick_end: "13" }, undefined, "will goes")).toBe(false);
     expect(pickMatchesMark({}, 4, "will goes")).toBe(false);
+  });
+});
+
+describe("deletion fixes", () => {
+  const deletion = [""];
+
+  it("reads only a key that lists \"\" as a deletion", () => {
+    expect(isDeletionKey([""])).toBe(true);
+    expect(isDeletionKey(["has", ""])).toBe(true);
+    for (const key of [["x"], ["omit"], ["-"], ["Ø"], ["bỏ"], ["none"], [null], ["has"]]) {
+      expect(isDeletionKey(key)).toBe(false);
+    }
+  });
+
+  it("takes an explicit empty fix as removed on a deletion key, and only there", () => {
+    expect(DELETE_FIX).toBe("");
+    expect(fixAccepted(DELETE_FIX, deletion)).toBe(true);
+    expect(fixAccepted(DELETE_FIX, ["has", ""])).toBe(true);
+    expect(fixAccepted(DELETE_FIX, ["x"])).toBe(false);
+    expect(fixAccepted(DELETE_FIX, ["has"])).toBe(false);
+  });
+
+  it("reads nothing but an explicit empty fix as removed, as grading.py does", () => {
+    for (const fix of [undefined, null, "  ", "x", "Ø", "bỏ", "none", "remove", "omitted", "remove but"]) {
+      expect(isDeletionFix(fix)).toBe(false);
+      expect(fixAccepted(fix as string | undefined, deletion)).toBe(false);
+    }
+  });
+
+  it("still matches a typed fix against a word key exactly", () => {
+    expect(fixAccepted("Omit", ["omit"])).toBe(true);
   });
 });

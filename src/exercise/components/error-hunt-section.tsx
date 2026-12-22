@@ -1,5 +1,5 @@
 import { PASSAGE_TEXT_INLINE, SECTION_MARKER } from "../lib/type-scale";
-import { X } from "lucide-react";
+import { Eraser, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { Input } from "../../components/ui/input";
@@ -7,6 +7,7 @@ import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import {
   answerSpan,
+  DELETE_FIX,
   pickMatchesMark,
   spanAnswerFields,
   spanText,
@@ -151,7 +152,8 @@ export function ErrorHuntSection({
       const node = nodes[change.row];
       const { fix } = answerOf(node);
       // The typed correction stays whatever happens to the words.
-      const next = { ...spanAnswerFields(change.span), ...(fix ? { fix } : {}) };
+      // An explicit "" is the Delete toggle's fix, so it survives a new pick.
+      const next = { ...spanAnswerFields(change.span), ...(fix !== undefined ? { fix } : {}) };
       onChange(node.id, Object.keys(next).length ? next : null);
     }
     setActiveRowId(nodes[nextActive]?.id ?? null);
@@ -271,7 +273,7 @@ export function ErrorHuntSection({
             <div
               key={node.id}
               className={cn(
-                "flex items-center gap-3 rounded-2xl border-2 p-3 transition-colors",
+                "flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3 transition-colors md:flex-nowrap",
                 isActive ? "border-lav-300 bg-lav-bg/40" : "border-border bg-card",
               )}
             >
@@ -333,20 +335,56 @@ export function ErrorHuntSection({
                       ? t("exercise.renderer.clickWord", "click a word")
                       : t("exercise.renderer.needsWord", "needs a word"))}
               </span>
-              <span className="shrink-0 text-muted-foreground">→</span>
+              <span className="shrink-0 text-muted-foreground max-md:hidden">→</span>
+              {/* Below md the fix box is a line of its own, after the row's buttons. */}
+              <div className="min-w-0 flex-1 max-md:order-last max-md:basis-full">
               <AnswerStack node={node} className="min-w-0 flex-1">
                 <Input
                   {...EXAM_FIELD_PROPS}
-                  value={record.fix ?? ""}
+                  value={
+                    record.fix === DELETE_FIX
+                      ? t("exercise.renderer.deleted", "Delete these words")
+                      : (record.fix ?? "")
+                  }
                   disabled={mode !== "practice"}
+                  // Read-only, not disabled, so the editor's answer stack still opens on it.
+                  readOnly={record.fix === DELETE_FIX}
                   placeholder={t("exercise.renderer.correctForm", "Correct form")}
                   onFocus={() => setActiveRowId(node.id)}
-                  onChange={(event) =>
-                    onChange(node.id, { ...record, fix: event.target.value })
-                  }
+                  onChange={(event) => {
+                    // Clearing the box drops the fix: an empty one is the Delete toggle's.
+                    const next: Record<string, string> = { ...record, fix: event.target.value };
+                    if (!event.target.value) delete next.fix;
+                    onChange(node.id, next);
+                  }}
                   className="h-11 w-full"
                 />
               </AnswerStack>
+              </div>
+              {mode === "practice" && (
+                // Some mistakes are fixed by removing the words, which has nothing to type.
+                <button
+                  type="button"
+                  aria-pressed={record.fix === DELETE_FIX}
+                  aria-label={t("exercise.renderer.deleteMistake", "Delete the words of mistake {n}", { n: numbers[index] })}
+                  title={t("exercise.renderer.deleteWordsHint", "Fix it by deleting these words")}
+                  onClick={() => {
+                    const next: Record<string, string> = { ...record };
+                    if (record.fix === DELETE_FIX) delete next.fix;
+                    else next.fix = DELETE_FIX;
+                    // The active row stays where it is: a filled row has moved it on.
+                    onChange(node.id, next);
+                  }}
+                  className={cn(
+                    "grid size-11 shrink-0 place-items-center rounded-lg transition-colors max-md:ml-auto md:pointer-fine:size-9",
+                    record.fix === DELETE_FIX
+                      ? "bg-lav-500 text-white"
+                      : "text-muted-foreground hover:bg-lav-bg hover:text-lav-700",
+                  )}
+                >
+                  <Eraser className="size-4" />
+                </button>
+              )}
               {/* The question's settings, before the row's clear. */}
               {editor && mode === "practice" ? <QuestionSettingsButton node={node} number={numbers[index]} /> : null}
               {mode === "practice" && (
@@ -357,7 +395,7 @@ export function ErrorHuntSection({
                   type="button"
                   aria-label={t("exercise.renderer.clearMistake", "Clear mistake {n}", { n: numbers[index] })}
                   title={t("exercise.renderer.clearAnswer", "Clear this answer")}
-                  disabled={!word && !record.fix}
+                  disabled={!word && record.fix === undefined}
                   onClick={() => {
                     onChange(node.id, null);
                     setActiveRowId(node.id);

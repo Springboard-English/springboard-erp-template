@@ -225,3 +225,47 @@ export function relocateError(sentence: string, error: string): number | null {
   );
   return phrase ? phrase.offset : null;
 }
+
+/** The fix the runner's Delete toggle stores, and the only delete sign, in a
+ * key as in an answer: an explicit "". Clearing a typed fix drops the field
+ * instead, so a missing fix never reads as removed. */
+export const DELETE_FIX = "";
+
+/** Whether a key's fix is to delete the marked words: it lists "", as the API's
+ * grading.py rules. A key's `x` or `omit` is a plain word to match. */
+export function isDeletionKey(accepted: readonly unknown[]): boolean {
+  return accepted.includes(DELETE_FIX);
+}
+
+/** Whether a fix says "removed": only an explicit "", as grading.py rules. A
+ * missing fix, spaces or a typed sign such as "Ø" or "bỏ" never do. */
+export function isDeletionFix(fix: unknown): boolean {
+  return fix === DELETE_FIX;
+}
+
+/**
+ * Whether a fix is accepted, as the API grades it: an exact accepted answer,
+ * or an explicit "" on a deletion key. A missing fix, or spaces, never is.
+ */
+export function fixAccepted(
+  fix: string | undefined,
+  accepted: readonly string[],
+  options: { caseSensitive?: boolean } = {},
+): boolean {
+  const norm = (value: string) =>
+    options.caseSensitive ? value.trim() : value.trim().toLowerCase();
+  // A missing fix, or spaces, is blank: it never matches, even a key of "".
+  if (typeof fix !== "string" || (fix !== DELETE_FIX && fix.trim() === "")) return false;
+  return (
+    // A blank key row matches nothing; "" is a delete, judged by the key.
+    accepted.some((answer) => norm(answer) !== "" && norm(answer) === norm(fix)) ||
+    (isDeletionKey(accepted) && isDeletionFix(fix))
+  );
+}
+
+/** Whether `rows`, blanks dropped, are exactly `words` in order: an editor's
+ * local rows still match the key, so their blanks can stay in place. */
+export function rowsMatchWords(rows: readonly string[], words: readonly string[]): boolean {
+  const typed = rows.filter((row) => row.trim());
+  return typed.length === words.length && typed.every((row, i) => row === words[i]);
+}
