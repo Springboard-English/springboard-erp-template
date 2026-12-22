@@ -125,7 +125,11 @@ export function MatchingButtons({
               <div
                 role="radiogroup"
                 aria-label={t("exercise.renderer.questionNo", "Question {n}", { n: numbers[index] })}
-                className="flex shrink-0 flex-wrap gap-1.5"
+                // `max-w-full`: a `shrink-0` flex item is as wide as all its
+                // letters in one line, so with a long key (A-O) the row ran past
+                // the card and the last letters were clipped out of reach. Capped
+                // at the row's width, the letters wrap onto a second line instead.
+                className="flex max-w-full shrink-0 flex-wrap gap-1.5"
               >
                 {options.map((option, optionIndex) => {
                   const picked = value === option.id;

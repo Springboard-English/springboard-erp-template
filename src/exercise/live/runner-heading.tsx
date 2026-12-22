@@ -10,6 +10,7 @@ import { useStableI18n } from "./i18n";
 import { cn } from "../../lib/utils";
 import { useCloseOnOutsidePress } from "../lib/use-close-on-outside-press";
 import { useDismissOnActivity } from "../lib/use-dismiss-on-activity";
+import { useKeepInView } from "../lib/use-keep-in-view";
 
 // The part/section heading in the runner's top bar: two fixed columns, the part
 // on the left and the section on the right, each cut to one line. A section
@@ -56,11 +57,16 @@ export function RunnerHeading({
   const close = useCallback(() => setOpen(false), []);
   const { part, partInstruction, section } = collectionHeading(stub, t);
   const rootRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   // A dialog the panel opened (the host's settings) may render outside its tree.
   const onPointerDownCapture = useCloseOnOutsidePress(open && Boolean(edit), close, keepDialogs);
   // A student's popup goes at the first sign they have moved on.
   useDismissOnActivity(open && !edit, close, rootRef);
+  // Centred on an off-centre heading, the panel can pass the screen's edge on a
+  // narrow laptop; this pulls it back in and keeps it below the bar.
+  useKeepInView(open, panelRef, barRef);
 
   const partObj = stub?.kind === "part" ? stub : stub?.parent;
   const sectionObj = stub?.kind === "section" ? stub : null;
@@ -91,6 +97,7 @@ export function RunnerHeading({
       className={cn("relative flex max-w-full", compact ? "min-w-0" : "mx-auto w-full max-w-[44rem] justify-center")}
     >
       <button
+        ref={barRef}
         type="button"
         onClick={() => hasMore && setOpen((v) => !v)}
         aria-expanded={open}
@@ -121,6 +128,7 @@ export function RunnerHeading({
 
       {open ? (
         <div
+          ref={panelRef}
           role={edit ? undefined : "region"}
           aria-live={edit ? undefined : "polite"}
           aria-label={edit ? undefined : t("exercise.live.runnerHeading.instructions", "Instructions")}

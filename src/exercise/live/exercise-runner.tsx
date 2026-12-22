@@ -31,6 +31,8 @@ import { FullscreenGate } from "./fullscreen-gate";
 import { RetakeButton } from "./retake-button";
 import { PendingPaper } from "./pending-paper";
 import { PartClock, TimedPartGates } from "./timed-part-gates";
+import { checkMicrophone, partNeedsMicrophone, type MicrophoneCheck } from "./microphone-check";
+import { pageInLockedPart, runningTimedPart } from "./timed-part-lock";
 import { RunnerHeading } from "./runner-heading";
 import { AttemptResultView } from "./attempt-result-view";
 import { RunFacts } from "./run-facts";
@@ -42,6 +44,7 @@ import {
   useLiveEvent,
   type LiveEventMessage,
   ApiError,
+  errorMessage,
 } from "../../exports";
 import {
   useParticipants,
@@ -257,6 +260,11 @@ export function ExerciseRunner({
   const { isFullscreen, supported: fullscreenSupported, enter: enterFullscreen, exit: exitFullscreen } =
     useFullscreen();
   const [everFullscreen, setEverFullscreen] = useState(false);
+  // A paper with a speaking part asks for the microphone at the start gate, once,
+  // before fullscreen goes on: the browser's prompt leaves fullscreen, so it must
+  // never come mid-test.
+  const [micAsked, setMicAsked] = useState(false);
+  const [micRefusal, setMicRefusal] = useState<MicrophoneCheck | null>(null);
   // Set when a refresh re-join fails, so the runner stops retrying and hands
   // the student to the join screen rather than spinning forever.
   const [rejoinFailed, setRejoinFailed] = useState(false);
@@ -268,6 +276,9 @@ export function ExerciseRunner({
   // keeps sending, and the attempt finishes by itself once all are confirmed.
   const [handInPending, setHandInPending] = useState(false);
   const handInPendingRef = useRef(false);
+  // A finish the server never acknowledged (offline, 5xx): the autosave retry
+  // tick sends it again, and Submit in the dialog still works meanwhile.
+  const finishRetryRef = useRef<FinishReason | null>(null);
   // "Submit answers" opens a confirmation rather than finishing the attempt —
   // see SubmitConfirmDialog for the double-tap it guards against.
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -740,10 +751,22 @@ export function ExerciseRunner({
   const closedParts = paper.gate ? [paper.gate] : [];
   // After a part opens and the paper comes back with its questions, go to the first.
   const [jumpToPart, setJumpToPart] = useState<string | null>(null);
-  /** Opens a timed part, starting its clock, then lands on its first question. */
-  const openTimedPart = (partKey: string) => {
+  /**
+   * Opens a timed part, starting its clock, then lands on its first question.
+   * A speaking part gets the microphone first, so the browser's prompt (which
+   * leaves fullscreen) comes before the clock runs, never in the middle of it.
+   */
+  const openTimedPart = async (partKey: string): Promise<MicrophoneCheck> => {
+    const part = paper.parts.find((entry) => entry.part_key === partKey);
+    if (part && partNeedsMicrophone(part)) {
+      const check = await checkMicrophone();
+      if (check !== "ok") return check;
+      // The prompt took the page out of fullscreen; the press may still carry the gesture to go back.
+      if (fullscreenSupported && !fullscreenExempt.exempt && !deviceBlockReason) void enterFullscreen();
+    }
     paper.openPart(partKey);
     setJumpToPart(partKey);
+    return "ok";
   };
   useEffect(() => {
     if (!jumpToPart || !test) return;
@@ -759,6 +782,49 @@ export function ExerciseRunner({
     }
     setJumpToPart(null);
   }, [jumpToPart, sessionExercises, test, pages]);
+
+  // The timed part whose clock is running holds the student: every way off its
+  // pages is shut until the clock ends. Re-read when the paper's stamps change
+  // and once more just after the running part's deadline.
+  const [lockNow, setLockNow] = useState(() => serverNow());
+  // `paper.parts` is a new array on every render, so the effect keys on the stamps themselves:
+  // keying on the array re-set the clock each render and looped until React gave up (white screen).
+  const partStamps = paper.parts.map((part) => `${part.opened_at}|${part.prep_ends_at}|${part.deadline_at}`).join(",");
+  useEffect(() => setLockNow(serverNow()), [partStamps, serverNow]);
+  const lockedPart = runningTimedPart(paper.parts, lockNow);
+  const lockEndsAt = lockedPart?.deadline_at ? Date.parse(lockedPart.deadline_at) : null;
+  useEffect(() => {
+    if (lockEndsAt === null) return;
+    const id = window.setTimeout(() => setLockNow(serverNow()), Math.max(0, lockEndsAt - serverNow()) + 250);
+    return () => window.clearTimeout(id);
+  }, [lockEndsAt, serverNow]);
+  const partOfNode = useCallback(
+    (nodeId: string) => sessionExercises?.find((item) => item.exercise_key === nodeId)?.part_key,
+    [sessionExercises],
+  );
+  const pageAllowed = useCallback(
+    (index: number) =>
+      pageInLockedPart(
+        lockedPart,
+        pages[index]?.nodeIndices.map((i) => test?.nodes[i]?.id ?? ""),
+        partOfNode,
+      ),
+    [lockedPart, pages, test, partOfNode],
+  );
+  // A reload or a late open can leave the screen outside the running part: bring it back.
+  useEffect(() => {
+    // Only on the paper itself: a hand-in, a score or a closed room is never pulled back.
+    if (!lockedPart || !test || (step !== "answer" && step !== "review")) return;
+    if (step === "answer" && pageAllowed(pageIndex)) return;
+    const target = pages.findIndex((_, index) => pageAllowed(index));
+    if (target < 0) return;
+    setPageIndex(target);
+    setStep("answer");
+  }, [lockedPart, test, pages, pageIndex, step, pageAllowed]);
+  const lockedNotice = () =>
+    toast.info(
+      t("exercise.live.timedPart.locked", "Finish this timed part first. You can move on when its timer ends."),
+    );
 
   // A per-attempt deadline that is ALREADY past when the runner mounts. The
   // countdown can't catch this: a reload after expiry starts a fresh timer with
@@ -995,15 +1061,19 @@ export function ExerciseRunner({
       handInPendingRef.current = false;
       setHandInPending(false);
       void completeHandIn("submit");
+    } else if (finishRetryRef.current && !submittingRef.current) {
+      void completeHandIn(finishRetryRef.current);
     }
     return outcome;
   }
 
   const goToPage = (next: number) => {
+    if (!pageAllowed(next)) return lockedNotice();
     void saveAnswers();
     setPageIndex(next);
   };
   const jumpToNode = (nodeIndex: number) => {
+    if (lockedPart && partOfNode(test.nodes[nodeIndex]?.id ?? "") !== lockedPart.part_key) return lockedNotice();
     void saveAnswers();
     setPageIndex(pageOfNode(nodeIndex));
     setStep("answer");
@@ -1030,6 +1100,7 @@ export function ExerciseRunner({
     // A time-up overrides a Submit that was still retrying.
     handInPendingRef.current = false;
     setHandInPending(false);
+    finishRetryRef.current = null;
     try {
       // THE FINAL SEND: only what the server has not confirmed, each tried even
       // past a failure. Re-sending the whole paper made every student in a room
@@ -1077,14 +1148,17 @@ export function ExerciseRunner({
         // figure and hands the paper in again when time really is up.
         if (reason === "timeout" && err instanceof ApiError && err.status === 409) {
           autoSubmittedRef.current = false;
+          finishRetryRef.current = null;
           clock.resync();
           return;
         }
-        // Whatever else went wrong, the student has done all they can: the list
-        // of what they handed in is their record of it.
-        setStep("submitted");
+        // The attempt is NOT finished: don't show a receipt for it. Stay on the
+        // current step and retry on the next autosave tick (or their Submit).
+        finishRetryRef.current = reason;
+        toast.error(errorMessage(err, t("exercise.live.runner.finishFailed", "Could not hand in your answers. Retrying.")), { id: "hand-in-failed" });
         return;
       }
+      finishRetryRef.current = null;
       toast.success(t("exercise.live.runner.submitted", "Answers submitted"));
       try {
         // 403 (gate closed) throws -> caught below -> plain confirmation.
@@ -1221,6 +1295,21 @@ export function ExerciseRunner({
   // cannot type in fullscreen — on an iPad the gate would lock out typing.
   const showFullscreenGate =
     fullscreenSupported && !isFullscreen && !fullscreenExempt.exempt && !deviceBlockReason;
+  const paperSpeaks = paper.parts.some(partNeedsMicrophone);
+  /**
+   * The gate's button. On a paper with a speaking part, the first press asks for
+   * the microphone before fullscreen; a refusal is said on the gate and the next
+   * press goes on without it (Open Part asks again).
+   */
+  const enterFromGate = async () => {
+    if (paperSpeaks && !micAsked) {
+      setMicAsked(true);
+      const check = await checkMicrophone();
+      if (check !== "ok") return setMicRefusal(check);
+    }
+    setMicRefusal(null);
+    await enterFullscreen();
+  };
   // An essay written in its Doc counts as answered; the API records it at hand-in.
   const paperAnswers = withEssayDocs(answers, sessionExercises);
   const unansweredCount = unansweredNodeIds(test, paperAnswers).length;
@@ -1243,7 +1332,12 @@ export function ExerciseRunner({
       onLimitReached={(message) => toast.info(message)}
     >
       {showFullscreenGate ? (
-        <FullscreenGate started={everFullscreen} onEnter={() => void enterFullscreen()} />
+        <FullscreenGate
+          started={everFullscreen}
+          asksMicrophone={paperSpeaks && !micAsked}
+          micRefusal={micRefusal}
+          onEnter={() => void enterFromGate()}
+        />
       ) : away ? (
         <PrivacyScreen />
       ) : null}
@@ -1311,9 +1405,12 @@ export function ExerciseRunner({
             // The next part is still on its way: Next waits for it rather
             // than offering the review of a paper that isn't all here.
             loading={paper.loadingMore}
+            prevDisabled={lockedPart !== null && !pageAllowed(clampedPage - 1)}
+            nextDisabled={lockedPart !== null && (isLastPage || !pageAllowed(clampedPage + 1))}
             onNext={() => {
               if (isLastPage && paper.loadingMore) return;
               if (isLastPage) {
+                if (lockedPart) return lockedNotice();
                 void saveAnswers();
                 setStep("review");
               } else {

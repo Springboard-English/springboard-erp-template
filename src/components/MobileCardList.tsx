@@ -2,6 +2,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -322,12 +323,15 @@ export default function MobileCardList<T>({
   });
 
   const selecting = Boolean(selection) && selectMode;
+  const listId = useId();
 
   // One card in select mode: a 44px tick column beside the caller's card. The
-  // card stops taking taps (`pointer-events-none`), so a tap anywhere ticks
-  // instead of opening; its text still names the checkbox for screen readers.
+  // card is `inert`, so neither a tap nor the keyboard reaches its own controls
+  // (a Details link would open instead of tick); its text still names
+  // the checkbox for screen readers through `aria-labelledby`.
   const renderSelectableCard = (row: T) => {
     if (!selection) return renderCard(row);
+    const cardId = `${listId}-card-${String(rowKey(row))}`;
     const checked = isRowSelected(selection.selected, row, rowKey);
     const selectable = !selection.disabled && (selection.isSelectable?.(row) ?? true);
     const toggle = () => {
@@ -339,6 +343,7 @@ export default function MobileCardList<T>({
       <div
         role="checkbox"
         aria-checked={checked}
+        aria-labelledby={cardId}
         aria-disabled={!selectable}
         tabIndex={selectable ? 0 : -1}
         onClick={toggle}
@@ -362,8 +367,11 @@ export default function MobileCardList<T>({
           />
         </span>
         <div
+          id={cardId}
+          inert
           className={cn(
-            "pointer-events-none min-w-0 flex-1 rounded-2xl",
+            // A ticking card has no way in, so its Details link hides.
+            "pointer-events-none min-w-0 flex-1 rounded-2xl [&_[data-slot=open-card-action]]:hidden",
             checked && "ring-2 ring-primary",
           )}
         >

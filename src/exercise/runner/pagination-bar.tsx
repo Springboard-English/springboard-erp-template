@@ -26,7 +26,7 @@ import { useExerciseTourAnchor } from "../lib/tour-anchors";
 // there, with its name
 // kept in `aria-label` — text hidden by `display: none` is not part of a
 // button's accessible name.
-export function PaginationBar({ index, total, onPrev, onNext, nextLabel, center, loading = false }: { index: number; total: number; onPrev: () => void; onNext: () => void; nextLabel?: string; center?: ReactNode; loading?: boolean }) {
+export function PaginationBar({ index, total, onPrev, onNext, nextLabel, center, loading = false, prevDisabled = false, nextDisabled = false }: { index: number; total: number; onPrev: () => void; onNext: () => void; nextLabel?: string; center?: ReactNode; loading?: boolean; prevDisabled?: boolean; nextDisabled?: boolean }) {
   const { t } = useI18n();
   const anchor = useExerciseTourAnchor("next");
   const isLast = index === total - 1;
@@ -39,7 +39,7 @@ export function PaginationBar({ index, total, onPrev, onNext, nextLabel, center,
       {/* Fixed-width slots anchor the buttons' positions; the buttons themselves
           keep their natural size (and hitbox) inside them. */}
       <div className="flex shrink-0 justify-start sm:w-44">
-        <Button variant="ghost" aria-label={t("exercise.pagination.previous", "Previous")} disabled={index === 0} onClick={onPrev} onKeyDown={ignoreSpaceActivation}><ArrowLeft className="size-4" /><span className="hidden sm:inline">{t("exercise.pagination.previous", "Previous")}</span></Button>
+        <Button variant="ghost" aria-label={t("exercise.pagination.previous", "Previous")} disabled={index === 0 || prevDisabled} onClick={onPrev} onKeyDown={ignoreSpaceActivation}><ArrowLeft className="size-4" /><span className="hidden sm:inline">{t("exercise.pagination.previous", "Previous")}</span></Button>
       </div>
       {center ?? <span className="font-mono text-xs font-bold tabular-nums text-muted-foreground">{pad(index + 1)} / {pad(total)}</span>}
       <div className="flex shrink-0 justify-end sm:w-44">
@@ -49,7 +49,7 @@ export function PaginationBar({ index, total, onPrev, onNext, nextLabel, center,
         <Button
           onClick={onNext}
           onKeyDown={ignoreSpaceActivation}
-          disabled={waiting}
+          disabled={waiting || nextDisabled}
           aria-busy={waiting || undefined}
           {...anchor}
         >

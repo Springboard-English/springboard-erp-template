@@ -111,6 +111,9 @@ function DateInput({ type, value, defaultValue, onChange, fieldClassName, classN
           }
           const iso = toIso(next, withTime)
           if (iso) pushNative(iso)
+          // Uncontrolled: an unfinished or impossible date must not leave the
+          // old value to submit, so empty the field (required then fails).
+          else if (!controlled && nativeRef.current) nativeRef.current.value = ""
         }}
       />
       <input
