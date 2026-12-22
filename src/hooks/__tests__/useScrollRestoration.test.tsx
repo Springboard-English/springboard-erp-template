@@ -121,4 +121,47 @@ describe("useScrollRestoration", () => {
         await act(async () => navigate(-1));
         expect(top).toBe(500);
     });
+
+    it("keeps each same-path entry's own position on Back", async () => {
+        const { main, navigate } = renderOnList();
+        await act(async () => navigate("/list?q=a"));
+        top = 100;
+        act(() => {
+            main.dispatchEvent(new Event("scroll"));
+        });
+        await act(async () => navigate("/list?q=b"));
+        top = 900;
+        act(() => {
+            main.dispatchEvent(new Event("scroll"));
+        });
+        await act(async () => navigate(-1));
+        const positions = readScrollPositions("main");
+        expect(Object.values(positions)).toContain(100);
+        expect(Object.values(positions)).toContain(900);
+    });
+
+    it("does not file a restore's short scrolls as the entry's position", async () => {
+        const { main, navigate } = renderOnList();
+        top = 2000;
+        act(() => {
+            main.dispatchEvent(new Event("scroll"));
+        });
+        await act(async () => navigate("/item"));
+        // Rows not in yet: the list can only scroll to 300, and frames wait.
+        const frames: FrameRequestCallback[] = [];
+        vi.mocked(window.requestAnimationFrame).mockImplementation((callback) => {
+            frames.push(callback);
+            return frames.length;
+        });
+        HTMLElement.prototype.scrollTo = function scrollTo(options?: ScrollToOptions | number) {
+            top = Math.min(typeof options === "number" ? options : (options?.top ?? 0), 300);
+        } as HTMLElement["scrollTo"];
+        await act(async () => navigate(-1));
+        expect(top).toBe(300);
+        act(() => {
+            main.dispatchEvent(new Event("scroll"));
+        });
+        expect(Object.values(readScrollPositions("main"))).toContain(2000);
+    });
 });
+

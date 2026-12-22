@@ -85,6 +85,9 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>, name: s
   const keyRef = useRef(location.key);
   const entryRef = useRef<string | null>(null);
   const pathRef = useRef(location.pathname);
+  // Set while a restore is under way: the scrolls it causes (clamped short while rows
+  // load) are not the reader's and must not overwrite the position being restored.
+  const restoringRef = useRef(false);
   // Before paint, so a scroll the new page causes is filed under its own entry.
   useLayoutEffect(() => {
     const moved = keyRef.current !== location.key;
@@ -92,11 +95,12 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>, name: s
     keyRef.current = location.key;
     pathRef.current = location.pathname;
     entryRef.current = entryKey(location.key);
-    // A query-only change keeps the scroll but makes a new entry, which would otherwise hold nothing.
-    if (moved && samePath && entryRef.current && ref.current) {
+    // A query-only change keeps the scroll but makes a new entry, which would otherwise hold
+    // nothing. Not on Back or Forward: that entry has its own position already.
+    if (moved && samePath && navigationType !== "POP" && entryRef.current && ref.current) {
       writeScrollPosition(name, entryRef.current, ref.current.scrollTop);
     }
-  }, [location.key, location.pathname, name, ref]);
+  }, [location.key, location.pathname, name, navigationType, ref]);
 
   useEffect(() => {
     const node = ref.current;
@@ -104,7 +108,7 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>, name: s
     // Written at once: browsers already send at most one scroll event a frame, and a
     // deferred write could land after a navigation, under the next entry's key.
     const onScroll = () => {
-      if (entryRef.current) writeScrollPosition(name, entryRef.current, node.scrollTop);
+      if (entryRef.current && !restoringRef.current) writeScrollPosition(name, entryRef.current, node.scrollTop);
     };
     node.addEventListener("scroll", onScroll, { passive: true });
     return () => node.removeEventListener("scroll", onScroll);
@@ -116,15 +120,19 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>, name: s
     const entry = entryRef.current;
     const target = navigationType === "POP" && entry ? (readScrollPositions(name)[entry] ?? 0) : 0;
     node.scrollTo({ top: target, left: 0, behavior: "auto" });
-    if (target === 0) return;
+    if (target === 0 || Math.abs(node.scrollTop - target) < 2) return;
 
-    // The page may still be filling in (a lazy route, cached rows rendering), so keep at it a while.
+    // The page may still be filling in (a lazy route, cached rows rendering), so keep at it a
+    // while; any wheel, touch, key or pointer press (a scrollbar drag) hands it back to the reader.
+    restoringRef.current = true;
     let frame = 0;
     let tries = 0;
     const stop = () => {
+      restoringRef.current = false;
       window.cancelAnimationFrame(frame);
       node.removeEventListener("wheel", stop);
       node.removeEventListener("touchstart", stop);
+      node.removeEventListener("pointerdown", stop);
       window.removeEventListener("keydown", stop);
     };
     const step = () => {
@@ -135,6 +143,7 @@ export function useScrollRestoration(ref: RefObject<HTMLElement | null>, name: s
     };
     node.addEventListener("wheel", stop, { passive: true });
     node.addEventListener("touchstart", stop, { passive: true });
+    node.addEventListener("pointerdown", stop, { passive: true });
     window.addEventListener("keydown", stop);
     frame = window.requestAnimationFrame(step);
     return stop;
