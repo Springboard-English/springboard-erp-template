@@ -9,9 +9,9 @@ import { cn } from "@/lib/utils";
 export const CARD_SHELL_CLASS =
   "w-full rounded-2xl border border-border/70 bg-card p-4 text-left shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)]";
 
-// "Details ›" as quiet text, not a button shape: the card is the big target.
+// "Details ›" as quiet muted text, not a button shape: the card is the big target.
 const DETAILS_LINK_CLASS =
-  "relative inline-flex cursor-pointer items-center gap-0.5 rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring";
+  "relative inline-flex cursor-pointer items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground outline-none hover:text-foreground hover:underline focus-visible:ring-[3px] focus-visible:ring-ring";
 
 // A tap on one of the card's own controls (a record chevron, a link, a menu)
 // belongs to that control, not to the card.
