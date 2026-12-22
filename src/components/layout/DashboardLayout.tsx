@@ -11,6 +11,7 @@ import {
 import { animated, easings, useSpring } from "@react-spring/web";
 import { ChevronsLeft, ChevronsRight, Menu, RefreshCw } from "lucide-react";
 import { Outlet, useLocation } from "react-router-dom";
+import { useScrollRestoration } from "@/hooks/useScrollRestoration";
 import { cn } from "@/lib/utils";
 import { headerIconButton } from "@/lib/headerControl";
 import { Button } from "@/components/ui/button";
@@ -460,8 +461,9 @@ function DashboardLayoutInner({
 
   useEffect(() => {
     void pageApi.start({ from: { opacity: 0 }, to: { opacity: 1 } });
-    mainScrollRef.current?.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [location.pathname, pageApi]);
+  // A new page opens at the top; Back and Forward put the page back where it was left.
+  useScrollRestoration(mainScrollRef, "main");
 
   const [menuOpen, setMenuOpen] = useState(false);
 

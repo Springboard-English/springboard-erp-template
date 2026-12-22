@@ -237,6 +237,7 @@ export { default as useServerList } from "./hooks/useServerList";
 export type { UseServerListOptions, ServerList } from "./hooks/useServerList";
 export { default as useMappedServerList } from "./hooks/useMappedServerList";
 export { default as useInfiniteList } from "./hooks/useInfiniteList";
+export { useScrollRestoration } from "./hooks/useScrollRestoration";
 export type {
   InfiniteList,
   InfiniteListPage,
