@@ -77,7 +77,7 @@ export interface DataViewProps<T> extends DataViewTableProps<T> {
   groupsFooter?: ReactNode;
   /** Opens a row: the table's row click and a built card's tap. */
   onOpen?: (row: T) => void;
-  /** Whether a row opens; a built card for a row that doesn't has no tap or View Details. */
+  /** Whether a row opens; a built card for a row that doesn't has no tap or Details. */
   canOpen?: (row: T) => boolean;
   /** A row as a card. Defaults to one built from the columns. */
   renderCard?: (row: T) => ReactNode;
@@ -148,7 +148,7 @@ function useCard<T>({ columns, renderCard, onOpen, onRowClick, canOpen }: DataVi
   );
 }
 
-/** A column card that opens its row, its View Details button named after the card's title. */
+/** A column card that opens its row, its Details link named after the card's title. */
 function ColumnOpenCard<T>({ row, columns, onOpen }: { row: T; columns: Array<SimpleDataTableColumn<T>>; onOpen: () => void }) {
   const titleId = useId();
   return (

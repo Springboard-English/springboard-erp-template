@@ -102,7 +102,7 @@ describe("DataView kanban", () => {
         );
         fireEvent.click(await screen.findByText("a-1"));
         expect(onOpen).toHaveBeenCalledWith({ key: "a-1", name: "a-1" });
-        fireEvent.click(screen.getByRole("button", { name: "View Details a-1" }));
+        fireEvent.click(screen.getByRole("button", { name: "Details a-1" }));
         expect(onOpen).toHaveBeenCalledTimes(2);
         expect(document.querySelectorAll("[data-group]")).toHaveLength(3);
         expect(await screen.findAllByText("Nothing here yet.")).toHaveLength(2);
@@ -122,7 +122,7 @@ describe("DataView canOpen", () => {
                 canOpen={(row) => row.key === "a"}
             />,
         );
-        expect(await screen.findByRole("button", { name: "View Details Open me" })).toBeTruthy();
+        expect(await screen.findByRole("button", { name: "Details Open me" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: /Draft/ })).toBeNull();
         fireEvent.click(screen.getByText("Draft"));
         expect(onOpen).not.toHaveBeenCalled();

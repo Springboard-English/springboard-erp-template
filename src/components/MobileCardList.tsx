@@ -327,7 +327,7 @@ export default function MobileCardList<T>({
 
   // One card in select mode: a 44px tick column beside the caller's card. The
   // card is `inert`, so neither a tap nor the keyboard reaches its own controls
-  // (a View Details button would open instead of tick); its text still names
+  // (a Details link would open instead of tick); its text still names
   // the checkbox for screen readers through `aria-labelledby`.
   const renderSelectableCard = (row: T) => {
     if (!selection) return renderCard(row);
@@ -370,7 +370,7 @@ export default function MobileCardList<T>({
           id={cardId}
           inert
           className={cn(
-            // A ticking card has no way in, so its View Details button hides.
+            // A ticking card has no way in, so its Details link hides.
             "pointer-events-none min-w-0 flex-1 rounded-2xl [&_[data-slot=open-card-action]]:hidden",
             checked && "ring-2 ring-primary",
           )}
