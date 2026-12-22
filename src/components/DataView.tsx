@@ -16,6 +16,7 @@ import type { MobileCardListProps } from "./MobileCardList";
 import type { CursorPage } from "../utils/cursorPagination";
 import { cn } from "../lib/utils";
 import { buttonTarget, touchTargetHeight } from "@/lib/touchTarget";
+import OpenCard, { CARD_SHELL_CLASS } from "@/components/OpenCard";
 
 /** How a `DataView` lays its rows out. */
 export type DataViewDisplay = "table" | "cards" | "grouped" | "kanban";
@@ -94,8 +95,7 @@ export interface DataViewProps<T> extends DataViewTableProps<T> {
 
 const noop = () => undefined;
 
-const CARD_SHELL =
-  "w-full rounded-2xl border border-border/70 bg-card p-4 text-left shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)]";
+const CARD_SHELL = CARD_SHELL_CLASS;
 
 /**
  * One data table, drawn the way `display` says: a paged table with phone
@@ -129,9 +129,7 @@ function useCard<T>({ columns, renderCard, onOpen, onRowClick }: DataViewProps<T
       if (renderCard) return renderCard(row);
       const body = <ColumnCard row={row} columns={columns} />;
       return open ? (
-        <button type="button" className={cn(CARD_SHELL, "transition-colors hover:bg-muted/30")} onClick={() => open(row)}>
-          {body}
-        </button>
+        <OpenCard onOpen={() => open(row)}>{body}</OpenCard>
       ) : (
         <div className={CARD_SHELL}>{body}</div>
       );
