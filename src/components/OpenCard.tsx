@@ -47,6 +47,7 @@ export interface OpenCardProps {
 export default function OpenCard({ onOpen, children, openLabel, name, titleId, className }: OpenCardProps) {
   const { t } = useI18n();
   const buttonId = useId();
+  const contentId = useId();
   const label = openLabel ?? t("openCard.viewDetails", "View Details");
 
   const onCardClick = (event: MouseEvent<HTMLDivElement>) => {
@@ -67,8 +68,10 @@ export default function OpenCard({ onOpen, children, openLabel, name, titleId, c
       onClick={onCardClick}
       className={cn(CARD_SHELL_CLASS, "flex cursor-pointer flex-col gap-3 transition-colors hover:bg-muted/30", className)}
     >
-      <div className="min-w-0">{children}</div>
-      <div className="flex justify-end">
+      <div id={contentId} className="min-w-0">
+        {children}
+      </div>
+      <div data-slot="open-card-action" className="flex justify-end">
         <Button
           type="button"
           variant="outline"
@@ -76,6 +79,8 @@ export default function OpenCard({ onOpen, children, openLabel, name, titleId, c
           id={buttonId}
           aria-label={name ? `${label}: ${name}` : undefined}
           aria-labelledby={!name && titleId ? `${buttonId} ${titleId}` : undefined}
+          // With no name to give, the card's own text says which record this is.
+          aria-describedby={!name && !titleId ? contentId : undefined}
           onClick={(event) => {
             event.stopPropagation();
             onOpen();

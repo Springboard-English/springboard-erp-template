@@ -73,6 +73,19 @@ describe("OpenCard", () => {
         expect(screen.getByRole("button", { name: "View Details Class C" })).toBeTruthy();
     });
 
+    it("describes an unnamed button with the card's own text", () => {
+        render(
+            <I18nProvider>
+                <OpenCard onOpen={vi.fn()}>
+                    <p>Class D</p>
+                </OpenCard>
+            </I18nProvider>,
+        );
+        const button = screen.getByRole("button", { name: "View Details" });
+        const described = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+        expect(described?.textContent).toBe("Class D");
+    });
+
     it("leaves a tap on an inner control to that control", () => {
         const onOpen = vi.fn();
         const onInner = renderCard(onOpen);

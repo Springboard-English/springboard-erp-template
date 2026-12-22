@@ -77,6 +77,8 @@ export interface DataViewProps<T> extends DataViewTableProps<T> {
   groupsFooter?: ReactNode;
   /** Opens a row: the table's row click and a built card's tap. */
   onOpen?: (row: T) => void;
+  /** Whether a row opens; a built card for a row that doesn't has no tap or View Details. */
+  canOpen?: (row: T) => boolean;
   /** A row as a card. Defaults to one built from the columns. */
   renderCard?: (row: T) => ReactNode;
   /** What a phone shows in `table`: cards (default), the table itself, or nothing. */
@@ -121,20 +123,20 @@ export default function DataView<T>(props: DataViewProps<T>) {
 }
 
 /** The card for a row: the caller's, or the first column as its title over the rest as fields. */
-function useCard<T>({ columns, renderCard, onOpen, onRowClick }: DataViewProps<T>) {
+function useCard<T>({ columns, renderCard, onOpen, onRowClick, canOpen }: DataViewProps<T>) {
   const open = onOpen ?? onRowClick;
   return useCallback(
     (row: T): ReactNode => {
       // A caller's own card brings its own surface and tap.
       if (renderCard) return renderCard(row);
       const body = <ColumnCard row={row} columns={columns} />;
-      return open ? (
+      return open && (canOpen?.(row) ?? true) ? (
         <ColumnOpenCard row={row} columns={columns} onOpen={() => open(row)} />
       ) : (
         <div className={CARD_SHELL}>{body}</div>
       );
     },
-    [columns, renderCard, open],
+    [columns, renderCard, open, canOpen],
   );
 }
 
@@ -195,6 +197,7 @@ function TableSurface<T>({ props, resolved }: { props: DataViewProps<T>; resolve
     hideEmptyGroups: _hideEmptyGroups,
     groupsFooter: _groupsFooter,
     onOpen,
+    canOpen: _canOpen,
     renderCard: _renderCard,
     phone = "cards",
     cards,

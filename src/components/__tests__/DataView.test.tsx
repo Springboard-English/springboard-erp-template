@@ -109,6 +109,23 @@ describe("DataView kanban", () => {
     });
 });
 
+describe("DataView canOpen", () => {
+    it("draws a row that can't open as a plain card", async () => {
+        renderView(
+            <DataView
+                display="cards"
+                columns={columns}
+                rowKey={(row) => row.key}
+                rows={[{ key: "a", name: "Open me" }, { key: "b", name: "Draft" }]}
+                onOpen={vi.fn()}
+                canOpen={(row) => row.key === "a"}
+            />,
+        );
+        expect(await screen.findByRole("button", { name: "View Details Open me" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /Draft/ })).toBeNull();
+    });
+});
+
 describe("DataViewSwitch", () => {
     it("offers only the given displays and reports a pick", () => {
         const onChange = vi.fn();
