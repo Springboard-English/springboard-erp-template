@@ -370,7 +370,8 @@ export default function MobileCardList<T>({
           id={cardId}
           inert
           className={cn(
-            "pointer-events-none min-w-0 flex-1 rounded-2xl",
+            // A ticking card has no way in, so its View Details button hides.
+            "pointer-events-none min-w-0 flex-1 rounded-2xl [&_[data-slot=open-card-action]]:hidden",
             checked && "ring-2 ring-primary",
           )}
         >
