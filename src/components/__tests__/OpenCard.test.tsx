@@ -25,11 +25,11 @@ describe("OpenCard", () => {
         expect(onOpen).toHaveBeenCalledTimes(1);
     });
 
-    it("opens once from its View Details button, labelled with the record", () => {
+    it("opens once from its Details link, labelled with the record", () => {
         const onOpen = vi.fn();
         renderCard(onOpen);
-        const button = screen.getByRole("button", { name: "View Details: Class A" });
-        expect(button.textContent).toBe("View Details");
+        const button = screen.getByRole("button", { name: "Details: Class A" });
+        expect(button.textContent).toBe("Details");
         fireEvent.click(button);
         expect(onOpen).toHaveBeenCalledTimes(1);
     });
@@ -70,7 +70,7 @@ describe("OpenCard", () => {
                 </OpenCard>
             </I18nProvider>,
         );
-        expect(screen.getByRole("button", { name: "View Details Class C" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Details Class C" })).toBeTruthy();
     });
 
     it("describes an unnamed button with the card's own text", () => {
@@ -81,7 +81,7 @@ describe("OpenCard", () => {
                 </OpenCard>
             </I18nProvider>,
         );
-        const button = screen.getByRole("button", { name: "View Details" });
+        const button = screen.getByRole("button", { name: "Details" });
         const described = document.getElementById(button.getAttribute("aria-describedby") ?? "");
         expect(described?.textContent).toBe("Class D");
     });

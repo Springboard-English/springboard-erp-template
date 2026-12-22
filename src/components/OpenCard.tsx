@@ -1,13 +1,17 @@
-import { type MouseEvent, type ReactNode, useId } from "react";
+import { type ComponentProps, type MouseEvent, type ReactNode, useId } from "react";
 import { ChevronRight } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { touchHitArea } from "@/lib/touchTarget";
 import { useI18n } from "@/context/I18nContext";
 import { cn } from "@/lib/utils";
 
 /** The look every list card shares: rounded, bordered, a soft shadow. */
 export const CARD_SHELL_CLASS =
   "w-full rounded-2xl border border-border/70 bg-card p-4 text-left shadow-[0_2px_10px_-4px_rgba(0,0,0,0.1)]";
+
+// "Details ›" as quiet text, not a button shape: the card is the big target.
+const DETAILS_LINK_CLASS =
+  "relative inline-flex cursor-pointer items-center gap-0.5 rounded-sm text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring";
 
 // A tap on one of the card's own controls (a record chevron, a link, a menu)
 // belongs to that control, not to the card.
@@ -29,9 +33,9 @@ export interface OpenCardProps {
   /** Opens the card's record, usually its details page. */
   onOpen: () => void;
   children: ReactNode;
-  /** The button's text; "View Details" by default. */
+  /** The link's text; "Details" by default. */
   openLabel?: string;
-  /** Names the record for screen readers, as "View Details: <name>". */
+  /** Names the record for screen readers, as "Details: <name>". */
   name?: string;
   /** The id of the card's title, for a name that is not plain text; `name` wins. */
   titleId?: string;
@@ -40,7 +44,7 @@ export interface OpenCardProps {
 
 /**
  * A list card that opens its record two ways: a tap anywhere on the card, and
- * a View Details button at its foot. The button is the one keyboard and
+ * a "Details ›" link at its foot. The link is the one keyboard and
  * screen-reader route, so the card itself takes no focus. Controls inside the
  * card keep their own taps.
  */
@@ -48,7 +52,7 @@ export default function OpenCard({ onOpen, children, openLabel, name, titleId, c
   const { t } = useI18n();
   const buttonId = useId();
   const contentId = useId();
-  const label = openLabel ?? t("openCard.viewDetails", "View Details");
+  const label = openLabel ?? t("openCard.details", "Details");
 
   const onCardClick = (event: MouseEvent<HTMLDivElement>) => {
     const target = event.target as HTMLElement;
@@ -72,11 +76,9 @@ export default function OpenCard({ onOpen, children, openLabel, name, titleId, c
         {children}
       </div>
       <div data-slot="open-card-action" className="flex justify-end">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
+        <DetailsLink
           id={buttonId}
+          label={label}
           aria-label={name ? `${label}: ${name}` : undefined}
           aria-labelledby={!name && titleId ? `${buttonId} ${titleId}` : undefined}
           // With no name to give, the card's own text says which record this is.
@@ -85,11 +87,28 @@ export default function OpenCard({ onOpen, children, openLabel, name, titleId, c
             event.stopPropagation();
             onOpen();
           }}
-        >
-          {label}
-          <ChevronRight aria-hidden="true" />
-        </Button>
+        />
       </div>
     </div>
+  );
+}
+
+export type DetailsLinkProps = Omit<ComponentProps<"button">, "children"> & {
+  /** The text; "Details" by default. */
+  label?: string;
+};
+
+/**
+ * The quiet "Details ›" control at a card's foot, for a card that can't use
+ * `OpenCard` (one drawn by its own panel). The caller stops the card's own
+ * click from firing a second time.
+ */
+export function DetailsLink({ label, className, type = "button", ...props }: DetailsLinkProps) {
+  const { t } = useI18n();
+  return (
+    <button type={type} className={cn(DETAILS_LINK_CLASS, touchHitArea, className)} {...props}>
+      {label ?? t("openCard.details", "Details")}
+      <ChevronRight className="size-4" aria-hidden="true" />
+    </button>
   );
 }
