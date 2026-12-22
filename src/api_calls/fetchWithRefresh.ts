@@ -18,6 +18,7 @@
 // session with no OIDC behind it — a Leap guest — renews through
 // `configureSessionRenewal`, which Leap owns.
 import { NetworkError } from "./apiErrors";
+import { IDEMPOTENCY_KEY_HEADER, nextOperationKey } from "./idempotency";
 import { clearAccessToken, getAccessToken } from "../auth/accessToken";
 import { hasOidcSession, refreshSession } from "../auth/oidc/client";
 
@@ -173,9 +174,37 @@ function authedInit(init: RequestInit): RequestInit {
   return { ...init, headers, credentials: "omit" };
 }
 
+/**
+ * The authed `fetch` every app calls. A POST to the API made while a dialog's
+ * Save runs (`runOperation`) carries that action's `Idempotency-Key`, the same
+ * on the re-send after a refresh, and its outcome decides whether the action's
+ * key rotates.
+ */
 export async function fetchWithRefresh(
   input: string,
   options: FetchWithRefreshOptions = {},
+): Promise<Response> {
+  const headers = new Headers(options.headers);
+  // A key the caller set itself is the caller's to manage.
+  const keyed = headers.has(IDEMPOTENCY_KEY_HEADER)
+    ? null
+    : nextOperationKey(input, options.method ?? "GET", options.body);
+  if (!keyed) return sendWithRefresh(input, options);
+  headers.set(IDEMPOTENCY_KEY_HEADER, keyed.key);
+  try {
+    const response = await sendWithRefresh(input, { ...options, headers });
+    if (!response.ok) keyed.op.allOk = false;
+    return response;
+  } catch (error) {
+    keyed.op.allOk = false;
+    throw error;
+  }
+}
+
+/** One request with a 401 answered by one refresh and one re-send. */
+async function sendWithRefresh(
+  input: string,
+  options: FetchWithRefreshOptions,
 ): Promise<Response> {
   const { skipRefresh = false, ...init } = options;
   const response = await fetchWithRetryAfter(input, authedInit(init));
@@ -203,5 +232,5 @@ export async function fetchWithRefresh(
   }
 
   // Retry exactly once, now carrying the token the refresh just handed us.
-  return fetchWithRefresh(input, { ...init, skipRefresh: true });
+  return sendWithRefresh(input, { ...init, skipRefresh: true });
 }

@@ -383,7 +383,7 @@ export default function ReportDialog({
       saving={submitting}
       error={error}
       onClose={handleClose}
-      onSubmit={(values) => void handleSubmit(values)}
+      onSubmit={(values) => handleSubmit(values)}
     />
   );
 }

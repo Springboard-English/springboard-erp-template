@@ -683,6 +683,12 @@ export {
   AUTH_SESSION_EXPIRED_EVENT,
 } from "./api_calls/fetchWithRefresh";
 export {
+  IDEMPOTENCY_KEY_HEADER,
+  newOperation,
+  runOperation,
+  type IdempotentOperation,
+} from "./api_calls/idempotency";
+export {
   getAccessToken,
   setAccessToken,
   clearAccessToken,

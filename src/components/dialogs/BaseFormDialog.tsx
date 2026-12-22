@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -18,6 +18,7 @@ import {
 import StatusBanner from '@/components/StatusBanner';
 import ResizableColumns from '@/components/layout/ResizableColumns';
 import { useI18n } from '@/context/I18nContext';
+import { newOperation, runOperation, type IdempotentOperation } from '@/api_calls/idempotency';
 import { cn } from '@/lib/utils';
 
 /** Another way to submit, offered in the menu beside the submit button. */
@@ -75,6 +76,7 @@ export default function BaseFormDialog({
     asideStorageKey,
 }: BaseFormDialogProps) {
     const { t } = useI18n();
+    const submit = useOperationSubmit(open);
     const resolvedSubmitLabel = submitLabel || t('common.create');
     const body = (
         <>
@@ -145,7 +147,7 @@ export default function BaseFormDialog({
                             <Button
                                 type="button"
                                 className="flex-1 rounded-r-none"
-                                onClick={() => void onSubmit()}
+                                onClick={() => submit(onSubmit)}
                                 disabled={saving || submitDisabled}
                             >
                                 {resolvedSubmitLabel}
@@ -167,7 +169,7 @@ export default function BaseFormDialog({
                                         <DropdownMenuItem
                                             key={option.label}
                                             disabled={option.disabled}
-                                            onSelect={() => void option.onSelect()}
+                                            onSelect={() => submit(option.onSelect)}
                                         >
                                             {option.label}
                                         </DropdownMenuItem>
@@ -176,7 +178,7 @@ export default function BaseFormDialog({
                             </DropdownMenu>
                         </div>
                     ) : (
-                        <Button type="button" onClick={() => void onSubmit()} disabled={saving || submitDisabled}>
+                        <Button type="button" onClick={() => submit(onSubmit)} disabled={saving || submitDisabled}>
                             {resolvedSubmitLabel}
                         </Button>
                     )}
@@ -184,4 +186,40 @@ export default function BaseFormDialog({
             </DialogContent>
         </Dialog>
     );
+}
+
+/**
+ * A submit for a dialog: one idempotency operation per opening, so a Save sent
+ * twice (a double click, a retry after a lost answer) reaches the API as one
+ * action, and a second click while a Save runs is ignored.
+ */
+function useOperationSubmit(open: boolean): (run: () => void | Promise<void>) => void {
+    const operation = useRef<IdempotentOperation | null>(null);
+    const running = useRef(false);
+    const opening = useRef(0);
+    useEffect(() => {
+        // A fresh action each time the dialog opens; a Save still running from
+        // the last opening no longer counts.
+        opening.current += 1;
+        operation.current = open ? newOperation() : null;
+        running.current = false;
+    }, [open]);
+    return useCallback((run) => {
+        if (running.current) return;
+        running.current = true;
+        const mine = opening.current;
+        const op = operation.current ?? newOperation();
+        runOperation(op, run).then(
+            (next) => {
+                if (opening.current !== mine) return;
+                operation.current = next;
+                running.current = false;
+            },
+            (error: unknown) => {
+                // A thrown Save keeps its key, so the retry lines up with it.
+                if (opening.current === mine) running.current = false;
+                console.error(error);
+            },
+        );
+    }, []);
 }
