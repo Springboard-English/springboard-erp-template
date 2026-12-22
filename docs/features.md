@@ -143,6 +143,11 @@ rules that keep it that way; a per-app copy of any of them is the bug.
   with `usePullToRefresh`. `pullToRefresh={false}` on the layout turns it off.
   A pull that starts inside a dialog, sheet or popover, or below the top of a
   scrolled area, is left alone.
+- **Back puts the page where it was left.** `DashboardLayout` keeps its
+  scroll position per history entry (per tab, in sessionStorage, so a reload or
+  a trip off-site keeps it). A new path opens at the top; Back or Forward
+  restores the entry's position, retrying briefly while rows render and giving
+  up once the reader scrolls. A query-string change leaves the scroll alone.
 - **One Refresh, in the layout.** On desktop, `DashboardLayout` draws a Refresh
   icon in its header that runs the same refresh as the pull (`usePageRefresh`).
   Pages don't draw their own; `RefreshButton` is deprecated.
