@@ -11,6 +11,8 @@ export interface ClickableCardProps {
 /**
  * Button behaviour for a mobile card that holds a record chevron. A `div` is
  * needed because a link or button can't nest inside a real `button`.
+ *
+ * @deprecated Use `OpenCard`, which also draws the card's View Details button.
  */
 export function clickableCardProps(onOpen: () => void): ClickableCardProps {
   return {
