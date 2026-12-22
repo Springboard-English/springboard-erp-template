@@ -111,18 +111,41 @@ describe("DataView kanban", () => {
 
 describe("DataView canOpen", () => {
     it("draws a row that can't open as a plain card", async () => {
+        const onOpen = vi.fn();
         renderView(
             <DataView
                 display="cards"
                 columns={columns}
                 rowKey={(row) => row.key}
                 rows={[{ key: "a", name: "Open me" }, { key: "b", name: "Draft" }]}
-                onOpen={vi.fn()}
+                onOpen={onOpen}
                 canOpen={(row) => row.key === "a"}
             />,
         );
         expect(await screen.findByRole("button", { name: "View Details Open me" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: /Draft/ })).toBeNull();
+        fireEvent.click(screen.getByText("Draft"));
+        expect(onOpen).not.toHaveBeenCalled();
+    });
+});
+
+describe("DataView canOpen in a table", () => {
+    it("skips a row click on a row that can't open", async () => {
+        const onOpen = vi.fn();
+        renderView(
+            <DataView
+                columns={columns}
+                rowKey={(row) => row.key}
+                rows={[{ key: "a", name: "Open me" }, { key: "b", name: "Draft" }]}
+                onOpen={onOpen}
+                canOpen={(row) => row.key === "a"}
+                phone="none"
+            />,
+        );
+        fireEvent.click((await screen.findAllByText("Draft"))[0]);
+        expect(onOpen).not.toHaveBeenCalled();
+        fireEvent.click(screen.getAllByText("Open me")[0]);
+        expect(onOpen).toHaveBeenCalledWith({ key: "a", name: "Open me" });
     });
 });
 

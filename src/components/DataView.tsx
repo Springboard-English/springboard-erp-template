@@ -97,6 +97,14 @@ export interface DataViewProps<T> extends DataViewTableProps<T> {
 
 const noop = () => undefined;
 
+/** A row click that skips rows `canOpen` refuses; unchanged without `canOpen`. */
+function openableOnly<T>(open: ((row: T) => void) | undefined, canOpen: ((row: T) => boolean) | undefined) {
+  if (!open || !canOpen) return open;
+  return (row: T) => {
+    if (canOpen(row)) open(row);
+  };
+}
+
 const CARD_SHELL = CARD_SHELL_CLASS;
 
 /**
@@ -197,7 +205,8 @@ function TableSurface<T>({ props, resolved }: { props: DataViewProps<T>; resolve
     hideEmptyGroups: _hideEmptyGroups,
     groupsFooter: _groupsFooter,
     onOpen,
-    canOpen: _canOpen,
+    canOpen,
+    onRowClick,
     renderCard: _renderCard,
     phone = "cards",
     cards,
@@ -221,8 +230,8 @@ function TableSurface<T>({ props, resolved }: { props: DataViewProps<T>; resolve
       onPageChange={noop}
       onPageSizeChange={noop}
       {...resolved.paging}
-      onRowClick={onOpen}
       {...tableProps}
+      onRowClick={openableOnly(onRowClick ?? onOpen, canOpen)}
       desktopOnly={phone !== "table"}
     />
   );
@@ -540,7 +549,7 @@ function GroupBox<T>(
 ) {
   const { t } = useI18n();
   const { group, columns, rowKey, hideWhenEmpty, onSettled } = props;
-  const onOpen = props.onOpen ?? props.onRowClick;
+  const onOpen = openableOnly(props.onOpen ?? props.onRowClick, props.canOpen);
   const [open, setOpen] = useState(true);
   const list = useGroupRows(props);
   const card = useCard(props);
