@@ -6,6 +6,7 @@ import { useI18n } from "../../context/I18nContext";
 import { cn } from "../../lib/utils";
 import type { ExerciseNode } from "../lib/exercises";
 import { EXAM_FIELD_PROPS } from "../lib/exam-field";
+import { DELETE_FIX, rowsMatchWords } from "../lib/error-correction";
 
 import { useNodeEdit } from "./exercise-edit";
 
@@ -38,20 +39,45 @@ export function AnswerStack({
   const [open, setOpen] = useState(false);
   // The line to focus once it renders: a newly added one.
   const [focusAt, setFocusAt] = useState<number | null>(null);
+  // An error correction's "" is the delete sign, so its lines are kept here,
+  // blanks in place, and only typed words reach the key.
+  const [localLines, setLocalLines] = useState<string[]>([]);
   if (!edit) return <>{children}</>;
 
+  const deletion = node.type === "error-correction";
   const accepted = node.content.accepted_answers ?? [];
-  const extras = accepted.slice(1);
+  // A "" among the further answers is a delete the box doesn't show; it is kept.
+  const hiddenDelete = deletion && accepted.slice(1).includes(DELETE_FIX);
+  const words = accepted.slice(1).filter((answer) => answer.trim());
+  const extras = deletion
+    ? rowsMatchWords(localLines, words)
+      ? localLines
+      : words
+    : accepted.slice(1);
   const write = (next: string[]) => edit({ accepted_answers: next.length ? next : undefined });
+  // Writes the lines under the box; an error correction keeps "" and its blank lines.
+  const writeExtras = (next: string[]) => {
+    if (!deletion) {
+      write([accepted[0] ?? "", ...next]);
+      return;
+    }
+    setLocalLines(next);
+    const typed = next.filter((answer) => answer.trim());
+    write([...accepted.slice(0, 1), ...(hiddenDelete ? [DELETE_FIX] : []), ...typed]);
+  };
   const add = () => {
-    write([accepted[0] ?? "", ...extras, ""]);
+    if (deletion) setLocalLines([...extras, ""]);
+    else write([accepted[0] ?? "", ...extras, ""]);
     setFocusAt(extras.length);
   };
+  // A further answer needs a first one: typed into first, it would jump to the box.
+  const canAdd = !deletion || accepted.length > 0;
   const close = () => {
     setOpen(false);
     setFocusAt(null);
+    setLocalLines([]);
     // Blank lines go when it closes; the first answer stays as typed.
-    if (extras.some((answer) => !answer.trim())) {
+    if (!deletion && extras.some((answer) => !answer.trim())) {
       write([accepted[0] ?? "", ...extras.filter((answer) => answer.trim())]);
     }
   };
@@ -82,7 +108,7 @@ export function AnswerStack({
             value={answer}
             placeholder={t("exercise.edit.otherAnswer", "Another accepted answer")}
             aria-label={t("exercise.edit.otherAnswerNo", "Accepted answer {n}", { n: index + 2 })}
-            onChange={(event) => write([accepted[0] ?? "", ...extras.map((a, i) => (i === index ? event.target.value : a))])}
+            onChange={(event) => writeExtras(extras.map((a, i) => (i === index ? event.target.value : a)))}
             onKeyDown={(event) => {
               if (event.key === "Enter" && index === extras.length - 1) {
                 event.preventDefault();
@@ -94,7 +120,7 @@ export function AnswerStack({
           <button
             type="button"
             onMouseDown={keepFocus}
-            onClick={() => write([accepted[0] ?? "", ...extras.filter((_, i) => i !== index)])}
+            onClick={() => writeExtras(extras.filter((_, i) => i !== index))}
             aria-label={t("exercise.edit.removeAnswer", "Remove this answer")}
             className="grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
           >
@@ -102,6 +128,7 @@ export function AnswerStack({
           </button>
         </span>
       ))}
+      {canAdd ? (
       <button
         type="button"
         onMouseDown={keepFocus}
@@ -111,6 +138,7 @@ export function AnswerStack({
         <Plus className="size-3.5" />
         {t("exercise.edit.addAnotherAnswer", "Add Another")}
       </button>
+      ) : null}
     </span>
   );
 

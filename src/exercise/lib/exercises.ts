@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { pickMatchesMark } from "./error-correction";
+import { fixAccepted, pickMatchesMark } from "./error-correction";
 
 export const skillTagSchema = z.enum([
   "reading",
@@ -382,11 +382,8 @@ export function isCorrectAnswer(node: ExerciseNode, answer: ExerciseAnswer) {
     const { accepted_answers, error, error_offset, case_sensitive } = node.content;
     if (accepted_answers === undefined || error_offset === undefined) return false;
     const record = answerRecord(answer);
-    const fix = record.fix ?? "";
-    const norm = (value: string) =>
-      case_sensitive ? value.trim() : value.trim().toLowerCase();
     const pickOk = pickMatchesMark(record, error_offset, error);
-    const fixOk = accepted_answers.some((item) => norm(item) === norm(fix));
+    const fixOk = fixAccepted(record.fix, accepted_answers, { caseSensitive: case_sensitive });
     return pickOk && fixOk;
   }
   if (node.type === "true-false-not-given") {

@@ -153,6 +153,8 @@ export function formatAnswer(
       if (picked) parts.push({ label: "Marked", value: picked });
       const fix = (record.fix ?? "").trim();
       if (fix) parts.push({ label: "Corrected to", value: fix });
+      // An explicit "" is the runner's Delete toggle.
+      else if (record.fix === "") parts.push({ label: "Corrected to", value: "(delete)" });
       return parts.length ? { kind: "pairs", value: parts } : NONE;
     }
   }
@@ -198,7 +200,9 @@ export function formatAnswerKey(node: ExerciseNode): FormattedAnswer {
       }
       const accepted = node.content.accepted_answers;
       if (accepted?.length) {
-        parts.push({ label: "Corrected to", value: accepted.join(" / ") });
+        // The delete sign "" reads as "(delete)", not as a blank.
+        const value = accepted.map((answer) => (answer === "" ? "(delete)" : answer)).join(" / ");
+        parts.push({ label: "Corrected to", value });
       }
       return parts.length ? { kind: "pairs", value: parts } : NONE;
     }

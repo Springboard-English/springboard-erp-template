@@ -87,7 +87,8 @@ export function answerKeyError(draft: AnswerKeyDraft, t: Translate): string | nu
       if (draft.errorOffset === undefined) {
         return t("exercise.import.answer.clickErrorWords", "Click the word or words that contain the error.");
       }
-      const filled = draft.answers.map((answer) => answer.trim()).filter(Boolean);
+      // "" is the delete sign, a correction in its own right.
+      const filled = draft.answers.filter((answer) => answer === "" || answer.trim());
       return filled.length ? null : t("exercise.import.answer.addAcceptedCorrection", "Add at least one accepted correction.");
     }
     case "tfng":
@@ -130,7 +131,8 @@ export function draftToAnswerKey(draft: AnswerKeyDraft): AnswerKeyBlob {
       return {
         error: draft.errorWord,
         error_offset: draft.errorOffset,
-        accepted_answers: draft.answers.map((answer) => answer.trim()).filter(Boolean),
+        // "" is the delete sign and stays; a row of only spaces is dropped.
+        accepted_answers: draft.answers.filter((answer) => answer === "" || answer.trim()).map((answer) => answer.trim()),
         ...(draft.partialCredit ? { partial_credit: true } : {}),
         ...(draft.caseSensitive ? { case_sensitive: true } : {}),
       };
