@@ -109,6 +109,105 @@ describe("DataView kanban", () => {
     });
 });
 
+describe("DataView kanban swimlanes", () => {
+    it("reads each cell with its column and lane, and collapses a lane", async () => {
+        const calls: string[] = [];
+        const fetchPage: DataViewFetchPage<Row> = async (_size, _cursor, group, _signal, subgroup) => {
+            const name = `${group?.key}${subgroup?.key}-1`;
+            calls.push(`${group?.key}/${subgroup?.key}`);
+            return { items: group?.key === "a" ? [{ key: name, name }] : [], nextCursor: null };
+        };
+        renderView(
+            <DataView
+                display="kanban"
+                columns={columns}
+                rowKey={(row) => row.key}
+                queryKey={["test-kanban-lanes"]}
+                fetchPage={fetchPage}
+                groups={groups.slice(0, 2)}
+                subgroups={[
+                    { key: "x", title: "Lane X" },
+                    { key: "y", title: "Lane Y" },
+                ]}
+            />,
+        );
+        expect(await screen.findByText("ax-1")).toBeTruthy();
+        expect(await screen.findByText("ay-1")).toBeTruthy();
+        expect([...calls].sort()).toEqual(["a/x", "a/y", "b/x", "b/y"]);
+        const laneX = document.querySelector<HTMLElement>('[data-lane="x"]')!;
+        expect(laneX.querySelectorAll("[data-group]")).toHaveLength(2);
+
+        // Collapsed, the lane's columns stay mounted (keeping their Load more) but hidden.
+        fireEvent.click(within(laneX).getByRole("button", { name: /Lane X/ }));
+        expect(screen.getByText("ax-1").closest(".hidden")).not.toBeNull();
+        expect(screen.getByText("ay-1").closest(".hidden")).toBeNull();
+        fireEvent.click(within(laneX).getByRole("button", { name: /Lane X/ }));
+        expect(screen.getByText("ax-1").closest(".hidden")).toBeNull();
+        expect(calls).toHaveLength(4);
+    });
+
+    it("shows the loading line while derived lanes have no rows yet", async () => {
+        renderView(
+            <DataView
+                display="kanban"
+                columns={columns}
+                rowKey={(row) => row.key}
+                rows={[]}
+                loading
+                loadingMessage="Pending"
+                groupBy={(row) => row.name}
+                subgroupBy={(row) => row.key}
+            />,
+        );
+        expect(await screen.findByText("Pending")).toBeTruthy();
+    });
+
+    it("puts no row in hand into a lane without subgroupBy", async () => {
+        renderView(
+            <DataView
+                display="kanban"
+                columns={columns}
+                rowKey={(row) => row.key}
+                rows={[{ key: "1", name: "Only once" }]}
+                groups={[{ key: "a", title: "A" }]}
+                groupBy={() => "a"}
+                subgroups={[
+                    { key: "x", title: "X" },
+                    { key: "y", title: "Y" },
+                ]}
+            />,
+        );
+        expect(await screen.findAllByText("Nothing here yet.")).toHaveLength(2);
+        expect(screen.queryByText("Only once")).toBeNull();
+    });
+
+    it("splits rows in hand by groupBy and subgroupBy", async () => {
+        type Topic = Row & { topic: string; sub: string };
+        const rows: Topic[] = [
+            { key: "1", name: "Algebra basics", topic: "Maths", sub: "Easy" },
+            { key: "2", name: "Calculus", topic: "Maths", sub: "Hard" },
+            { key: "3", name: "Phonics", topic: "English", sub: "Easy" },
+        ];
+        renderView(
+            <DataView
+                display="kanban"
+                columns={columns}
+                rowKey={(row) => row.key}
+                rows={rows}
+                groupBy={(row) => row.topic}
+                subgroupBy={(row) => row.sub}
+            />,
+        );
+        const easy = await waitFor(() => document.querySelector<HTMLElement>('[data-lane="Easy"]')!);
+        const hard = document.querySelector<HTMLElement>('[data-lane="Hard"]')!;
+        expect(within(easy).getByText("Algebra basics")).toBeTruthy();
+        expect(within(easy).getByText("Phonics")).toBeTruthy();
+        expect(within(hard).getByText("Calculus")).toBeTruthy();
+        expect(within(hard).queryByText("Phonics")).toBeNull();
+        expect(within(hard).getAllByText("Nothing here yet.")).toHaveLength(1);
+    });
+});
+
 describe("DataView canOpen", () => {
     it("draws a row that can't open as a plain card", async () => {
         const onOpen = vi.fn();
