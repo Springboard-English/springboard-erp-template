@@ -31,12 +31,17 @@ export interface DataViewGroup {
   onOpen?: () => void;
 }
 
-/** One page of rows: the table's when `group` is null, else that group's. */
+/**
+ * One page of rows: the table's when `group` is null, else that group's. On a
+ * kanban board with `subgroups`, `subgroup` is the swimlane, so the page is one
+ * cell (column × lane); everywhere else it is null.
+ */
 export type DataViewFetchPage<T> = (
   pageSize: number,
   cursor: string | null,
   group: DataViewGroup | null,
   signal?: AbortSignal,
+  subgroup?: DataViewGroup | null,
 ) => Promise<CursorPage<T>>;
 
 /** Everything `SimpleDataTable` takes, passed through to the table display as is. */
@@ -69,6 +74,14 @@ export interface DataViewProps<T> extends DataViewTableProps<T> {
   groups?: DataViewGroup[];
   /** With `rows`, the group a row falls in. */
   groupBy?: (row: T) => string;
+  /**
+   * Kanban only: swimlanes, in order. Each lane repeats the board's columns and
+   * holds the rows of that lane, such as topic columns in subtopic lanes. With
+   * `rows`, defaults to each `subgroupBy` key in first-seen order.
+   */
+  subgroups?: DataViewGroup[];
+  /** With `rows`, the swimlane a row falls in; required for lanes over `rows`. */
+  subgroupBy?: (row: T) => string;
   /** Rows a box or column shows at a time; Load more shows as many again. */
   groupPageSize?: number;
   /** A box with nothing in it hides. Kanban columns always show. */
@@ -201,6 +214,8 @@ function TableSurface<T>({ props, resolved }: { props: DataViewProps<T>; resolve
     scope: _scope,
     groups: _groups,
     groupBy: _groupBy,
+    subgroups: _subgroups,
+    subgroupBy: _subgroupBy,
     groupPageSize: _groupPageSize,
     hideEmptyGroups: _hideEmptyGroups,
     groupsFooter: _groupsFooter,
@@ -399,35 +414,59 @@ function LoadMoreCardsDisplay<T>(props: DataViewProps<T>) {
   );
 }
 
+/** The given groups, or each `by` key of `rows` in first-seen order. */
+function groupsOf<T>(given: DataViewGroup[] | undefined, rows: T[] | undefined, by: ((row: T) => string) | undefined) {
+  if (given) return given;
+  if (!rows || !by) return [];
+  return [...new Set(rows.map(by))].map((key): DataViewGroup => ({ key, title: key }));
+}
+
 /** The boxes or columns: the caller's, or each `groupBy` key of `rows` in first-seen order. */
 function useGroups<T>({ groups, rows, groupBy }: DataViewProps<T>): DataViewGroup[] {
-  return useMemo(() => {
-    if (groups) return groups;
-    if (!rows || !groupBy) return [];
-    const keys = [...new Set(rows.map(groupBy))];
-    return keys.map((key) => ({ key, title: key }));
-  }, [groups, rows, groupBy]);
+  return useMemo(() => groupsOf(groups, rows, groupBy), [groups, rows, groupBy]);
+}
+
+/** The kanban swimlanes: the caller's, or each `subgroupBy` key of `rows`; empty means no lanes. */
+function useSubgroups<T>({ subgroups, rows, subgroupBy }: DataViewProps<T>): DataViewGroup[] {
+  return useMemo(() => groupsOf(subgroups, rows, subgroupBy), [subgroups, rows, subgroupBy]);
 }
 
 /**
  * One group's rows (or, with `group` null, all of them), `pageSize` at a time:
- * read through `fetchPage` under the list's key plus the group's, or sliced
- * from `rows` in hand.
+ * read through `fetchPage` under the list's key plus the group's (and the
+ * swimlane's, for a board cell), or sliced from `rows` in hand.
  */
-function useRowSource<T>(props: DataViewProps<T>, group: DataViewGroup | null, pageSize: number): InfiniteList<T> {
-  const { queryKey = ["dataView"], fetchPage, rows, groupBy } = props;
+function useRowSource<T>(
+  props: DataViewProps<T>,
+  group: DataViewGroup | null,
+  pageSize: number,
+  subgroup: DataViewGroup | null = null,
+): InfiniteList<T> {
+  const { queryKey = ["dataView"], fetchPage, rows, groupBy, subgroupBy } = props;
   const [shown, setShown] = useState(pageSize);
   const fetched = useInfiniteList<T, string>({
-    queryKey: [...queryKey, group ? "dataView:group" : "dataView:cards", group?.key ?? null],
+    queryKey: [
+      ...queryKey,
+      group ? "dataView:group" : "dataView:cards",
+      group?.key ?? null,
+      // Only a cell adds its lane, so a board without lanes keeps its old keys.
+      ...(subgroup ? [subgroup.key] : []),
+    ],
     enabled: Boolean(fetchPage),
     fetchPage: async ({ pageParam, signal }) => {
-      const page = await fetchPage!(pageSize, pageParam, group, signal);
+      const page = await fetchPage!(pageSize, pageParam, group, signal, subgroup);
       return { items: page.items, nextPageParam: page.items.length ? page.nextCursor : null };
     },
   });
   const inGroup = useMemo(
-    () => (rows ?? []).filter((row) => !group || !groupBy || groupBy(row) === group.key),
-    [rows, group, groupBy],
+    () =>
+      (rows ?? []).filter(
+        (row) =>
+          (!group || !groupBy || groupBy(row) === group.key) &&
+          // A lane without `subgroupBy` can't place a row in hand, so it holds none rather than every row.
+          (!subgroup || (subgroupBy !== undefined && subgroupBy(row) === subgroup.key)),
+      ),
+    [rows, group, groupBy, subgroup, subgroupBy],
   );
   if (fetchPage) return fetched;
   return {
@@ -469,26 +508,77 @@ function GroupedDisplay<T>(props: DataViewProps<T>) {
   );
 }
 
-/** Columns side by side, one per group, scrolled sideways; each reads its rows with Load more. */
+const KANBAN_ROW = "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:snap-none md:px-0";
+
+/**
+ * Columns side by side, one per group, scrolled sideways; each reads its rows
+ * with Load more. With swimlanes, one collapsible lane per subgroup, each its
+ * own row of the same columns.
+ */
 function KanbanDisplay<T>(props: DataViewProps<T>) {
   const groups = useGroups(props);
+  const lanes = useSubgroups(props);
+  if (!props.subgroups && !props.subgroupBy) {
+    return (
+      <div className={cn(KANBAN_ROW, "md:min-h-0 md:flex-1")}>
+        {groups.map((group) => (
+          <KanbanColumn key={group.key} {...props} group={group} />
+        ))}
+        {props.groupsFooter}
+      </div>
+    );
+  }
   return (
-    <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:min-h-0 md:flex-1 md:snap-none md:px-0">
-      {groups.map((group) => (
-        <KanbanColumn key={group.key} {...props} group={group} />
+    <div className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
+      {lanes.map((lane) => (
+        <KanbanLane key={lane.key} {...props} groups={groups} lane={lane} />
       ))}
+      {lanes.length === 0 ? (
+        <EmptyLine>{props.loading ? <LoadingText message={props.loadingMessage} /> : (props.emptyMessage ?? <EmptyText />)}</EmptyLine>
+      ) : null}
       {props.groupsFooter}
     </div>
   );
 }
 
-interface GroupListProps<T> extends DataViewProps<T> {
-  group: DataViewGroup;
+/** The view's "Nothing to show." line, translated. */
+function EmptyText() {
+  const { t } = useI18n();
+  return <>{t("dataView.empty", "Nothing to show.")}</>;
 }
 
-/** A group's rows, `groupPageSize` (5) at a time. */
+/** The caller's loading line, or "Loading..." translated. */
+function LoadingText({ message }: { message?: ReactNode }) {
+  const { t } = useI18n();
+  return <>{message ?? t("dataView.loading", "Loading...")}</>;
+}
+
+/** One swimlane: its collapsible heading over a sideways row of the board's columns, each holding this lane's rows. */
+function KanbanLane<T>(props: DataViewProps<T> & { groups: DataViewGroup[]; lane: DataViewGroup }) {
+  const { groups, lane } = props;
+  const [open, setOpen] = useState(true);
+  return (
+    <section className="flex shrink-0 flex-col gap-2" data-lane={lane.key}>
+      <GroupHeading group={lane} count={null} more={false} open={open} onToggle={() => setOpen((value) => !value)} />
+      {/* Hidden, not unmounted, so a collapsed lane keeps each cell's Load more. */}
+      <div className={cn(KANBAN_ROW, !open && "hidden")}>
+        {groups.map((group) => (
+          <KanbanColumn key={group.key} {...props} group={group} subgroup={lane} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+interface GroupListProps<T> extends DataViewProps<T> {
+  group: DataViewGroup;
+  /** The swimlane, for a kanban cell. */
+  subgroup?: DataViewGroup;
+}
+
+/** A group's rows (a board cell's, with `subgroup`), `groupPageSize` (5) at a time. */
 function useGroupRows<T>(props: GroupListProps<T>) {
-  return useRowSource(props, props.group, props.groupPageSize ?? 5);
+  return useRowSource(props, props.group, props.groupPageSize ?? 5, props.subgroup ?? null);
 }
 
 /** A group's title row: name, tag, how many rows are loaded, and a link to the group itself. */
