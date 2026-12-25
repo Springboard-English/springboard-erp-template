@@ -1,7 +1,10 @@
-import type { ReactNode } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 import { Lightbulb } from "lucide-react";
 
 import { cn } from "../../lib/utils";
+
+// Lazy so `react-markdown` stays out of the package's import graph.
+const ExplanationMarkdown = lazy(() => import("./explanation-markdown"));
 
 // Why the answer is what it is, shown once the score is out, for every question
 // type that carries one.
@@ -36,7 +39,11 @@ export function Explanation({
     >
       <Lightbulb className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0 flex-1 space-y-2">
-        {text ? <p>{text}</p> : null}
+        {text ? (
+          <Suspense fallback={<p className="whitespace-pre-line">{text}</p>}>
+            <ExplanationMarkdown text={text} />
+          </Suspense>
+        ) : null}
         {children}
       </div>
     </div>
