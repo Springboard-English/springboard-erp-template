@@ -9,6 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../exports";
+import { importOptions } from "./config";
 import { useClassPeek, useGroups } from "./queries";
 import { ClassPicker } from "./class-picker";
 import type { TestScopeBody } from "./api";
@@ -83,7 +84,8 @@ export function TestScopeFields({
   // counts as "no" for the same reason a 403 does — either way there is nothing
   // to file under, and offering the choice would dead-end on an empty select.
   const canUseGroups = (groups.data?.length ?? 0) > 0;
-  const canUseClasses = (classes.data?.length ?? 0) > 0;
+  // A practice test belongs to a group, never to a class: the API refuses it.
+  const canUseClasses = importOptions().testApp !== "practice" && (classes.data?.length ?? 0) > 0;
   const settled = !classes.isLoading && !groups.isLoading;
 
   // Preselect whatever the caller can actually use: the class path first, since

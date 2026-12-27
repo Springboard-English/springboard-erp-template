@@ -1074,6 +1074,12 @@ export interface GroupStub {
   name: string | null;
 }
 
+/** A row of `GET /v2/groups/inline`: a group's key and name, nothing else. */
+interface InlineGroup {
+  value: string;
+  name: string;
+}
+
 export interface ClassStub {
   appsheet_key: string;
   class_name: string;
@@ -1084,15 +1090,22 @@ export interface ClassStub {
 }
 
 /**
- * Groups the caller may file a test under.
+ * Groups the caller may file a test under: every group for a practice test, else
+ * those they can view.
  *
- * Expect this to 403 for a classroom teacher: it needs the `groups_get` scope,
+ * Expect the second to 403 for a classroom teacher: it needs the `groups_get` scope,
  * which the default employee role string does not include, and group `viewer`,
  * which is granted to supervisor access-groups rather than to teachers. That is
  * not an error to surface — it means "you file tests under a class", which is
  * what the create form falls back to.
  */
-export function listGroups(): Promise<GroupStub[]> {
+export async function listGroups(): Promise<GroupStub[]> {
+  // A practice test needs edit access to its set, not to its group, so every
+  // group is offered, by name, from the public list.
+  if (importOptions().testApp === "practice") {
+    const every = await listAllPages<InlineGroup>(`${getEndpoint("groups")}/inline`, "List groups");
+    return every.map((group) => ({ appsheet_key: group.value, name: group.name }));
+  }
   // Every page, not `listAll`. These feed pickers, and a picker that silently
   // stops at the API's default page size of 50 offers a list that looks
   // complete and is not.
