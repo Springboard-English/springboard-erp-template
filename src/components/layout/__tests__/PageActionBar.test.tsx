@@ -2,6 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { DetailBreadcrumbs, DetailHeader, DetailHeaderActions, DetailView } from "../DetailLayout";
 import PageActionBar, { fitPageActions } from "../PageActionBar";
 import PageHeader from "../PageHeader";
 
@@ -31,7 +32,8 @@ describe("PageActionBar", () => {
         vi.unstubAllGlobals();
     });
 
-    it("stays at 0px when it has no buttons, instead of growing back on every resize", () => {
+    /** Lays every element out at 300px, or 0px once capped there, and hands back the resize callbacks. */
+    function stubLayout(): (() => void)[] {
         const resized: (() => void)[] = [];
         vi.stubGlobal(
             "ResizeObserver",
@@ -43,11 +45,15 @@ describe("PageActionBar", () => {
                 disconnect() {}
             },
         );
-        // Laid out, and as wide as its own cap lets it be.
         vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
         vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
             return { width: this.style.maxWidth === "0px" ? 0 : 300 } as DOMRect;
         });
+        return resized;
+    }
+
+    it("stays at 0px when it has no buttons, instead of growing back on every resize", () => {
+        const resized = stubLayout();
         const { container } = render(
             <MemoryRouter>
                 <PageHeader title="Draft" actions={<PageActionBar actions={[]} />} />
@@ -57,6 +63,25 @@ describe("PageActionBar", () => {
         expect(bar.style.maxWidth).toBe("0px");
         act(() => resized.forEach((callback) => callback()));
         expect(bar.style.maxWidth).toBe("0px");
+    });
+
+    it("keeps room for the menu when only a section's items are in it", () => {
+        stubLayout();
+        const { container } = render(
+            <MemoryRouter>
+                <DetailView>
+                    <DetailHeader
+                        breadcrumbs={<DetailBreadcrumbs items={[]} current="CA27-34" />}
+                        actions={<PageActionBar className="page-bar" actions={[]} />}
+                    />
+                    <DetailHeaderActions>
+                        <PageActionBar actions={[{ id: "delete", label: "Delete", destructive: true, onSelect: () => undefined }]} />
+                    </DetailHeaderActions>
+                </DetailView>
+            </MemoryRouter>,
+        );
+        expect(screen.getAllByRole("button", { name: "More actions" })).toHaveLength(1);
+        expect(container.querySelector<HTMLElement>(".page-bar")!.style.maxWidth).toBe("300px");
     });
 
     it("draws its buttons, with the destructive and overflow ones behind the menu", () => {
