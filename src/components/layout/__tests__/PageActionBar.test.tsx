@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import PageActionBar, { fitPageActions } from "../PageActionBar";
 import PageHeader from "../PageHeader";
@@ -26,6 +26,39 @@ describe("fitPageActions", () => {
 });
 
 describe("PageActionBar", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.unstubAllGlobals();
+    });
+
+    it("stays at 0px when it has no buttons, instead of growing back on every resize", () => {
+        const resized: (() => void)[] = [];
+        vi.stubGlobal(
+            "ResizeObserver",
+            class {
+                constructor(callback: () => void) {
+                    resized.push(callback);
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        // Laid out, and as wide as its own cap lets it be.
+        vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+        vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+            return { width: this.style.maxWidth === "0px" ? 0 : 300 } as DOMRect;
+        });
+        const { container } = render(
+            <MemoryRouter>
+                <PageHeader title="Draft" actions={<PageActionBar actions={[]} />} />
+            </MemoryRouter>,
+        );
+        const bar = container.querySelector<HTMLElement>("[data-page-action-bar]")!;
+        expect(bar.style.maxWidth).toBe("0px");
+        act(() => resized.forEach((callback) => callback()));
+        expect(bar.style.maxWidth).toBe("0px");
+    });
+
     it("draws its buttons, with the destructive and overflow ones behind the menu", () => {
         const { container } = render(
             <MemoryRouter>

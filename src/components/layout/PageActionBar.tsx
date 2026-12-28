@@ -162,8 +162,10 @@ export default function PageActionBar({
             return;
         }
         const fit = () => {
-            // Not laid out (a hidden tab, a test DOM): leave every button showing.
-            if (root.getBoundingClientRect().width === 0) {
+            // Not laid out (a hidden tab, a test DOM): leave every button showing. Asked by boxes, not by
+            // width: a bar with nothing to show caps itself at 0px, and lifting that cap would grow it
+            // back, only to be capped again, forever.
+            if (root.getClientRects().length === 0) {
                 setShown(null);
                 setBounds(null);
                 return;
