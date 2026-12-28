@@ -100,7 +100,7 @@ describe("useRecordingWindows", () => {
     await settle(LONGEST_WAIT);
     expect(list).toHaveBeenCalledTimes(1);
     await settle(WINDOW_READ_TIMEOUT_MS);
-    expect(list.mock.calls[0][2].aborted).toBe(true);
+    expect(list.mock.calls[0][2].signal.aborted).toBe(true);
     await settle(LONGEST_WAIT);
     expect(result.current.roomWindows.a).toBeDefined();
   });
@@ -153,10 +153,27 @@ describe("useRecordingWindows", () => {
     list.mockReturnValue(new Promise(() => undefined));
     const { unmount } = mount();
     unmount();
-    expect(list.mock.calls[0][2].aborted).toBe(true);
+    expect(list.mock.calls[0][2].signal.aborted).toBe(true);
     list.mockClear();
     await settle(LONGEST_WAIT * 3);
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it("lets homework's one read take its time, so a reload still finds the clip under way", async () => {
+    let answer: (rows: ReturnType<typeof read>[]) => void = () => undefined;
+    list.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const { result } = mount(false);
+    await settle(WINDOW_READ_TIMEOUT_MS * 3);
+    expect(list.mock.calls[0][2]).toMatchObject({ quiet: false, signal: { aborted: false } });
+    await act(async () => answer([{ ...read("a", "10:00"), room: false }]));
+    expect(result.current.ownWindows.a.startedAt).toBe("2026-12-28T13:10:00Z");
+  });
+
+  it("makes every read after the first a quiet one", async () => {
+    const { result } = mount();
+    act(() => result.current.checkWindows());
+    await settle(LONGEST_WAIT);
+    expect(list.mock.calls.map((call) => call[2].quiet)).toEqual([false, true, true]);
   });
 
   it("keeps a share room's own play as the one it already holds", async () => {

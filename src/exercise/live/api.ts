@@ -1254,18 +1254,18 @@ export async function handInSpeakingRecording(
 }
 
 /**
- * The room's recording windows and the attempt's own. Read in the background all
- * through a test, so it never renews the session: a refused renewal signs the
- * student out, and this read is not worth that. A 401 just fails.
+ * The room's recording windows and the attempt's own. A `quiet` read runs in the
+ * background all through a test, so it never renews the session: a refused
+ * renewal signs the student out, and it is not worth that. A 401 just fails.
  */
 export async function listRecordingWindows(
   sessionKey: string,
   participantKey: string,
-  signal: AbortSignal,
+  { signal, quiet }: { signal: AbortSignal; quiet: boolean },
 ): Promise<ParticipantRecordingWindow[]> {
   const data = await requestJson(
     getParticipantRecordingWindowsEndpoint(sessionKey, participantKey),
-    { method: "GET", headers: JSON_HEADERS, signal, skipRefresh: true },
+    { method: "GET", headers: JSON_HEADERS, signal, skipRefresh: quiet },
     "List recording windows",
   );
   return getArrayPayload(data);

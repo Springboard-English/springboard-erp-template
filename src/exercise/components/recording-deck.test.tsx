@@ -140,6 +140,19 @@ describe("a room recording found late", () => {
     expect(audio().currentTime).toBeCloseTo(2, 0);
   });
 
+  it("shows the replay loading, not an error, when it cuts off a play just starting", async () => {
+    let cutOff: (reason: DOMException) => void = () => undefined;
+    play.mockReturnValueOnce(new Promise((_, reject) => (cutOff = reject)));
+    const held = { a: win("10:00") };
+    const { rerender } = render(room(held));
+    await settle();
+    resolve.mockReturnValue(new Promise(() => undefined));
+    rerender(room(mergeRoomWindows(held, { a: win("10:38") })));
+    await act(async () => cutOff(new DOMException("new load", "AbortError")));
+    expect(screen.queryByRole("button", { name: "Try Again" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Recording" }).textContent).toContain("Loading");
+  });
+
   it("follows the mentor to another recording", async () => {
     const held = { a: win("10:00") };
     const { rerender } = render(room(held));

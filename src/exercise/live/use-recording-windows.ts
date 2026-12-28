@@ -14,7 +14,7 @@ type Windows = Record<string, WindowTimes>;
 export const WINDOW_CHECK_MS = 10_000;
 
 /**
- * How long one read may take before it is dropped. Under the shortest wait, so
+ * How long a read after the first may take before it is dropped. Under the shortest wait, so
  * timed reads keep their pace on a slow connection and never overlap.
  */
 export const WINDOW_READ_TIMEOUT_MS = 7_000;
@@ -61,15 +61,18 @@ export function useRecordingWindows(
     setOwnWindows((current) => ({ ...current, [recordingKey]: window }));
   }, []);
 
-  const readWindows = useCallback(async () => {
+  // The read on joining (`quiet` false) waits as long as it takes and renews the
+  // session if it must: homework and public links have no later one to put a
+  // clip under way back. The ones after it are dropped when slow or refused.
+  const readWindows = useCallback(async (quiet: boolean) => {
     const attempt = attemptRef.current;
     if (!sessionKey || !participantKey || !attempt) return;
     const read = new AbortController();
     const drop = () => read.abort();
     attempt.signal.addEventListener("abort", drop);
-    const timeout = window.setTimeout(drop, WINDOW_READ_TIMEOUT_MS);
+    const timeout = quiet ? window.setTimeout(drop, WINDOW_READ_TIMEOUT_MS) : undefined;
     try {
-      const windows = await listRecordingWindows(sessionKey, participantKey, read.signal);
+      const windows = await listRecordingWindows(sessionKey, participantKey, { signal: read.signal, quiet });
       const own: Windows = {};
       const room: Windows = {};
       for (const w of windows) {
@@ -92,14 +95,14 @@ export function useRecordingWindows(
     }
   }, [sessionKey, participantKey]);
 
-  const checkWindows = useCallback(() => void readWindows(), [readWindows]);
+  const checkWindows = useCallback(() => void readWindows(true), [readWindows]);
 
   useEffect(() => {
     const attempt = new AbortController();
     attemptRef.current = attempt;
-    checkWindows();
+    void readWindows(false);
     return () => attempt.abort();
-  }, [checkWindows]);
+  }, [readWindows]);
 
   // Each wait starts with a read, not after it, so a slow one does not put off the next.
   useEffect(() => {

@@ -327,10 +327,13 @@ const DeckPlayer = memo(function DeckPlayer({
   const playNow = async () => {
     const audio = audioRef.current;
     if (!audio) return;
+    // A replay's new clip cuts this play off; how it ends is then no longer news.
+    const mine = beginsRef.current;
     try {
       await audio.play();
-      setPhase("playing");
+      if (mine === beginsRef.current) setPhase("playing");
     } catch (err) {
+      if (mine !== beginsRef.current) return;
       setPhase(err instanceof DOMException && err.name === "NotAllowedError" ? "blocked" : "error");
     }
   };
