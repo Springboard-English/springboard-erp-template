@@ -144,20 +144,27 @@ export function formatClock(seconds: number | null | undefined): string {
 
 /**
  * Lay one set of windows (by recording key) over another. Per key the later
- * start wins, because a replay restarts the window; on the same start the
- * overlay wins, since it carries the newer stop.
+ * start wins, because a replay restarts the window. On the same start the
+ * window already held stays, taking the overlay's stop if it has one: a stop is
+ * never undone, so a read that left before it must not start the clip again.
+ * Its own `startedAt` text is kept too: the stream and the API spell one instant
+ * differently, and the player reloads when that text changes. `base` itself
+ * comes back when nothing changed.
  */
 export function mergeRoomWindows(
   base: Record<string, WindowTimes>,
   overlay: Record<string, WindowTimes> | null | undefined,
 ): Record<string, WindowTimes> {
   if (!overlay) return base;
-  const merged = { ...base };
+  let merged = base;
   for (const [key, window] of Object.entries(overlay)) {
     const current = merged[key];
     const starts = ms(window.startedAt) ?? Number.NEGATIVE_INFINITY;
-    if (!current || starts >= (ms(current.startedAt) ?? Number.NEGATIVE_INFINITY)) {
-      merged[key] = window;
+    const held = current ? (ms(current.startedAt) ?? Number.NEGATIVE_INFINITY) : null;
+    if (held === null || starts > held) {
+      merged = { ...merged, [key]: window };
+    } else if (starts === held && window.stoppedAt && ms(window.stoppedAt) !== ms(current.stoppedAt)) {
+      merged = { ...merged, [key]: { ...current, stoppedAt: window.stoppedAt } };
     }
   }
   return merged;

@@ -16,7 +16,7 @@ import { buildPages, pageLayout, type RunPage } from "../lib/exercise-pages";
 import { useJumpScroll } from "../lib/use-jump-scroll";
 import { type ExerciseAnswer, type SpringboardTest, fileAnswerKey } from "../lib/exercises";
 import { MediaPlaybackProvider, type MediaPlayback } from "../lib/media-playback";
-import { clockSample, keepClockSample, mergeRoomWindows, type ClockSample, type WindowTimes } from "../lib/media-window";
+import { clockSample, keepClockSample, type ClockSample } from "../lib/media-window";
 import { ignoreSpaceActivation } from "../lib/keyboard";
 import { AnswerFilesProvider, driveAccountOf } from "../lib/answer-files";
 import { useStableI18n } from "./i18n";
@@ -57,7 +57,6 @@ import {
   finishParticipant,
   joinLiveSession,
   listParticipantAnswers,
-  listRecordingWindows,
   requestRecordingUrl,
   getParticipantResult,
   recordProctorEvent,
@@ -98,6 +97,7 @@ import { useExamBlockReason } from "./device-support";
 import { useFullscreenExempt } from "./use-fullscreen-exempt";
 import { useLiveStudent } from "./live-student";
 import { useProctoring } from "./use-proctoring";
+import { useRecordingWindows } from "./use-recording-windows";
 import { useFeedbackSuppressed, useRunSubmittedFeedback } from "./feedback";
 import { playJoinRoute, type RunJoiner } from "./config";
 import { useHomeHref } from "./config";
@@ -205,11 +205,6 @@ export function ExerciseRunner({
   // and for good if the stream never connects, which is why the join response
   // seeds the phase rather than this.
   const [liveStatus, setLiveStatus] = useState<LiveSessionStatus | null>(null);
-  // Every room recording window on a class run, by link key: seeded by
-  // `listRecordingWindows`, and each stream push merged over it per key.
-  const [roomWindows, setRoomWindows] = useState<Record<string, WindowTimes>>({});
-  // This student's own windows on a share room, by link key.
-  const [ownWindows, setOwnWindows] = useState<Record<string, WindowTimes>>({});
 
   // Which screen to be on. Pure and tested in `lib/live-phase.ts`: ignoring
   // `join.status` here would show a student handed the code the paper while
@@ -427,38 +422,6 @@ export function ExerciseRunner({
     };
   }, [join]);
 
-  // The recording windows already open, so a refresh mid-clip resumes at the
-  // room's (or their own) offset instead of waiting for the next push. Keyed on
-  // the attempt, not the join object: a re-join hands back a new object for the
-  // same attempt, and cancelling on that would drop the read.
-  const windowsSession = join?.live_session_key;
-  const windowsParticipant = join?.participant_key;
-  useEffect(() => {
-    if (!windowsSession || !windowsParticipant) return;
-    let cancelled = false;
-    listRecordingWindows(windowsSession, windowsParticipant)
-      .then((windows) => {
-        if (cancelled) return;
-        const own: Record<string, WindowTimes> = {};
-        const room: Record<string, WindowTimes> = {};
-        for (const w of windows) {
-          const times = {
-            startedAt: w.started_at,
-            endsAt: w.ends_at,
-            stoppedAt: w.stopped_at,
-          };
-          (w.room ? room : own)[w.recording_key] = times;
-        }
-        setOwnWindows((current) => ({ ...own, ...current }));
-        // Under anything the stream has already said, which is newer on a tie.
-        setRoomWindows((current) => mergeRoomWindows(room, current));
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [windowsSession, windowsParticipant]);
-
   // Each node's part/section context, keyed by the link key the node id uses.
   // Student-safe: the stub only ever holds headers and the shared passage.
   const collectionByNode = useMemo(() => {
@@ -502,6 +465,15 @@ export function ExerciseRunner({
         t,
       ),
     [sessionRecordings, test, collectionByNode, t],
+  );
+
+  // Who plays the recordings: the teacher for the room on a class run, the
+  // student's own Play on a share room. Everything here is by recording key.
+  const selfPaced = (join?.delivery ?? "class") !== "class";
+  const { roomWindows, ownWindows, applyRoomWindows, openOwnWindow, checkWindows } = useRecordingWindows(
+    join?.live_session_key,
+    join?.participant_key,
+    !selfPaced && recordings.length > 0 && (phase === "answering" || phase === "review"),
   );
 
   // The one-question-per-page vs section-page grouping the runner paginates by.
@@ -615,11 +587,8 @@ export function ExerciseRunner({
     if (docData?.status) setLiveStatus(docData.status);
     if (docData && "deadlineAt" in docData) setLiveDeadline(docData.deadlineAt ?? null);
     // The teacher's Play / Stop, one window per recording.
-    if (docData?.recordings) {
-      const pushed = docData.recordings;
-      setRoomWindows((current) => mergeRoomWindows(current, pushed));
-    }
-  }, []);
+    if (docData?.recordings) applyRoomWindows(docData.recordings);
+  }, [applyRoomWindows]);
 
   // The session's state over the API's stream: Start, End (the teacher's, or
   // the forced timer's auto-end), added time and the teacher's Play/Stop. A
@@ -647,6 +616,9 @@ export function ExerciseRunner({
     } else if (action === "catch-up") {
       catchUp();
     }
+    // On the first connect too: a Play between the join's read and the stream
+    // opening is in neither.
+    if (action !== "apply") checkWindows();
   });
 
   // Fallback for a room where the stream never connects — a proxy that buffers
@@ -675,11 +647,8 @@ export function ExerciseRunner({
   const timerArmed = clock.ready && shouldReportProctoring(phase);
   const timer = useSessionTimer(deadlineIso, clock.offsetMs, timerArmed);
 
-  // Who plays the recordings: the teacher for the room on a class run, the
-  // student's own Play on a share room. Everything here is by recording key.
   const sessionKey = join?.live_session_key;
   const participantKey = join?.participant_key;
-  const selfPaced = (join?.delivery ?? "class") !== "class";
   const clockRef = useRef<ClockSample | null>(null);
   const urlQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const mediaPlayback = useMemo<MediaPlayback>(
@@ -709,10 +678,7 @@ export function ExerciseRunner({
         urlQueueRef.current = timed.catch(() => undefined);
         const { res, timing } = await timed;
         if (selfPaced) {
-          setOwnWindows((current) => ({
-            ...current,
-            [recordingKey]: { startedAt: res.started_at, endsAt: res.ends_at, stoppedAt: null },
-          }));
+          openOwnWindow(recordingKey, { startedAt: res.started_at, endsAt: res.ends_at, stoppedAt: null });
         }
         // Every recording-url reads the server's clock; the quickest one so far is the truest.
         const sample = clockSample(res.server_now, timing);
@@ -729,7 +695,7 @@ export function ExerciseRunner({
       reportSeek: (recordingKey, fromS, toS) =>
         reportProctorEvent("media-seek", { recording_key: recordingKey, from_s: fromS, to_s: toS }),
     }),
-    [selfPaced, roomWindows, clock.offsetMs, ownWindows, sessionKey, participantKey, reportProctorEvent],
+    [selfPaced, roomWindows, clock.offsetMs, ownWindows, openOwnWindow, sessionKey, participantKey, reportProctorEvent],
   );
 
   // Essays written in the student's Doc and speaking answers recorded here,
