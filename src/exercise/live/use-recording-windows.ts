@@ -13,8 +13,11 @@ type Windows = Record<string, WindowTimes>;
 /** How often a class run's page reads the room's windows back, on average. */
 export const WINDOW_CHECK_MS = 10_000;
 
-/** How long one read may take. A hung one is dropped, so the next still happens. */
-export const WINDOW_READ_TIMEOUT_MS = 8_000;
+/**
+ * How long one read may take before it is dropped. Under the shortest wait, so
+ * timed reads keep their pace on a slow connection and never overlap.
+ */
+export const WINDOW_READ_TIMEOUT_MS = 7_000;
 
 /**
  * The wait before the next read: 7.5 to 12.5 seconds, so a room that joined
@@ -65,15 +68,8 @@ export function useRecordingWindows(
     const drop = () => read.abort();
     attempt.signal.addEventListener("abort", drop);
     const timeout = window.setTimeout(drop, WINDOW_READ_TIMEOUT_MS);
-    // Raced as well as aborted: a wait on a 429 does not watch the signal.
-    const dropped = new Promise<never>((_, reject) => {
-      read.signal.addEventListener("abort", () => reject(new Error("dropped")));
-    });
     try {
-      const windows = await Promise.race([
-        listRecordingWindows(sessionKey, participantKey, read.signal),
-        dropped,
-      ]);
+      const windows = await listRecordingWindows(sessionKey, participantKey, read.signal);
       const own: Windows = {};
       const room: Windows = {};
       for (const w of windows) {
@@ -105,23 +101,19 @@ export function useRecordingWindows(
     return () => attempt.abort();
   }, [checkWindows]);
 
-  // Each wait starts when the last read is back, so a slow API is never asked twice at once.
+  // Each wait starts with a read, not after it, so a slow one does not put off the next.
   useEffect(() => {
     if (!watching) return;
     let id: number | undefined;
-    let stopped = false;
     const next = () => {
-      id = window.setTimeout(async () => {
-        await readWindows();
-        if (!stopped) next();
+      id = window.setTimeout(() => {
+        next();
+        checkWindows();
       }, windowCheckDelay(Math.random()));
     };
     next();
-    return () => {
-      stopped = true;
-      window.clearTimeout(id);
-    };
-  }, [watching, readWindows]);
+    return () => window.clearTimeout(id);
+  }, [watching, checkWindows]);
 
   return { roomWindows, ownWindows, applyRoomWindows, openOwnWindow, checkWindows };
 }

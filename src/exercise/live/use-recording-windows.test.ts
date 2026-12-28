@@ -105,6 +105,21 @@ describe("useRecordingWindows", () => {
     expect(result.current.roomWindows.a).toBeDefined();
   });
 
+  it("keeps its pace when every read is slow", async () => {
+    mount();
+    await settle();
+    const starts: number[] = [];
+    list.mockClear().mockImplementation(async () => {
+      starts.push(Date.now());
+      await new Promise((resolve) => setTimeout(resolve, WINDOW_READ_TIMEOUT_MS - 1));
+      return [];
+    });
+    await settle(LONGEST_WAIT * 6);
+    const gaps = starts.slice(1).map((at, i) => at - starts[i]);
+    expect(gaps.length).toBeGreaterThan(4);
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(LONGEST_WAIT);
+  });
+
   it("never has two timed reads in flight", async () => {
     mount();
     await settle();
@@ -162,5 +177,9 @@ describe("windowCheckDelay", () => {
     expect(windowCheckDelay(0)).toBe(7_500);
     expect(windowCheckDelay(0.5)).toBe(WINDOW_CHECK_MS);
     expect(windowCheckDelay(1)).toBe(12_500);
+  });
+
+  it("is always longer than a read may take, so timed reads cannot overlap", () => {
+    expect(WINDOW_READ_TIMEOUT_MS).toBeLessThan(windowCheckDelay(0));
   });
 });

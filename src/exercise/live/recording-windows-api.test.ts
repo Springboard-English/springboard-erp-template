@@ -8,6 +8,7 @@ const expired = vi.fn();
 const fetchMock = vi.fn<typeof fetch>();
 
 beforeEach(() => {
+  fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
   window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, expired);
   setAccessToken("token");
@@ -25,5 +26,22 @@ describe("listRecordingWindows", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(expired).not.toHaveBeenCalled();
     expect(getAccessToken()).toBe("token");
+  });
+
+  it("gives up a rate-limit wait when it is dropped, and never asks again", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValue(new Response("{}", { status: 429, headers: { "Retry-After": "5" } }));
+      const read = new AbortController();
+      const outcome = listRecordingWindows("run", "p1", read.signal).catch((error: Error) => error.name);
+      await vi.advanceTimersByTimeAsync(1_000);
+      read.abort();
+      expect(await outcome).toBe("AbortError");
+      expect(vi.getTimerCount()).toBe(0);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

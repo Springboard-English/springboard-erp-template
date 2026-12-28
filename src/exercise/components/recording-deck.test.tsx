@@ -20,11 +20,11 @@ const play = vi.fn<() => Promise<void>>();
 const pause = vi.fn();
 const resolve = vi.fn<MediaPlayback["resolve"]>();
 
-const room = (roomWindows: Record<string, WindowTimes>) => (
+const room = (roomWindows: Record<string, WindowTimes>, nodes = NODES) => (
   <MediaPlaybackProvider
     value={{ controlled: true, selfPaced: false, serverOffsetMs: 0, ownWindows: {}, roomWindows, resolve }}
   >
-    <RecordingDeck recordings={RECORDINGS} currentNodeIds={NODES}>
+    <RecordingDeck recordings={RECORDINGS} currentNodeIds={nodes}>
       <RecordingBar />
     </RecordingDeck>
   </MediaPlaybackProvider>
@@ -105,6 +105,39 @@ describe("a room recording found late", () => {
     await act(async () => loaded());
     expect(play).not.toHaveBeenCalled();
     expect(screen.getByRole("region", { name: "Recording" }).textContent).toContain("Stopped");
+  });
+
+  it.each([
+    ["the review page", []],
+    ["a question it does not play over", ["n9"]],
+  ])("says Stopped on %s too", async (_, nodes) => {
+    const held = { a: win("10:00") };
+    const { rerender } = render(room(held, nodes));
+    await settle();
+    rerender(room(mergeRoomWindows(held, { a: win("10:00", "Z", "10:35") }), nodes));
+    await settle();
+    expect(screen.getByRole("region", { name: "Recording" }).textContent).toContain("Stopped");
+  });
+
+  it("plays only the replay when one is pressed while the clip still loads", async () => {
+    const waiting: (() => void)[] = [];
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function (this: HTMLMediaElement) {
+      waiting.push(() => this.dispatchEvent(new Event("loadedmetadata")));
+    });
+    const held = { a: win("10:00") };
+    const { rerender } = render(room(held));
+    await settle();
+    resolve.mockImplementation(async () => ({
+      url: "https://clips.test/a",
+      startedAt: "2026-12-28T13:10:38Z",
+      serverNow: new Date(Date.now()).toISOString(),
+    }));
+    rerender(room(mergeRoomWindows(held, { a: win("10:38") })));
+    await settle();
+    expect(waiting).toHaveLength(2);
+    await act(async () => waiting[1]());
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(audio().currentTime).toBeCloseTo(2, 0);
   });
 
   it("follows the mentor to another recording", async () => {

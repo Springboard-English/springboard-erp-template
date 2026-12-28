@@ -7,6 +7,7 @@ import {
   shouldReportProctoring,
   shouldResendHighlights,
   shouldRetrySaves,
+  shouldWatchRecordings,
   type RunnerPhase,
 } from "./live-phase";
 
@@ -120,6 +121,27 @@ describe("shouldReportProctoring", () => {
     // Charging risk to someone whose exam is already over would manufacture
     // evidence against a student who cannot act on it.
     expect(shouldReportProctoring("expired")).toBe(false);
+  });
+});
+
+describe("shouldWatchRecordings", () => {
+  it("watches a class run with recordings while the student works", () => {
+    expect(shouldWatchRecordings("answering", false, 1)).toBe(true);
+    expect(shouldWatchRecordings("review", false, 1)).toBe(true);
+  });
+
+  it("leaves homework and public links alone", () => {
+    expect(shouldWatchRecordings("answering", true, 1)).toBe(false);
+  });
+
+  it("leaves a paper with no recordings alone", () => {
+    expect(shouldWatchRecordings("answering", false, 0)).toBe(false);
+  });
+
+  it("stops in the waiting room and once the test is over", () => {
+    for (const phase of ["waiting", "submitted", "score", "closed", "expired"] as const) {
+      expect(shouldWatchRecordings(phase, false, 1)).toBe(false);
+    }
   });
 });
 

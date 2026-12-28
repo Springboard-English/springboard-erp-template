@@ -106,6 +106,15 @@ export function shouldReportProctoring(phase: RunnerPhase): boolean {
 }
 
 /**
+ * Whether the page keeps reading the room's recordings back: a class run with
+ * something to play, while the student is working. On homework or a public link
+ * each student plays their own.
+ */
+export function shouldWatchRecordings(phase: RunnerPhase, selfPaced: boolean, recordingCount: number): boolean {
+  return !selfPaced && recordingCount > 0 && (phase === "answering" || phase === "review");
+}
+
+/**
  * Whether the runner should hold the clipboard shut (`lib/use-copy-guard.ts`).
  *
  * Every phase that puts the paper on screen, which is one more than

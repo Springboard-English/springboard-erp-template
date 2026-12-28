@@ -76,6 +76,7 @@ import {
   shouldReportProctoring,
   shouldResendHighlights,
   shouldRetrySaves,
+  shouldWatchRecordings,
 } from "./live-phase";
 import { liveEventAction, type LiveSessionDoc } from "./live-channel";
 import { markRequestStart, resourceTimesFor } from "./resource-timing";
@@ -473,7 +474,7 @@ export function ExerciseRunner({
   const { roomWindows, ownWindows, applyRoomWindows, openOwnWindow, checkWindows } = useRecordingWindows(
     join?.live_session_key,
     join?.participant_key,
-    !selfPaced && recordings.length > 0 && (phase === "answering" || phase === "review"),
+    shouldWatchRecordings(phase, selfPaced, recordings.length),
   );
 
   // The one-question-per-page vs section-page grouping the runner paginates by.
