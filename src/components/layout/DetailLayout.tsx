@@ -517,6 +517,12 @@ function useSectionMenuItems(): DetailMenuAction[] {
     );
 }
 
+/** True when a "⋯" here takes in a lifted section's items, so it shows even with none of its own. */
+export function useActionsMenuHostsItems(): boolean {
+    const role = useContext(ActionsMenuRoleContext);
+    return useSectionMenuItems().length > 0 && role === "header";
+}
+
 /** The "⋯" button and its menu: `groups` are drawn in order under dividers, destructive items last. */
 function ActionsMenuView({
     groups,

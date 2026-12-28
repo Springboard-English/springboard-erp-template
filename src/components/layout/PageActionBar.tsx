@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import {
     ActionsMenuRoleProvider,
     DetailActionsMenu,
+    useActionsMenuHostsItems,
     useActionsMenuLifted,
     type DetailMenuAction,
 } from "./DetailLayout";
@@ -148,7 +149,9 @@ export default function PageActionBar({
     const menuLifted = useActionsMenuLifted();
     const actions = isMobile ? allActions.filter((action) => !action.desktopOnly) : allActions;
     const candidates = actions.filter((action) => !action.overflow && !action.destructive);
-    const alwaysMenu = candidates.length < actions.length;
+    // A section's items in this bar's "⋯" need its room as much as the bar's own do.
+    const hostsItems = useActionsMenuHostsItems();
+    const alwaysMenu = candidates.length < actions.length || hostsItems;
     const [shown, setShown] = useState<boolean[] | null>(null);
     // The bar's width bounds in pixels: it grows only to what its contents need and never below its `leading`.
     const [bounds, setBounds] = useState<{ min: number; max: number } | null>(null);
@@ -162,8 +165,10 @@ export default function PageActionBar({
             return;
         }
         const fit = () => {
-            // Not laid out (a hidden tab, a test DOM): leave every button showing.
-            if (root.getBoundingClientRect().width === 0) {
+            // Not laid out (a hidden tab, a test DOM): leave every button showing. Asked by boxes, not by
+            // width: a bar with nothing to show caps itself at 0px, and lifting that cap would grow it
+            // back, only to be capped again, forever.
+            if (root.getClientRects().length === 0) {
                 setShown(null);
                 setBounds(null);
                 return;
