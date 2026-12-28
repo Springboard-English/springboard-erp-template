@@ -13,6 +13,9 @@ type Windows = Record<string, WindowTimes>;
 /** How often a class run's page reads the room's windows back, on average. */
 export const WINDOW_CHECK_MS = 10_000;
 
+/** How long one read may take. A hung one is dropped, so the next still happens. */
+export const WINDOW_READ_TIMEOUT_MS = 8_000;
+
 /**
  * The wait before the next read: 7.5 to 12.5 seconds, so a room that joined
  * together does not ask together. `random` is in [0, 1).
@@ -44,8 +47,8 @@ export function useRecordingWindows(
 ): RecordingWindows {
   const [roomWindows, setRoomWindows] = useState<Windows>({});
   const [ownWindows, setOwnWindows] = useState<Windows>({});
-  // The attempt now on screen, so a read that lands after a change is dropped.
-  const attemptRef = useRef<string | undefined>(undefined);
+  // Ends the reads of the attempt on screen when it is left.
+  const attemptRef = useRef<AbortController | null>(null);
 
   const applyRoomWindows = useCallback((pushed: Windows) => {
     setRoomWindows((current) => mergeRoomWindows(current, pushed));
@@ -56,10 +59,21 @@ export function useRecordingWindows(
   }, []);
 
   const readWindows = useCallback(async () => {
-    if (!sessionKey || !participantKey) return;
+    const attempt = attemptRef.current;
+    if (!sessionKey || !participantKey || !attempt) return;
+    const read = new AbortController();
+    const drop = () => read.abort();
+    attempt.signal.addEventListener("abort", drop);
+    const timeout = window.setTimeout(drop, WINDOW_READ_TIMEOUT_MS);
+    // Raced as well as aborted: a wait on a 429 does not watch the signal.
+    const dropped = new Promise<never>((_, reject) => {
+      read.signal.addEventListener("abort", () => reject(new Error("dropped")));
+    });
     try {
-      const windows = await listRecordingWindows(sessionKey, participantKey);
-      if (attemptRef.current !== participantKey) return;
+      const windows = await Promise.race([
+        listRecordingWindows(sessionKey, participantKey, read.signal),
+        dropped,
+      ]);
       const own: Windows = {};
       const room: Windows = {};
       for (const w of windows) {
@@ -76,18 +90,20 @@ export function useRecordingWindows(
       );
     } catch {
       // Never interrupt a test over this read.
+    } finally {
+      window.clearTimeout(timeout);
+      attempt.signal.removeEventListener("abort", drop);
     }
   }, [sessionKey, participantKey]);
 
   const checkWindows = useCallback(() => void readWindows(), [readWindows]);
 
   useEffect(() => {
-    attemptRef.current = participantKey;
+    const attempt = new AbortController();
+    attemptRef.current = attempt;
     checkWindows();
-    return () => {
-      attemptRef.current = undefined;
-    };
-  }, [participantKey, checkWindows]);
+    return () => attempt.abort();
+  }, [checkWindows]);
 
   // Each wait starts when the last read is back, so a slow API is never asked twice at once.
   useEffect(() => {

@@ -617,8 +617,8 @@ export function ExerciseRunner({
       catchUp();
     }
     // On the first connect too: a Play between the join's read and the stream
-    // opening is in neither.
-    if (action !== "apply") checkWindows();
+    // opening is in neither. Only a class run has a room to catch up with.
+    if (action !== "apply" && !selfPaced) checkWindows();
   });
 
   // Fallback for a room where the stream never connects — a proxy that buffers

@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listRecordingWindows } from "./api";
-import { useRecordingWindows, WINDOW_CHECK_MS, windowCheckDelay } from "./use-recording-windows";
+import { useRecordingWindows, WINDOW_CHECK_MS, WINDOW_READ_TIMEOUT_MS, windowCheckDelay } from "./use-recording-windows";
 
 vi.mock("./api", () => ({ listRecordingWindows: vi.fn() }));
 const list = vi.mocked(listRecordingWindows);
@@ -92,12 +92,34 @@ describe("useRecordingWindows", () => {
     expect(result.current.roomWindows.a).toBeDefined();
   });
 
+  it("drops a hung read and finds the Play on the next one", async () => {
+    const { result } = mount();
+    await settle();
+    list.mockClear().mockReturnValueOnce(new Promise(() => undefined));
+    list.mockResolvedValue([read("a", "10:00")]);
+    await settle(LONGEST_WAIT);
+    expect(list).toHaveBeenCalledTimes(1);
+    await settle(WINDOW_READ_TIMEOUT_MS);
+    expect(list.mock.calls[0][2].aborted).toBe(true);
+    await settle(LONGEST_WAIT);
+    expect(result.current.roomWindows.a).toBeDefined();
+  });
+
   it("never has two timed reads in flight", async () => {
     mount();
     await settle();
-    list.mockClear().mockReturnValue(new Promise(() => undefined));
-    await settle(LONGEST_WAIT * 5);
-    expect(list).toHaveBeenCalledTimes(1);
+    list.mockClear();
+    let open = 0;
+    let most = 0;
+    list.mockImplementation(async () => {
+      most = Math.max(most, ++open);
+      await new Promise((resolve) => setTimeout(resolve, WINDOW_READ_TIMEOUT_MS - 1));
+      open -= 1;
+      return [];
+    });
+    await settle(LONGEST_WAIT * 6);
+    expect(list.mock.calls.length).toBeGreaterThan(2);
+    expect(most).toBe(1);
   });
 
   it("reads once and then stays quiet when not watching", async () => {
@@ -112,10 +134,11 @@ describe("useRecordingWindows", () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
-  it("stops when the page is left", async () => {
+  it("stops when the page is left, and drops the read under way", async () => {
+    list.mockReturnValue(new Promise(() => undefined));
     const { unmount } = mount();
-    await settle();
     unmount();
+    expect(list.mock.calls[0][2].aborted).toBe(true);
     list.mockClear();
     await settle(LONGEST_WAIT * 3);
     expect(list).not.toHaveBeenCalled();

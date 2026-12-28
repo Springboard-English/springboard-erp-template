@@ -286,6 +286,9 @@ const DeckPlayer = memo(function DeckPlayer({
       ? (ownWindow ?? playback.ownWindows[recordingKey] ?? null)
       : (playback.roomWindows[recordingKey] ?? null);
   const state = windowState(win, serverNow());
+  // The latest window, for a load that finishes renders after it began.
+  const winRef = useRef(win);
+  winRef.current = win;
   const expected = useCallback(
     () => (win ? clampSeek(playOffsetSeconds(Date.now() + offsetRef.current, win.startedAt), length) : 0),
     [win, length],
@@ -349,6 +352,11 @@ const DeckPlayer = memo(function DeckPlayer({
         setOwnWindow({ startedAt: resolved.startedAt, endsAt: resolved.endsAt, stoppedAt: null });
       }
       await load(resolved.url);
+      // Stopped while it loaded: the pause that Stop brings came before there was anything to pause.
+      if (windowState(winRef.current, serverNow()) === "ended") {
+        setPhase("idle");
+        return;
+      }
       anchorRef.current = resolved.startedAt ?? win?.startedAt ?? null;
       const start = resolved.startedAt
         ? clampSeek(playOffsetSeconds(serverNow(), resolved.startedAt), length)

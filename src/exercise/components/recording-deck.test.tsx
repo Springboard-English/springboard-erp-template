@@ -93,6 +93,20 @@ describe("a room recording found late", () => {
     expect(screen.getByRole("region", { name: "Recording" }).textContent).toContain("Stopped");
   });
 
+  it("stays silent when the Stop comes while the clip is still loading", async () => {
+    let loaded = () => undefined as void;
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(function (this: HTMLMediaElement) {
+      loaded = () => void this.dispatchEvent(new Event("loadedmetadata"));
+    });
+    const held = { a: win("10:00") };
+    const { rerender } = render(room(held));
+    await settle();
+    rerender(room(mergeRoomWindows(held, { a: win("10:00", "Z", "10:39") })));
+    await act(async () => loaded());
+    expect(play).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "Recording" }).textContent).toContain("Stopped");
+  });
+
   it("follows the mentor to another recording", async () => {
     const held = { a: win("10:00") };
     const { rerender } = render(room(held));
