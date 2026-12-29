@@ -100,7 +100,7 @@ describe("useRecordingWindows", () => {
     await settle(LONGEST_WAIT);
     expect(list).toHaveBeenCalledTimes(1);
     await settle(WINDOW_READ_TIMEOUT_MS);
-    expect(list.mock.calls[0][2].signal.aborted).toBe(true);
+    expect(list.mock.calls[0][2]!.signal!.aborted).toBe(true);
     await settle(LONGEST_WAIT);
     expect(result.current.roomWindows.a).toBeDefined();
   });
@@ -149,11 +149,23 @@ describe("useRecordingWindows", () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
+  it("drops the timed read under way when the student hands in", async () => {
+    const { rerender } = mount();
+    await settle();
+    list.mockClear().mockReturnValue(new Promise(() => undefined));
+    await settle(LONGEST_WAIT);
+    expect(list.mock.calls[0][2]!.signal!.aborted).toBe(false);
+    rerender({ participant: "p1", on: false });
+    expect(list.mock.calls[0][2]!.signal!.aborted).toBe(true);
+    await settle(LONGEST_WAIT * 3);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
   it("stops when the page is left, and drops the read under way", async () => {
     list.mockReturnValue(new Promise(() => undefined));
     const { unmount } = mount();
     unmount();
-    expect(list.mock.calls[0][2].signal.aborted).toBe(true);
+    expect(list.mock.calls[0][2]!.signal!.aborted).toBe(true);
     list.mockClear();
     await settle(LONGEST_WAIT * 3);
     expect(list).not.toHaveBeenCalled();
@@ -173,7 +185,7 @@ describe("useRecordingWindows", () => {
     const { result } = mount();
     act(() => result.current.checkWindows());
     await settle(LONGEST_WAIT);
-    expect(list.mock.calls.map((call) => call[2].quiet)).toEqual([false, true, true]);
+    expect(list.mock.calls.map((call) => call[2]?.quiet)).toEqual([false, true, true]);
   });
 
   it("keeps a share room's own play as the one it already holds", async () => {

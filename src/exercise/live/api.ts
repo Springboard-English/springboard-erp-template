@@ -1261,7 +1261,7 @@ export async function handInSpeakingRecording(
 export async function listRecordingWindows(
   sessionKey: string,
   participantKey: string,
-  { signal, quiet }: { signal: AbortSignal; quiet: boolean },
+  { signal, quiet = false }: { signal?: AbortSignal; quiet?: boolean } = {},
 ): Promise<ParticipantRecordingWindow[]> {
   const data = await requestJson(
     getParticipantRecordingWindowsEndpoint(sessionKey, participantKey),

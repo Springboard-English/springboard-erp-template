@@ -140,6 +140,26 @@ describe("a room recording found late", () => {
     expect(audio().currentTime).toBeCloseTo(2, 0);
   });
 
+  it("silences the clip a replay replaces, and shows Loading until the new one is ready", async () => {
+    const held = { a: win("10:00") };
+    const { rerender } = render(room(held));
+    await settle();
+    pause.mockClear();
+    resolve.mockImplementation(() => {
+      // The old clip's pause can be reported before the bar shows Loading.
+      audio().dispatchEvent(new Event("pause"));
+      return new Promise(() => undefined);
+    });
+    rerender(room(mergeRoomWindows(held, { a: win("10:38") })));
+    await settle();
+    expect(pause).toHaveBeenCalled();
+    // The old clip's play and end can be reported late.
+    act(() => void audio().dispatchEvent(new Event("play")));
+    act(() => void audio().dispatchEvent(new Event("ended")));
+    expect(screen.getByRole("region", { name: "Recording" }).textContent).toContain("Loading");
+    expect(screen.queryByRole("button", { name: "Tap to Listen" })).toBeNull();
+  });
+
   it("shows the replay loading, not an error, when it cuts off a play just starting", async () => {
     let cutOff: (reason: DOMException) => void = () => undefined;
     play.mockReturnValueOnce(new Promise((_, reject) => (cutOff = reject)));

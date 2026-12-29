@@ -291,6 +291,8 @@ const DeckPlayer = memo(function DeckPlayer({
   winRef.current = win;
   // Counts starts, so one a replay overtook while it loaded gives way to it.
   const beginsRef = useRef(0);
+  // While a start loads, the element's own play, pause and end belong to the clip before it.
+  const startingRef = useRef(false);
   const expected = useCallback(
     () => (win ? clampSeek(playOffsetSeconds(Date.now() + offsetRef.current, win.startedAt), length) : 0),
     [win, length],
@@ -343,6 +345,9 @@ const DeckPlayer = memo(function DeckPlayer({
   const begin = async () => {
     const mine = ++beginsRef.current;
     const overtaken = () => mine !== beginsRef.current;
+    // A replay silences the clip it replaces at once, even one about to sound.
+    startingRef.current = true;
+    audioRef.current?.pause();
     setPhase("loading");
     try {
       const resolved = await playback.resolve(recordingKey);
@@ -363,6 +368,7 @@ const DeckPlayer = memo(function DeckPlayer({
       if (overtaken()) return;
       // Stopped while it loaded: the pause that Stop brings came before there was anything to pause.
       if (windowState(winRef.current, serverNow()) === "ended") {
+        startingRef.current = false;
         setPhase("idle");
         return;
       }
@@ -373,9 +379,11 @@ const DeckPlayer = memo(function DeckPlayer({
       seekTo(start);
       // Two: the correcting seek can buffer again before its own first frame.
       firstPlayRef.current = 2;
+      startingRef.current = false;
       await playNow();
     } catch (err) {
       if (overtaken()) return;
+      startingRef.current = false;
       setPhase(errorStatus(err) === 409 ? "refused" : "error");
     }
   };
@@ -506,7 +514,16 @@ const DeckPlayer = memo(function DeckPlayer({
     }
   };
 
+  const onPlay = () => {
+    if (!startingRef.current) setPhase("playing");
+  };
+
+  const onEnded = () => {
+    if (!startingRef.current) setPhase(playback.controlled ? "done" : "paused");
+  };
+
   const onPause = () => {
+    if (startingRef.current) return;
     // The clip running out fires `pause` too; `onEnded` handles that.
     if (audioRef.current?.ended) return;
     // Paused by the student (a media key, the OS) while the room plays on.
@@ -597,9 +614,9 @@ const DeckPlayer = memo(function DeckPlayer({
       onTimeUpdate={onTimeUpdate}
       onSeeking={onSeeking}
       onPause={onPause}
-      onPlay={() => setPhase("playing")}
+      onPlay={onPlay}
       onPlaying={onPlaying}
-      onEnded={() => setPhase(playback.controlled ? "done" : "paused")}
+      onEnded={onEnded}
       onError={() => void onError()}
       onLoadedMetadata={(event) => {
         const seconds = event.currentTarget.duration;

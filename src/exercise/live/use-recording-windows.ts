@@ -64,12 +64,12 @@ export function useRecordingWindows(
   // The read on joining (`quiet` false) waits as long as it takes and renews the
   // session if it must: homework and public links have no later one to put a
   // clip under way back. The ones after it are dropped when slow or refused.
-  const readWindows = useCallback(async (quiet: boolean) => {
-    const attempt = attemptRef.current;
-    if (!sessionKey || !participantKey || !attempt) return;
+  // `until` drops the read when it aborts.
+  const readWindows = useCallback(async (quiet: boolean, until: AbortSignal | undefined) => {
+    if (!sessionKey || !participantKey || !until || until.aborted) return;
     const read = new AbortController();
     const drop = () => read.abort();
-    attempt.signal.addEventListener("abort", drop);
+    until.addEventListener("abort", drop);
     const timeout = quiet ? window.setTimeout(drop, WINDOW_READ_TIMEOUT_MS) : undefined;
     try {
       const windows = await listRecordingWindows(sessionKey, participantKey, { signal: read.signal, quiet });
@@ -91,32 +91,37 @@ export function useRecordingWindows(
       // Never interrupt a test over this read.
     } finally {
       window.clearTimeout(timeout);
-      attempt.signal.removeEventListener("abort", drop);
+      until.removeEventListener("abort", drop);
     }
   }, [sessionKey, participantKey]);
 
-  const checkWindows = useCallback(() => void readWindows(true), [readWindows]);
+  const checkWindows = useCallback(() => void readWindows(true, attemptRef.current?.signal), [readWindows]);
 
   useEffect(() => {
     const attempt = new AbortController();
     attemptRef.current = attempt;
-    void readWindows(false);
+    void readWindows(false, attempt.signal);
     return () => attempt.abort();
   }, [readWindows]);
 
   // Each wait starts with a read, not after it, so a slow one does not put off the next.
   useEffect(() => {
     if (!watching) return;
+    // Handing in ends the watch, and with it a read still out or waiting out a 429.
+    const watch = new AbortController();
     let id: number | undefined;
     const next = () => {
       id = window.setTimeout(() => {
         next();
-        checkWindows();
+        void readWindows(true, watch.signal);
       }, windowCheckDelay(Math.random()));
     };
     next();
-    return () => window.clearTimeout(id);
-  }, [watching, checkWindows]);
+    return () => {
+      window.clearTimeout(id);
+      watch.abort();
+    };
+  }, [watching, readWindows]);
 
   return { roomWindows, ownWindows, applyRoomWindows, openOwnWindow, checkWindows };
 }

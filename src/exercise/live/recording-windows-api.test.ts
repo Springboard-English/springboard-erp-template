@@ -45,6 +45,11 @@ describe("listRecordingWindows", () => {
     }
   });
 
+  it("reads as before for a caller that passes no options", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ objects: [] })));
+    expect(await listRecordingWindows("run", "p1")).toEqual([]);
+  });
+
   it("asks again after a rate-limit wait while still wanted", async () => {
     vi.useFakeTimers();
     try {
