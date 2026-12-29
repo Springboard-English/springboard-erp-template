@@ -50,9 +50,19 @@ function parseRetryAfterMs(retryAfter: string | null): number | null {
   return Math.max(retryAt - Date.now(), 0);
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    window.setTimeout(resolve, ms);
+/** Wait `ms`, or reject with the signal's reason as soon as it aborts. */
+function delay(ms: number, signal?: AbortSignal | null): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const stop = () => {
+      window.clearTimeout(id);
+      reject(signal?.reason);
+    };
+    const id = window.setTimeout(() => {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", stop, { once: true });
   });
 }
 
@@ -112,7 +122,7 @@ export async function fetchWithRetryAfter(
     return response;
   }
 
-  await delay(retryAfterMs);
+  await delay(retryAfterMs, init?.signal);
   return fetchWithRetryAfter(input, init, retriesRemaining - 1);
 }
 

@@ -179,6 +179,19 @@ describe("mergeRoomWindows", () => {
     expect(mergeRoomWindows({ a: aReplay }, { a: aStopped }).a).toEqual(aReplay);
   });
 
+  it("never undoes a stop on the same start", () => {
+    const base = { a: aStopped };
+    expect(mergeRoomWindows(base, { a })).toBe(base);
+  });
+
+  it("keeps the window it holds when the same instant is spelled another way", () => {
+    const base = { a };
+    const spelled = { ...a, startedAt: new Date(START).toISOString().replace("Z", "+00:00") };
+    expect(mergeRoomWindows(base, { a: spelled })).toBe(base);
+    const stopped = mergeRoomWindows(base, { a: { ...spelled, stoppedAt: aStopped.stoppedAt } });
+    expect(stopped.a).toEqual({ ...a, stoppedAt: aStopped.stoppedAt });
+  });
+
   it("treats no overlay as no change", () => {
     const base = { a };
     expect(mergeRoomWindows(base, undefined)).toBe(base);

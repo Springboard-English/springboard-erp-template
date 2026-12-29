@@ -286,6 +286,11 @@ const DeckPlayer = memo(function DeckPlayer({
       ? (ownWindow ?? playback.ownWindows[recordingKey] ?? null)
       : (playback.roomWindows[recordingKey] ?? null);
   const state = windowState(win, serverNow());
+  // The latest window, for a load that finishes renders after it began.
+  const winRef = useRef(win);
+  winRef.current = win;
+  // Counts starts, so one a replay overtook while it loaded gives way to it.
+  const beginsRef = useRef(0);
   const expected = useCallback(
     () => (win ? clampSeek(playOffsetSeconds(Date.now() + offsetRef.current, win.startedAt), length) : 0),
     [win, length],
@@ -322,10 +327,13 @@ const DeckPlayer = memo(function DeckPlayer({
   const playNow = async () => {
     const audio = audioRef.current;
     if (!audio) return;
+    // A replay's new clip cuts this play off; how it ends is then no longer news.
+    const mine = beginsRef.current;
     try {
       await audio.play();
-      setPhase("playing");
+      if (mine === beginsRef.current) setPhase("playing");
     } catch (err) {
+      if (mine !== beginsRef.current) return;
       setPhase(err instanceof DOMException && err.name === "NotAllowedError" ? "blocked" : "error");
     }
   };
@@ -333,9 +341,12 @@ const DeckPlayer = memo(function DeckPlayer({
   // Controlled: fetch this window's URL, land at the room's offset and play. A
   // controlled resolve is a fresh request every time, so a retry is just this.
   const begin = async () => {
+    const mine = ++beginsRef.current;
+    const overtaken = () => mine !== beginsRef.current;
     setPhase("loading");
     try {
       const resolved = await playback.resolve(recordingKey);
+      if (overtaken()) return;
       const now = Date.now();
       offsetRef.current =
         resolved.offsetMs ??
@@ -349,6 +360,12 @@ const DeckPlayer = memo(function DeckPlayer({
         setOwnWindow({ startedAt: resolved.startedAt, endsAt: resolved.endsAt, stoppedAt: null });
       }
       await load(resolved.url);
+      if (overtaken()) return;
+      // Stopped while it loaded: the pause that Stop brings came before there was anything to pause.
+      if (windowState(winRef.current, serverNow()) === "ended") {
+        setPhase("idle");
+        return;
+      }
       anchorRef.current = resolved.startedAt ?? win?.startedAt ?? null;
       const start = resolved.startedAt
         ? clampSeek(playOffsetSeconds(serverNow(), resolved.startedAt), length)
@@ -358,6 +375,7 @@ const DeckPlayer = memo(function DeckPlayer({
       firstPlayRef.current = 2;
       await playNow();
     } catch (err) {
+      if (overtaken()) return;
       setPhase(errorStatus(err) === 409 ? "refused" : "error");
     }
   };
@@ -643,7 +661,9 @@ export function RecordingBar({ className, numbered = true }: { className?: strin
   const [open, setOpen] = useState(false);
   if (!deck) return null;
   const { active, current, view } = deck;
-  const playing = active && (recordingInProgress(view) || current?.id === active.id) ? active : null;
+  // One the teacher cut off says so on pages no recording covers too, not only over its own.
+  const cutOff = !current && view?.stoppedAtS != null;
+  const playing = active && (recordingInProgress(view) || cutOff || current?.id === active.id) ? active : null;
   const shown = playing ?? current;
   if (!shown) return null;
   const content = deck.playback.controlled ? undefined : deck.transcripts.get(shown.id);

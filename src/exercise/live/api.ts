@@ -676,7 +676,7 @@ const JSON_HEADERS = {
 
 async function requestJson(
   url: string,
-  init: RequestInit,
+  init: RequestInit & { skipRefresh?: boolean },
   action: string,
 ): Promise<unknown> {
   // No `credentials` here on purpose: the template's fetchWithRefresh sends the
@@ -1253,14 +1253,22 @@ export async function handInSpeakingRecording(
   );
 }
 
-export function listRecordingWindows(
+/**
+ * The room's recording windows and the attempt's own. A `quiet` read runs in the
+ * background all through a test, so it never renews the session: a refused
+ * renewal signs the student out, and it is not worth that. A 401 just fails.
+ */
+export async function listRecordingWindows(
   sessionKey: string,
   participantKey: string,
+  { signal, quiet }: { signal: AbortSignal; quiet: boolean },
 ): Promise<ParticipantRecordingWindow[]> {
-  return listAll(
+  const data = await requestJson(
     getParticipantRecordingWindowsEndpoint(sessionKey, participantKey),
+    { method: "GET", headers: JSON_HEADERS, signal, skipRefresh: quiet },
     "List recording windows",
   );
+  return getArrayPayload(data);
 }
 
 // --- DTO → SPA node mapper ---------------------------------------------------
