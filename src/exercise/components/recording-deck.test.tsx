@@ -145,13 +145,17 @@ describe("a room recording found late", () => {
     const { rerender } = render(room(held));
     await settle();
     pause.mockClear();
-    resolve.mockReturnValue(new Promise(() => undefined));
+    resolve.mockImplementation(() => {
+      // The old clip's pause can be reported before the bar shows Loading.
+      audio().dispatchEvent(new Event("pause"));
+      return new Promise(() => undefined);
+    });
     rerender(room(mergeRoomWindows(held, { a: win("10:38") })));
     await settle();
     expect(pause).toHaveBeenCalled();
-    // The browser reports the old clip's play and pause late.
+    // The old clip's play and end can be reported late.
     act(() => void audio().dispatchEvent(new Event("play")));
-    act(() => void audio().dispatchEvent(new Event("pause")));
+    act(() => void audio().dispatchEvent(new Event("ended")));
     expect(screen.getByRole("region", { name: "Recording" }).textContent).toContain("Loading");
     expect(screen.queryByRole("button", { name: "Tap to Listen" })).toBeNull();
   });
