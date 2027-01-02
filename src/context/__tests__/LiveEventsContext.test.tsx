@@ -60,6 +60,9 @@ function streamingFetch() {
     const streams: ReadableStreamDefaultController<Uint8Array>[] = [];
     const urls: string[] = [];
     const fetchMock = vi.fn(async (url: string) => {
+        if (url.includes("/v2/live-channels")) {
+            return Response.json({ attributes: {}, objects: [{ transport: "stream", channels: [] }] });
+        }
         urls.push(url);
         const body = new ReadableStream<Uint8Array>({ start: (c) => void streams.push(c) });
         return new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } });
@@ -187,6 +190,37 @@ describe("LiveEventsProvider", () => {
         expect(heard).toEqual(["resync"]);
         expect(errors).toHaveBeenCalledTimes(1);
         expect(fake.opened()).toBe(1);
+    });
+
+    it("rereads about once a minute while it cannot connect, and stops once it can", async () => {
+        let blocked = true;
+        const open = fake.fetchMock.getMockImplementation()!;
+        fake.fetchMock.mockImplementation(async (url: string) => {
+            if (blocked) throw new TypeError("blocked by the network");
+            return open(url);
+        });
+        const heard: string[] = [];
+        function Runner() {
+            useLiveEvent("live_session:k", (event) => heard.push(event.type));
+            return null;
+        }
+        mount(<Runner />);
+        await act(() => vi.advanceTimersByTimeAsync(40_000));
+        expect(heard).toEqual([]);
+        await act(() => vi.advanceTimersByTimeAsync(260_000));
+        expect(heard.length).toBeGreaterThanOrEqual(4);
+        expect(heard.length).toBeLessThanOrEqual(6);
+        expect(new Set(heard)).toEqual(new Set(["resync"]));
+
+        blocked = false;
+        await act(() => vi.advanceTimersByTimeAsync(31_000));
+        await act(async () => {
+            fake.send("event: ready\ndata: {}\n\n");
+            await vi.advanceTimersByTimeAsync(10);
+        });
+        heard.length = 0;
+        await act(() => vi.advanceTimersByTimeAsync(200_000));
+        expect(heard).toEqual([]);
     });
 
     it("is a no-op without a provider", () => {
