@@ -812,7 +812,18 @@ registers, removes and tests the device (`api_calls/pushNotifications.ts`,
 ## Live status (`LiveEventsProvider`, `useLiveTopic`, `useLiveEvent`, since 6.18.0)
 
 - **Mount `LiveEventsProvider` once, inside the `QueryClientProvider`.** It
-  keeps one `GET /v2/events` stream per tab for every topic on screen.
+  keeps one connection per tab for every topic on screen: Firestore, or the
+  API's `GET /v2/events` stream.
+- **The API picks which,** in `GET /v2/live-channels`, asked again about every
+  quarter of an hour, so either can be switched on without a release. An API
+  without that route gets the stream. The Firestore SDK (about 220 KB gzipped
+  before the app's own build) loads only when it is used, after the screen.
+- **On Firestore there is no sign-in.** The API gives one secret address per
+  topic the user may hear. The old addresses stay open until the new ones
+  answer, an older version never replaces a newer one, and a cached answer
+  counts as not live.
+- **While not live, every screen gets a `resync` every 45 to 75 s,** so one on a
+  network that blocks the connection still catches up.
 - **A screen calls `useLiveTopic("<kind>:<key>", [queryKey])`** (or a list of
   topics, as a table of open rows does) and gets its
   queries invalidated when the API says that row moved. Kinds today:

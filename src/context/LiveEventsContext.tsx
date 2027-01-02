@@ -10,18 +10,21 @@ import {
 } from "react";
 import { useQueryClient, type QueryKey } from "@tanstack/react-query";
 
-import { LiveEventsHttpError, readLiveEvents, type LiveEvent } from "../api_calls/liveEvents";
+import { followLiveEvents, sleep } from "../api_calls/liveChannels";
+import { LiveEventsHttpError, type LiveEvent } from "../api_calls/liveEvents";
 
 /**
- * One live status stream per tab, shared by every screen that asks for a topic.
+ * One live connection per tab, shared by every screen that asks for a topic.
  *
  * A screen calls `useLiveTopic("submission:<key>", [queryKey])`; the provider
- * keeps one `GET /v2/events` open for the union of topics on screen, and on an
- * event invalidates the queries registered for it, merged into one refetch per
+ * keeps one connection open for the union of topics on screen, over Firestore
+ * or `GET /v2/events` as the API says (`followLiveEvents`), and on an event
+ * invalidates the queries registered for it, merged into one refetch per
  * second. A screen that wants the event itself calls `useLiveEvent` on the same
  * stream. The stream is open only while some topic is asked for and the tab has
- * not been hidden for a minute; both hooks return whether it is live, so a
- * screen can keep a slow poll as the fallback.
+ * not been hidden for a minute; both hooks return whether it is live. While it
+ * is not, every screen gets a `resync` about once a minute, so one behind a
+ * network that blocks the connection still catches up.
  */
 
 /** What a `useLiveEvent` handler is given: a topic's status, or a stream-wide event. */
@@ -47,6 +50,10 @@ const FLUSH_MS = 1_000;
 const HIDDEN_CLOSE_MS = 60_000;
 const BACKOFF_MIN_MS = 1_000;
 const BACKOFF_MAX_MS = 30_000;
+// How often a screen that is not live is told to reread; jittered, so a room
+// that lost its network together does not come back together.
+const FALLBACK_MIN_MS = 45_000;
+const FALLBACK_MAX_MS = 75_000;
 
 /** The backoff before reconnect attempt `attempt`, jittered so tabs spread out. */
 export function reconnectDelayMs(attempt: number, random: () => number = Math.random): number {
@@ -145,7 +152,6 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
                 handOut(registrations.current.get(event.topic)?.values() ?? [], event);
                 return;
             }
-            if (event.type === "ready") setConnected(true);
             if (event.type === "ready" || event.type === "resync") {
                 // A handler on several topics hears a stream-wide event once.
                 const regs = new Set<Registration>();
@@ -154,16 +160,38 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
             }
         };
 
+        // Started before the first connection too: one that never comes up is
+        // the case that needs it most.
+        let fallbackTimer: number | undefined;
+        let isLive = false;
+        const armFallback = () => {
+            const wait = FALLBACK_MIN_MS + Math.random() * (FALLBACK_MAX_MS - FALLBACK_MIN_MS);
+            fallbackTimer = window.setTimeout(() => {
+                onEvent({ type: "resync" });
+                armFallback();
+            }, wait);
+        };
+        const onLive = (live: boolean) => {
+            // Each failed attempt says "not live" again; restarting the timer
+            // then would put the reread off for ever.
+            if (controller.signal.aborted || live === isLive) return;
+            isLive = live;
+            setConnected(live);
+            window.clearTimeout(fallbackTimer);
+            if (!live) armFallback();
+        };
+        armFallback();
+
         const run = async () => {
             await sleep(REOPEN_DEBOUNCE_MS, controller.signal);
             let attempt = 0;
             while (!controller.signal.aborted) {
                 try {
-                    await readLiveEvents(topics, onEvent, controller.signal);
+                    await followLiveEvents(topics, { onEvent, onLive }, controller.signal);
                     attempt = 0; // a clean `close`: reconnect straight away
                 } catch (error) {
                     if (controller.signal.aborted) return;
-                    setConnected(false);
+                    onLive(false);
                     // A 4xx other than a rate limit will not mend by retrying soon.
                     const status = error instanceof LiveEventsHttpError ? error.status : 0;
                     const hopeless = status >= 400 && status < 500 && status !== 429;
@@ -179,6 +207,7 @@ export function LiveEventsProvider({ children }: { children: ReactNode }) {
         return () => {
             controller.abort();
             window.clearTimeout(flushTimer);
+            window.clearTimeout(fallbackTimer);
             setConnected(false);
         };
     }, [topicsVersion, visible, queryClient]);
@@ -237,20 +266,4 @@ export function useLiveEvent(
         return register(topic, { keys: [], onEvent: (event) => handler.current(event) });
     }, [register, topic]);
     return Boolean(context?.connected && topic);
-}
-
-/** Resolve after `ms`, or as soon as `signal` aborts. */
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-    return new Promise((resolve) => {
-        if (signal.aborted) return resolve();
-        const timer = window.setTimeout(resolve, ms);
-        signal.addEventListener(
-            "abort",
-            () => {
-                window.clearTimeout(timer);
-                resolve();
-            },
-            { once: true },
-        );
-    });
 }
