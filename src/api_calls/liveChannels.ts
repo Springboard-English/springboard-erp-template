@@ -40,6 +40,9 @@ const TOPICS_PER_REQUEST = 20;
 // A document written this recently when the screen opened may be news to it:
 // its own data was read before it started to listen.
 const NEWS_MS = 60_000;
+// A topic with no address is one the caller may not hear, or one they were
+// given a moment ago (a student who has just joined): ask again this soon.
+const MISSING_RETRY_MS = [1_000, 3_000, 10_000];
 const RENEW_RETRY_MIN_MS = 2_000;
 const RENEW_RETRY_MAX_MS = 30_000;
 
@@ -135,6 +138,10 @@ class ChannelConnection {
     private current: Subscription[] = [];
     /** The newest version heard of each topic, so none is told twice or undone. */
     private readonly heard = new Map<string, number>();
+    /** The topics that have had an address on this connection. */
+    private readonly known = new Set<string>();
+    /** How often a topic with no address has been asked for again. */
+    private asked = 0;
     private ready = false;
     private live = false;
     private expired = false;
@@ -171,7 +178,7 @@ class ChannelConnection {
 
     /** Open the first addresses, then move to the next ones in time. */
     private async keepListening(): Promise<void> {
-        await this.subscribe(true);
+        await this.subscribe();
         if (this.signal.aborted) return;
         this.ready = true;
         // After every listener is on, so what the screen now reads and what it
@@ -183,17 +190,31 @@ class ChannelConnection {
             // Counted from the answer, not from now: a listener that took long
             // to connect may already hold addresses that have run out.
             const held = Date.now() - this.grantedAt;
-            await sleep(this.grant.renew_in * 1000 - held, this.signal);
+            const due = this.grant.renew_in * 1000 - held;
+            const soon = this.missing() ? MISSING_RETRY_MS[this.asked] : undefined;
+            const early = soon !== undefined && soon < due;
+            await sleep(early ? soon : due, this.signal);
             const next = await this.renew(this.grantedAt + this.grant.expires_in * 1000);
             if (!next || next.transport === "stream") return;
+            const found = next.channels.some((c) => !this.known.has(c.topic));
+            if (early) {
+                this.asked++;
+                if (!found) {
+                    // Still refused: stay on the addresses held until they are due.
+                    this.updateLive();
+                    continue;
+                }
+            }
             this.grant = next;
             this.grantedAt = Date.now();
-            const missed = this.expired;
-            await this.subscribe(false);
+            const missed = this.expired || found;
+            await this.subscribe();
             if (this.signal.aborted) return;
             this.expired = false;
-            // Nothing was heard between the old address's end and now.
+            // Nothing was heard between the old address's end and now, nor
+            // before a topic's first one.
             if (missed) this.sink.onEvent({ type: "resync" });
+            this.tellNews();
             this.updateLive();
         }
     }
@@ -231,7 +252,7 @@ class ChannelConnection {
 
     /** Listen at the grant's addresses; once the server has answered for all of
      *  them, stop the previous ones. */
-    private async subscribe(first: boolean): Promise<void> {
+    private async subscribe(): Promise<void> {
         const previous = this.current;
         const asOf = Date.parse(this.grant.as_of);
         const next: Subscription[] = [];
@@ -247,7 +268,7 @@ class ChannelConnection {
                     subscription.stop = this.listen(
                         channel,
                         (snapshot) => {
-                            const opening = first && !subscription.current && !this.ready;
+                            const opening = !this.known.has(topic) && !subscription.current;
                             subscription.current = snapshot.fromServer;
                             if (snapshot.fromServer) {
                                 if (opening) this.hearFirst(topic, snapshot, asOf);
@@ -263,6 +284,7 @@ class ChannelConnection {
         // Both, while moving: the API sends to both, and `heard` drops repeats.
         this.current = [...previous, ...next];
         await Promise.race([Promise.all(answered), aborted(this.signal)]);
+        for (const { topic } of this.grant.channels) this.known.add(topic);
         for (const subscription of previous) subscription.stop();
         this.current = this.current.filter((s) => !previous.includes(s));
     }
@@ -287,12 +309,19 @@ class ChannelConnection {
         this.sink.onEvent(event);
     }
 
+    /** Whether a topic asked for has no address. */
+    private missing(): boolean {
+        return this.topics.some((topic) => !this.grant.channels.some((c) => c.topic === topic));
+    }
+
     /** Live while every topic has an address the server confirms is current. */
     private updateLive(): void {
         const wanted = new Set(this.grant.channels.map((c) => c.channel));
         const current = this.current.filter((s) => s.current).length;
         // While moving, either the old set or the new one is enough.
-        const live = this.ready && !this.expired && current >= wanted.size;
+        // A topic still being asked for again is not heard yet.
+        const settled = !this.missing() || this.asked >= MISSING_RETRY_MS.length;
+        const live = this.ready && !this.expired && settled && current >= wanted.size;
         if (live === this.live) return;
         this.live = live;
         this.sink.onLive(live);

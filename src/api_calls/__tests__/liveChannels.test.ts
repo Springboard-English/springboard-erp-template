@@ -140,6 +140,42 @@ describe("followLiveEvents", () => {
         expect(events).toEqual([{ type: "ready" }]);
     });
 
+    it("asks again for a room it has just joined, and is not live until then", async () => {
+        const asked = api((call, topics) => ({
+            channels: call < 3 ? [] : topics.map((topic) => ({ topic, channel: `${topic}@1` })),
+        }));
+        void follow();
+        await vi.waitFor(() => expect(events).toEqual([{ type: "ready" }]));
+        expect(live).toEqual([]);
+        await tick(1_000);
+        expect(asked).toHaveLength(2);
+        await tick(3_000);
+        expect(asked).toHaveLength(3);
+        open()[0].send(at(5, { sentAt: Date.now() - 2_000, fields: { status: "live" } }));
+        await tick();
+        expect(events.slice(1)).toEqual([
+            { type: "resync" },
+            { type: "status", topic: "live_session:k", status: "live", fields: { status: "live" } },
+        ]);
+        expect(live).toEqual([true]);
+        await tick(60_000);
+        expect(asked).toHaveLength(3);
+    });
+
+    it("stops asking for a topic the caller may not hear, and keeps hearing the rest", async () => {
+        const asked = api(() => ({ channels: [{ topic: "class:a", channel: "a@1" }] }));
+        void follow(["class:a", "class:b"]);
+        await vi.waitFor(() => expect(open()).toHaveLength(1));
+        open()[0].send(empty);
+        await tick(15_000);
+        expect(asked).toHaveLength(4);
+        expect(firestore.listeners).toHaveLength(1);
+        expect(live).toEqual([true]);
+        expect(events).toEqual([{ type: "ready" }]);
+        await tick(600_000);
+        expect(asked).toHaveLength(4);
+    });
+
     it("tells what was sent between the screen's read and its listening", async () => {
         api(() => ({}));
         void follow();

@@ -822,6 +822,9 @@ registers, removes and tests the device (`api_calls/pushNotifications.ts`,
   topic the user may hear. The old addresses stay open until the new ones
   answer, an older version never replaces a newer one, and a cached answer
   counts as not live.
+- **A topic with no address is asked for again after 1, 3 and 10 s,** because a
+  student who has just joined a room may ask before their access is written. The
+  screen counts as not live until then and gets a `resync` with the address.
 - **While not live, every screen gets a `resync` every 45 to 75 s,** so one on a
   network that blocks the connection still catches up.
 - **A screen calls `useLiveTopic("<kind>:<key>", [queryKey])`** (or a list of
